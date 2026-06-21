@@ -1,0 +1,224 @@
+<?php
+
+$show_top_search = $show_top_search ?? false;
+$show_notifications = $show_notifications ?? true;
+
+$display_name = $session->full_name ?? $session->username ?? 'User';
+$user_role = $session->role ?? '';
+
+$current_lang = $_SESSION['lang'] ?? 'th';
+
+$default_image = url_for('/assets/imgs/default-user.svg');
+$profile_image = $default_image;
+
+?>
+<!-- Content Wrapper -->
+<div id="content-wrapper" class="d-flex flex-column">
+
+  <!-- Main Content -->
+  <div id="content">
+
+    <!-- Topbar -->
+    <nav class="navbar navbar-expand navbar-light bg-white topbar mb-4 static-top shadow">
+
+      <!-- Sidebar Toggle -->
+      <button id="sidebarToggleTop"
+              class="btn btn-link d-md-none rounded-circle mr-3">
+
+        <i class="fa fa-bars"></i>
+
+      </button>
+
+      <?php if($show_top_search) { ?>
+
+        <!-- Top Search -->
+        <form class="d-none d-sm-inline-block form-inline mr-auto ml-md-3 my-2 my-md-0 mw-100 navbar-search">
+
+          <div class="input-group">
+
+            <input id="topSearch"
+                   type="text"
+                   class="form-control bg-light border-0 small"
+                   placeholder="<?php echo t('search'); ?>"
+                   aria-label="Search">
+
+            <div class="input-group-append">
+
+              <span class="input-group-text bg-primary text-white">
+
+                <i class="fas fa-search fa-sm"></i>
+
+              </span>
+
+            </div>
+
+          </div>
+
+        </form>
+
+      <?php } ?>
+
+      <ul class="navbar-nav ml-auto">
+
+        <!-- Notifications -->
+        <?php if($show_notifications) { ?>
+
+          <li class="nav-item dropdown no-arrow mx-1">
+
+            <a class="nav-link dropdown-toggle"
+               href="#"
+               id="alertsDropdown"
+               role="button"
+               data-toggle="dropdown"
+               aria-haspopup="true"
+               aria-expanded="false">
+
+              <i class="fas fa-bell fa-fw"></i>
+
+              <span class="badge badge-danger badge-counter"
+                    id="alert-count">
+
+                0
+
+              </span>
+
+            </a>
+
+            <div class="dropdown-list dropdown-menu dropdown-menu-right shadow animated--grow-in"
+                 aria-labelledby="alertsDropdown">
+
+              <h6 class="dropdown-header">
+
+                <?php echo t('topbar', 'latest_notifications'); ?>
+
+              </h6>
+
+              <div id="alert-list">
+
+                <div class="dropdown-item text-gray-500 small">
+
+                  ยังไม่มีรายการแจ้งเตือน
+
+                </div>
+
+              </div>
+
+              <a class="dropdown-item text-center small text-gray-500"
+                 href="<?php echo url_for('/notifications/index.php'); ?>">
+
+                <?php echo t('topbar', 'view_all'); ?>
+
+              </a>
+
+            </div>
+
+          </li>
+
+        <?php } ?>
+
+        <div class="topbar-divider d-none d-sm-block"></div>
+
+        <!-- Language Switch -->
+        <li class="nav-item dropdown no-arrow mx-1">
+
+          <a class="nav-link dropdown-toggle"
+             href="#"
+             id="languageDropdown"
+             role="button"
+             data-toggle="dropdown"
+             aria-haspopup="true"
+             aria-expanded="false">
+
+            <i class="fas fa-language fa-fw"></i>
+
+            <span class="ml-1 small font-weight-bold">
+
+              <?php echo strtoupper($current_lang); ?>
+
+            </span>
+
+          </a>
+
+          <div class="dropdown-menu dropdown-menu-right shadow animated--grow-in"
+               aria-labelledby="languageDropdown">
+
+            <a class="dropdown-item"
+               href="<?php echo url_for('/change_language.php?lang=th'); ?>">
+
+              🇹🇭 <?php echo t('topbar', 'thai_language'); ?>
+
+            </a>
+
+            <a class="dropdown-item"
+               href="<?php echo url_for('/change_language.php?lang=en'); ?>">
+
+              🇺🇸 <?php echo t('topbar', 'english_language'); ?>
+
+            </a>
+
+          </div>
+
+        </li>
+
+        <div class="topbar-divider d-none d-sm-block"></div>
+
+        <!-- User Information -->
+        <li class="nav-item dropdown no-arrow">
+
+          <a class="nav-link dropdown-toggle"
+             href="#"
+             id="userDropdown"
+             role="button"
+             data-toggle="dropdown"
+             aria-haspopup="true"
+             aria-expanded="false">
+
+            <span class="mr-2 d-none d-lg-inline text-gray-600 small">
+
+              <?php echo h($display_name); ?>
+
+              <?php if(!empty($user_role)) { ?>
+
+                (<?php echo h($user_role); ?>)
+
+              <?php } ?>
+
+            </span>
+
+            <img class="img-profile rounded-circle"
+                 id="show_user_picture"
+                 src="<?php echo h($profile_image); ?>">
+
+          </a>
+
+          <div class="dropdown-menu dropdown-menu-right shadow animated--grow-in"
+               aria-labelledby="userDropdown">
+
+            <a class="dropdown-item"
+               href="<?php echo url_for('/profile.php'); ?>">
+
+              <i class="fas fa-user fa-sm fa-fw mr-2 text-gray-400"></i>
+
+              <?php echo t('topbar', 'profile'); ?>
+
+            </a>
+
+            <div class="dropdown-divider"></div>
+
+            <a class="dropdown-item"
+               href="<?php echo url_for('/logout.php'); ?>">
+
+              <i class="fas fa-sign-out-alt fa-sm fa-fw mr-2 text-gray-400"></i>
+
+              <?php echo t('topbar', 'logout'); ?>
+
+            </a>
+
+          </div>
+
+        </li>
+
+      </ul>
+
+    </nav>
+    <!-- End of Topbar -->

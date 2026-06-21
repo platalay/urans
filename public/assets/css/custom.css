@@ -1,0 +1,123 @@
+/* =========================================================
+   URANS Custom CSS
+   Override SB Admin 2
+   ========================================================= */
+
+/* Base */
+body {
+    font-size: 12px;
+    color: #3a3b45;
+}
+
+/* Page heading */
+h1.h3 {
+    font-size: 1.1rem !important;
+    font-weight: 600 !important;
+    color: #2e3344 !important;
+}
+
+/* Sidebar brand */
+.sidebar .sidebar-brand {
+    height: 4.2rem !important;
+}
+
+.sidebar .sidebar-brand .sidebar-brand-text {
+    font-size: 0.78rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0.02rem;
+}
+
+.sidebar .sidebar-brand-icon img {
+    width: 38px !important;
+    height: 38px !important;
+    object-fit: contain;
+}
+
+/* Sidebar menu */
+.sidebar .nav-item .nav-link {
+    font-size: 0.82rem !important;
+    font-weight: 500 !important;
+    padding-top: 0.7rem !important;
+    padding-bottom: 0.7rem !important;
+}
+
+.sidebar .nav-item .nav-link span {
+    font-size: 0.82rem !important;
+}
+
+.sidebar .nav-item .nav-link i {
+    font-size: 0.82rem !important;
+    margin-right: 0.3rem;
+}
+
+/* Active sidebar item */
+.sidebar .nav-item.active .nav-link {
+    font-weight: 700 !important;
+}
+
+/* Sidebar divider */
+.sidebar hr.sidebar-divider {
+    margin: 0.5rem 1rem !important;
+}
+
+/* Topbar */
+.topbar {
+    height: 4rem !important;
+}
+
+.topbar .nav-item .nav-link {
+    font-size: 0.82rem !important;
+}
+
+.topbar .text-gray-600 {
+    font-size: 0.8rem !important;
+}
+
+/* Profile image */
+.img-profile {
+    width: 2rem !important;
+    height: 2rem !important;
+}
+
+/* Container */
+.container-fluid {
+    padding-left: 1.2rem !important;
+    padding-right: 1.2rem !important;
+}
+
+/* Cards */
+.card-body {
+    font-size: 0.82rem !important;
+    line-height: 1.5;
+}
+
+.card-header h6 {
+    font-size: 0.85rem !important;
+}
+
+/* Buttons */
+.btn {
+    font-size: 0.78rem !important;
+}
+
+/* Footer */
+.sticky-footer {
+    font-size: 0.75rem !important;
+}
+
+/* Tables */
+.table {
+    font-size: 0.8rem !important;
+}
+
+/* Forms */
+.form-control,
+.custom-select {
+    font-size: 0.82rem !important;
+}
+
+/* Button spacing */
+.gap-1 > * {
+    margin-right: 4px;
+}

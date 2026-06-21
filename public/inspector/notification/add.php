@@ -1,0 +1,358 @@
+<?php
+define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
+require_once ROOT_PATH . '/private/initialize.php';
+
+require_role(['inspector']);
+
+$page_title = 'Add Notification';
+$show_top_search = false;
+$show_notifications = true;
+
+$database = Database::connect();
+
+$errors = [];
+
+/* Load vessel master */
+$sql_vessels = "
+    SELECT id, vessel_name, license_no
+    FROM vessel_master
+    ORDER BY vessel_name ASC
+";
+$stmt_vessels = $database->prepare($sql_vessels);
+$stmt_vessels->execute();
+$vessels = $stmt_vessels->fetchAll();
+
+/* Load species */
+$sql_species = "
+    SELECT id, th_name, en_name
+    FROM ref_species
+    WHERE is_active = 1
+    ORDER BY th_name ASC
+";
+$stmt_species = $database->prepare($sql_species);
+$stmt_species->execute();
+$species_list = $stmt_species->fetchAll();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    $vessel_master_id  = $_POST['vessel_master_id'] ?? null;
+    $vessel_name       = trim($_POST['vessel_name'] ?? '');
+    $license_no        = trim($_POST['license_no'] ?? '');
+    $activity_type     = $_POST['activity_type'] ?? 'TRANSSHIPMENT';
+    $notification_date = $_POST['notification_date'] ?? null;
+    $notification_time = $_POST['notification_time'] ?? null;
+    $remark            = trim($_POST['remark'] ?? '');
+
+    $cc_numbers = $_POST['cc_no'] ?? [];
+    $species_ids = $_POST['species_id'] ?? [];
+
+    if ($vessel_name === '') {
+        $errors[] = 'กรุณาระบุชื่อเรือ';
+    }
+
+    if ($notification_date === '') {
+        $notification_date = null;
+    }
+
+    if ($notification_time === '') {
+        $notification_time = null;
+    }
+
+    if (empty($errors)) {
+
+        try {
+            $database->beginTransaction();
+
+            $sql_insert = "
+                INSERT INTO notifications (
+                    vessel_master_id,
+                    vessel_name,
+                    license_no,
+                    activity_type,
+                    notification_date,
+                    notification_time,
+                    remark
+                ) VALUES (
+                    :vessel_master_id,
+                    :vessel_name,
+                    :license_no,
+                    :activity_type,
+                    :notification_date,
+                    :notification_time,
+                    :remark
+                )
+            ";
+
+            $stmt = $database->prepare($sql_insert);
+            $stmt->execute([
+                ':vessel_master_id'  => !empty($vessel_master_id) ? $vessel_master_id : null,
+                ':vessel_name'       => $vessel_name,
+                ':license_no'        => $license_no !== '' ? $license_no : null,
+                ':activity_type'     => $activity_type,
+                ':notification_date' => $notification_date,
+                ':notification_time' => $notification_time,
+                ':remark'            => $remark !== '' ? $remark : null
+            ]);
+
+            $notification_id = $database->lastInsertId();
+
+            /* Insert CC */
+            $sql_cc = "
+                INSERT INTO notification_cc (
+                    notification_id,
+                    cc_no
+                ) VALUES (
+                    :notification_id,
+                    :cc_no
+                )
+            ";
+            $stmt_cc = $database->prepare($sql_cc);
+
+            foreach ($cc_numbers as $cc_no) {
+                $cc_no = trim($cc_no);
+
+                if ($cc_no !== '') {
+                    $stmt_cc->execute([
+                        ':notification_id' => $notification_id,
+                        ':cc_no' => $cc_no
+                    ]);
+                }
+            }
+
+            /* Insert Species */
+            $sql_ns = "
+                INSERT INTO notification_species (
+                    notification_id,
+                    species_id
+                ) VALUES (
+                    :notification_id,
+                    :species_id
+                )
+            ";
+            $stmt_ns = $database->prepare($sql_ns);
+
+            foreach ($species_ids as $species_id) {
+                if (!empty($species_id)) {
+                    $stmt_ns->execute([
+                        ':notification_id' => $notification_id,
+                        ':species_id' => $species_id
+                    ]);
+                }
+            }
+
+            $database->commit();
+
+            redirect_to(
+                url_for('/inspector/notification/risk_result.php?id=' . urlencode($notification_id))
+            );
+
+        } catch (Exception $e) {
+            $database->rollBack();
+            $errors[] = 'บันทึกข้อมูลไม่สำเร็จ: ' . $e->getMessage();
+        }
+    }
+}
+
+include(SHARED_PATH . '/header.php');
+include(SHARED_PATH . '/sidebar.php');
+include(SHARED_PATH . '/topbar.php');
+?>
+
+<div class="container-fluid">
+
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Add Notification</h1>
+
+        <a href="<?php echo url_for('/inspector/notification/index.php'); ?>"
+           class="btn btn-secondary btn-sm">
+            Back
+        </a>
+    </div>
+
+    <?php if (!empty($errors)) { ?>
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                <?php foreach ($errors as $error) { ?>
+                    <li><?php echo h($error); ?></li>
+                <?php } ?>
+            </ul>
+        </div>
+    <?php } ?>
+
+    <form method="post">
+
+        <div class="card shadow mb-4">
+
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    ข้อมูล Notification
+                </h6>
+            </div>
+
+            <div class="card-body">
+
+                <input type="hidden" name="vessel_master_id" id="vessel_master_id">
+
+                <div class="form-row">
+
+                    <div class="form-group col-md-6">
+                        <label>ชื่อเรือ</label>
+                        <input type="text"
+                               name="vessel_name"
+                               id="vessel_name"
+                               list="vesselList"
+                               class="form-control"
+                               autocomplete="off"
+                               required>
+
+                        <datalist id="vesselList">
+                            <?php foreach ($vessels as $vessel) { ?>
+                                <option value="<?php echo h($vessel['vessel_name']); ?>">
+                            <?php } ?>
+                        </datalist>
+                    </div>
+
+                    <div class="form-group col-md-3">
+                        <label>License No</label>
+                        <input type="text"
+                               name="license_no"
+                               id="license_no"
+                               class="form-control">
+                    </div>
+
+                    <div class="form-group col-md-3">
+                        <label>Activity Type</label>
+                        <select name="activity_type" class="form-control">
+                            <option value="TRANSSHIPMENT">ขนถ่ายสัตว์น้ำ</option>
+                            <option value="ICE_SUPPLY">เติมน้ำแข็ง</option>
+                            <option value="OTHER">อื่น ๆ</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                    <div class="form-group col-md-3">
+                        <label>วันที่ออก Notification</label>
+                        <input type="date"
+                               name="notification_date"
+                               class="form-control">
+                    </div>
+
+                    <div class="form-group col-md-3">
+                        <label>เวลาออก Notification</label>
+                        <input type="time"
+                               name="notification_time"
+                               class="form-control">
+                    </div>
+
+                    <div class="form-group col-md-6">
+                        <label>หมายเหตุ</label>
+                        <input type="text"
+                               name="remark"
+                               class="form-control">
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card shadow mb-4">
+
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    เลข CC
+                </h6>
+            </div>
+
+            <div class="card-body">
+
+                <?php for ($i = 1; $i <= 5; $i++) { ?>
+                    <div class="form-group">
+                        <label>CC No <?php echo $i; ?></label>
+                        <input type="text"
+                               name="cc_no[]"
+                               class="form-control">
+                    </div>
+                <?php } ?>
+
+            </div>
+
+        </div>
+
+        <div class="card shadow mb-4">
+
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    ชนิดสัตว์น้ำ
+                </h6>
+            </div>
+
+            <div class="card-body">
+
+                <?php for ($i = 1; $i <= 5; $i++) { ?>
+                    <div class="form-group">
+                        <label>ชนิดสัตว์น้ำ <?php echo $i; ?></label>
+
+                        <select name="species_id[]" class="form-control">
+                            <option value="">-- เลือกชนิดสัตว์น้ำ --</option>
+
+                            <?php foreach ($species_list as $species) { ?>
+                                <option value="<?php echo h($species['id']); ?>">
+                                    <?php echo h($species['th_name']); ?>
+                                    <?php if (!empty($species['en_name'])) { ?>
+                                        (<?php echo h($species['en_name']); ?>)
+                                    <?php } ?>
+                                </option>
+                            <?php } ?>
+
+                        </select>
+                    </div>
+                <?php } ?>
+
+            </div>
+
+        </div>
+
+        <div class="mb-4">
+            <button type="submit" class="btn btn-primary">
+                Save
+            </button>
+
+            <a href="<?php echo url_for('/inspector/notifications/index.php'); ?>"
+               class="btn btn-secondary">
+                Cancel
+            </a>
+        </div>
+
+    </form>
+
+</div>
+
+<?php
+include(SHARED_PATH . '/footer.php');
+include(SHARED_PATH . '/footer_script.php');
+?>
+
+<script>
+const vessels = <?php echo json_encode($vessels, JSON_UNESCAPED_UNICODE); ?>;
+
+document.getElementById('vessel_name').addEventListener('change', function () {
+    const vesselName = this.value.trim();
+
+    const found = vessels.find(function (v) {
+        return v.vessel_name === vesselName;
+    });
+
+    if (found) {
+        document.getElementById('vessel_master_id').value = found.id;
+        document.getElementById('license_no').value = found.license_no ?? '';
+    } else {
+        document.getElementById('vessel_master_id').value = '';
+        document.getElementById('license_no').value = '';
+    }
+});
+</script>

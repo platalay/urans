@@ -1,0 +1,200 @@
+<?php
+define('ROOT_PATH', dirname(dirname(__DIR__)));
+require_once ROOT_PATH . '/private/initialize.php';
+
+require_role(['inspector','superuser','admin']);
+
+$page_title = 'Update Port';
+
+$database = Database::connect();
+
+$id = $_GET['id'] ?? '';
+
+if (empty($id)) {
+    redirect_to(url_for('/port/index.php'));
+}
+
+$sql_find = "
+    SELECT *
+    FROM ref_port
+    WHERE id = :id
+    LIMIT 1
+";
+
+$stmt_find = $database->prepare($sql_find);
+$stmt_find->bindValue(':id', $id);
+$stmt_find->execute();
+
+$port = $stmt_find->fetch();
+
+if (!$port) {
+    redirect_to(url_for('/port/index.php'));
+}
+
+if (is_post_request()) {
+
+    $port_name_th = trim($_POST['port_name_th'] ?? '');
+    $port_name_en = trim($_POST['port_name_en'] ?? '');
+    $license_no = trim($_POST['license_no'] ?? '');
+    $pipo_center = trim($_POST['pipo_center'] ?? '');
+    $operator_name = trim($_POST['operator_name'] ?? '');
+    $province = trim($_POST['province'] ?? '');
+    $port_activity_type = trim($_POST['port_activity_type'] ?? '');
+    $is_active = $_POST['is_active'] ?? 1;
+
+    $sql_update = "
+        UPDATE ref_port
+        SET
+            port_name_th = :port_name_th,
+            port_name_en = :port_name_en,
+            license_no = :license_no,
+            pipo_center = :pipo_center,
+            operator_name = :operator_name,
+            province = :province,
+            port_activity_type = :port_activity_type,
+            is_active = :is_active,
+            updated_at = NOW()
+        WHERE id = :id
+        LIMIT 1
+    ";
+
+    $stmt_update = $database->prepare($sql_update);
+
+    $stmt_update->bindValue(':port_name_th', $port_name_th);
+    $stmt_update->bindValue(':port_name_en', $port_name_en);
+    $stmt_update->bindValue(':license_no', $license_no);
+    $stmt_update->bindValue(':pipo_center', $pipo_center);
+    $stmt_update->bindValue(':operator_name', $operator_name);
+    $stmt_update->bindValue(':province', $province);
+    $stmt_update->bindValue(':port_activity_type', $port_activity_type);
+    $stmt_update->bindValue(':is_active', $is_active);
+    $stmt_update->bindValue(':id', $id);
+
+    $stmt_update->execute();
+
+    $_SESSION['success_message'] = 'แก้ไขข้อมูลท่าเทียบเรือเรียบร้อยแล้ว';
+
+    redirect_to(url_for('/port/index.php'));
+}
+
+include(SHARED_PATH . '/header.php');
+include(SHARED_PATH . '/sidebar.php');
+include(SHARED_PATH . '/topbar.php');
+?>
+
+<div class="container-fluid">
+
+    <h1 class="h3 mb-4 text-gray-800">
+        แก้ไขข้อมูลท่าเทียบเรือ
+    </h1>
+
+    <div class="card shadow mb-4">
+
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                Update Port
+            </h6>
+        </div>
+
+        <div class="card-body">
+
+            <form method="post">
+
+                <div class="form-group">
+                    <label>ชื่อท่าเทียบเรือ (TH)</label>
+                    <input type="text"
+                           name="port_name_th"
+                           class="form-control"
+                           value="<?php echo h($port['port_name_th']); ?>"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label>ชื่อท่าเทียบเรือ (EN)</label>
+                    <input type="text"
+                           name="port_name_en"
+                           class="form-control"
+                           value="<?php echo h($port['port_name_en']); ?>">
+                </div>
+
+                <div class="form-group">
+                    <label>License No</label>
+                    <input type="text"
+                           name="license_no"
+                           class="form-control"
+                           value="<?php echo h($port['license_no']); ?>">
+                </div>
+
+                <div class="form-group">
+                    <label>PIPO Center</label>
+                    <input type="text"
+                           name="pipo_center"
+                           class="form-control"
+                           value="<?php echo h($port['pipo_center']); ?>">
+                </div>
+
+                <div class="form-group">
+                    <label>ผู้ประกอบการ</label>
+                    <input type="text"
+                           name="operator_name"
+                           class="form-control"
+                           value="<?php echo h($port['operator_name']); ?>">
+                </div>
+
+                <div class="form-group">
+                    <label>จังหวัด</label>
+                    <input type="text"
+                           name="province"
+                           class="form-control"
+                           value="<?php echo h($port['province']); ?>">
+                </div>
+
+                <div class="form-group">
+                    <label>ประเภทกิจกรรม</label>
+                    <input type="text"
+                           name="port_activity_type"
+                           class="form-control"
+                           value="<?php echo h($port['port_activity_type']); ?>">
+                </div>
+
+                <div class="form-group">
+                    <label>สถานะ</label>
+
+                    <select name="is_active"
+                            class="form-control">
+
+                        <option value="1"
+                            <?php if ((int)$port['is_active'] === 1) echo 'selected'; ?>>
+                            Active
+                        </option>
+
+                        <option value="0"
+                            <?php if ((int)$port['is_active'] === 0) echo 'selected'; ?>>
+                            Inactive
+                        </option>
+
+                    </select>
+                </div>
+
+                <button type="submit"
+                        class="btn btn-primary">
+                    Update
+                </button>
+
+                <a href="<?php echo url_for('/port/index.php'); ?>"
+                   class="btn btn-secondary">
+                    Cancel
+                </a>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+<?php
+include(SHARED_PATH . '/footer.php');
+include(SHARED_PATH . '/footer_script.php');
+?>
