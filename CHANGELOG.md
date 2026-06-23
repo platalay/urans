@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [v0.2.0] - 2026-06-24
+
+### Security Foundation
+
+#### Added
+
+* Support configuration through `.env`
+* Added `.env.example` template
+* Added secure session cookie settings
+* Added inactive session timeout (30 minutes)
+
+#### Changed
+
+* Moved database credentials from source code to environment variables
+* Session cookies now use HttpOnly and SameSite=Lax settings
+
+#### Security
+
+* Prevent accidental exposure of database credentials in Git repository
+* Regenerate session ID after successful login
+* Automatic logout after inactivity timeout
+
+---
+
+## [v0.1.0] - 2026-02-19
+
+### Initial Prototype Release
+
+#### Added
+
+* User authentication and role-based access control
+* Multi-language support (Thai / English)
+* Vessel Registry ETL module
+* Import batch management
+* Data Quality Framework (DQF) validation
+* Vessel master and snapshot management
+* Notification management module
+* Species, port and vessel reference data management
+* Preliminary weight recording module
+* Risk assessment rule engine
+* Risk result visualization
+* Audit trail for data import operations
+
+#### Implemented Risk Rules
+
+* RB-DQF-HIGH
+* RB-DQF-WARN
+* RB-001 Missing vessel master
+* RB-002 Multiple carrier vessels
+* RB-003 Multiple species
+* RB-004 Ice supply notification
+* RB-005 Missing species information
+* RB-006 Excess preliminary weight
+
+#### Database
+
+* Initial PostgreSQL integration
+* ETL staging and master data architecture
+* Core reference tables
+* Notification data structure
+
+#### Deliverables
+
+* Software Requirements Specification (SRS)
+* System Prototype
+* ER Diagram
+* Data Dictionary
+* ETL Design Document

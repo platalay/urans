@@ -94,5 +94,6 @@ $database = Database::connect();
 ActiveRecord::set_database($database);
 require_once(MODEL_PATH . '/User.php');
 $session = new Session();
+$session->enforce_inactive_timeout(60); // enforce 30-minute inactivity timeout
 $current_lang = $_SESSION['lang'] ?? 'th';
 ?>
