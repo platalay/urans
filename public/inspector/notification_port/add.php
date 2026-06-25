@@ -103,6 +103,10 @@ $next_port_order = count($existing_ports) + 1;
 ========================= */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    if (!csrf_verify()) {
+        $errors[] = 'Invalid CSRF token.';
+    }
+
     $port_id = $_POST['port_id'] ?? '';
     $port_order = $_POST['port_order'] ?? '';
     $arrival_date = $_POST['arrival_date'] ?? '';
@@ -338,6 +342,8 @@ include(SHARED_PATH . '/topbar.php');
 
             <form action="<?php echo url_for('/inspector/notification_port/add.php?notification_id=' . urlencode($notification_id)); ?>"
                   method="post">
+
+                <?php echo csrf_field(); ?>
 
                 <input type="hidden"
                        name="notification_id"

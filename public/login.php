@@ -11,6 +11,10 @@ $username = '';
 
 if(is_post_request()) {
 
+  if (!csrf_verify()) {
+    $errors[] = 'Invalid CSRF token.';
+  }
+
   $username = trim($_POST['username'] ?? '');
   $password = $_POST['password'] ?? '';
 
@@ -110,6 +114,8 @@ if(is_post_request()) {
                        class="form-control form-control-user"
                        placeholder="รหัสผ่าน">
               </div>
+
+              <?php echo csrf_field(); ?>
 
               <button type="submit" class="btn btn-primary btn-user btn-block">
                 เข้าสู่ระบบ

@@ -14,6 +14,10 @@ $errors = [];
 
 if (is_post_request()) {
 
+    if (!csrf_verify()) {
+        $errors[] = 'Invalid CSRF token.';
+    }
+
     $license_no        = trim($_POST['license_no'] ?? '');
     $vessel_name       = trim($_POST['vessel_name'] ?? '');
     $owner_name        = trim($_POST['owner_name'] ?? '');
@@ -177,6 +181,8 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-body">
 
             <form action="<?php echo url_for('/vessel/add.php'); ?>" method="post">
+
+                <?php echo csrf_field(); ?>
 
                 <div class="form-row">
 

@@ -21,10 +21,15 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'merge_master') {
 
-    $database = Database::connect();
-    $merge_batch_id = $_POST['batch_id'] ?? null;
+    if (!csrf_verify()) {
+        $error = 'Invalid CSRF token.';
+    }
 
-    try {
+    if (empty($error)) {
+        $database = Database::connect();
+        $merge_batch_id = $_POST['batch_id'] ?? null;
+
+        try {
         $database->beginTransaction();
 
         $sql_merge = "
@@ -184,16 +189,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'merge
 
         $error = $e->getMessage();
     }
+    }
 }
-
-
-
-
-/*
-|--------------------------------------------------------------------------
-| Upload CSV
-|--------------------------------------------------------------------------
-*/
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST['action'])) {
 
@@ -523,7 +520,7 @@ include(SHARED_PATH . '/topbar.php');
             </h6>
         </div>
         <form method="POST" class="mb-4">
-            <input type="hidden" name="action" value="merge_master">
+                <?php echo csrf_field(); ?>
             <input type="hidden" name="batch_id" value="<?php echo h($batch_id); ?>">
 
             <button type="submit" class="btn btn-success">
@@ -622,6 +619,8 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="card-body">
             <form method="POST" enctype="multipart/form-data">
+
+                <?php echo csrf_field(); ?>
 
                 <div class="form-group">
                     <label>CSV File</label>

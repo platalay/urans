@@ -65,6 +65,8 @@ if ($existing_weight) {
     );
 }
 
+$errors = [];
+
 $sql_person = "
     SELECT
         id,
@@ -84,6 +86,10 @@ $stmt_person->execute();
 $persons = $stmt_person->fetchAll();
 
 if (is_post_request()) {
+
+    if (!csrf_verify()) {
+        $errors[] = 'Invalid CSRF token.';
+    }
 
     $assessment_date = $_POST['assessment_date'] ?? '';
 
@@ -236,6 +242,8 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-body">
 
             <form action="" method="post">
+
+                <?php echo csrf_field(); ?>
 
                 <div class="form-group">
                     <label>Notification ID</label>

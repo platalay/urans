@@ -10,6 +10,8 @@ $database = Database::connect();
 
 $id = $_GET['id'] ?? '';
 
+$errors = [];
+
 if (empty($id)) {
     redirect_to(url_for('/port/index.php'));
 }
@@ -32,6 +34,10 @@ if (!$port) {
 }
 
 if (is_post_request()) {
+
+    if (!csrf_verify()) {
+        $errors[] = 'Invalid CSRF token.';
+    }
 
     $port_name_th = trim($_POST['port_name_th'] ?? '');
     $port_name_en = trim($_POST['port_name_en'] ?? '');
@@ -58,23 +64,25 @@ if (is_post_request()) {
         LIMIT 1
     ";
 
-    $stmt_update = $database->prepare($sql_update);
+    if (empty($errors)) {
+        $stmt_update = $database->prepare($sql_update);
 
-    $stmt_update->bindValue(':port_name_th', $port_name_th);
-    $stmt_update->bindValue(':port_name_en', $port_name_en);
-    $stmt_update->bindValue(':license_no', $license_no);
-    $stmt_update->bindValue(':pipo_center', $pipo_center);
-    $stmt_update->bindValue(':operator_name', $operator_name);
-    $stmt_update->bindValue(':province', $province);
-    $stmt_update->bindValue(':port_activity_type', $port_activity_type);
-    $stmt_update->bindValue(':is_active', $is_active);
-    $stmt_update->bindValue(':id', $id);
+        $stmt_update->bindValue(':port_name_th', $port_name_th);
+        $stmt_update->bindValue(':port_name_en', $port_name_en);
+        $stmt_update->bindValue(':license_no', $license_no);
+        $stmt_update->bindValue(':pipo_center', $pipo_center);
+        $stmt_update->bindValue(':operator_name', $operator_name);
+        $stmt_update->bindValue(':province', $province);
+        $stmt_update->bindValue(':port_activity_type', $port_activity_type);
+        $stmt_update->bindValue(':is_active', $is_active);
+        $stmt_update->bindValue(':id', $id);
 
-    $stmt_update->execute();
+        $stmt_update->execute();
 
-    $_SESSION['success_message'] = 'แก้ไขข้อมูลท่าเทียบเรือเรียบร้อยแล้ว';
+        $_SESSION['success_message'] = 'แก้ไขข้อมูลท่าเทียบเรือเรียบร้อยแล้ว';
 
-    redirect_to(url_for('/port/index.php'));
+        redirect_to(url_for('/port/index.php'));
+    }
 }
 
 include(SHARED_PATH . '/header.php');
@@ -98,7 +106,19 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="card-body">
 
+        <?php if (!empty($errors)) { ?>
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    <?php foreach ($errors as $error) { ?>
+                        <li><?php echo h($error); ?></li>
+                    <?php } ?>
+                </ul>
+            </div>
+        <?php } ?>
+
             <form method="post">
+
+                <?php echo csrf_field(); ?>
 
                 <div class="form-group">
                     <label>ชื่อท่าเทียบเรือ (TH)</label>

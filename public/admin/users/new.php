@@ -9,6 +9,10 @@ $user = new User;
 
 if(is_post_request()) {
 
+  if (!csrf_verify()) {
+    $errors[] = 'Invalid CSRF token.';
+  }
+
   $args = [];
   $args['username'] = trim($_POST['username'] ?? '');
   $args['full_name'] = trim($_POST['full_name'] ?? '');
@@ -54,6 +58,8 @@ if(is_post_request()) {
 <?php } ?>
 
 <form action="<?php echo url_for('/admin/users/new.php'); ?>" method="post">
+
+  <?php echo csrf_field(); ?>
 
   <div>
     <label>Username</label><br>

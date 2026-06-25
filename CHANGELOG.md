@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.3.0] - 2026-06-24
+
+### Security
+
+#### Added
+
+* Basic CSRF protection for important POST forms
+* Added CSRF helper functions: `csrf_token()`, `csrf_field()`, `csrf_verify()`
+* Added CSRF verification to login, notification, vessel, port, preliminary weight, and admin user POST workflows
+
 ## [v0.2.0] - 2026-06-24
 
 ### Security Foundation

@@ -49,6 +49,7 @@ require_once(CONFIG_PATH . '/config.php');
 require_once(DATABASE_PATH . '/Database.php');
 require_once(DATABASE_PATH . '/ActiveRecord.php');
 require_once(HELPER_PATH . '/functions.php');
+require_once(HELPER_PATH . '/csrf.php');
 require_once(HELPER_PATH . '/validation.php');
 require_once(HELPER_PATH . '/ui.php');
 require_once(HELPER_PATH . '/language.php');
@@ -94,6 +95,6 @@ $database = Database::connect();
 ActiveRecord::set_database($database);
 require_once(MODEL_PATH . '/User.php');
 $session = new Session();
-$session->enforce_inactive_timeout(60); // enforce 30-minute inactivity timeout
+$session->enforce_inactive_timeout(1800); // enforce 30-minute inactivity timeout
 $current_lang = $_SESSION['lang'] ?? 'th';
 ?>

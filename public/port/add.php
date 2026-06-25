@@ -12,7 +12,13 @@ $extra_js = [
 
 $database = Database::connect();
 
+$errors = [];
+
 if (is_post_request()) {
+
+    if (!csrf_verify()) {
+        $errors[] = 'Invalid CSRF token.';
+    }
 
     $port_name_th =
         trim($_POST['port_name_th'] ?? '');
@@ -38,7 +44,8 @@ if (is_post_request()) {
     $is_active =
         $_POST['is_active'] ?? 1;
 
-    $sql = "
+    if (empty($errors)) {
+        $sql = "
         INSERT INTO ref_port (
 
             port_name_th,
@@ -66,28 +73,29 @@ if (is_post_request()) {
         )
     ";
 
-    $stmt = $database->prepare($sql);
+        $stmt = $database->prepare($sql);
 
-    $stmt->bindValue(':port_name_th', $port_name_th);
-    $stmt->bindValue(':port_name_en', $port_name_en);
+        $stmt->bindValue(':port_name_th', $port_name_th);
+        $stmt->bindValue(':port_name_en', $port_name_en);
 
-    $stmt->bindValue(':license_no', $license_no);
+        $stmt->bindValue(':license_no', $license_no);
 
-    $stmt->bindValue(':pipo_center', $pipo_center);
+        $stmt->bindValue(':pipo_center', $pipo_center);
 
-    $stmt->bindValue(':operator_name', $operator_name);
+        $stmt->bindValue(':operator_name', $operator_name);
 
-    $stmt->bindValue(':province', $province);
+        $stmt->bindValue(':province', $province);
 
-    $stmt->bindValue(':port_activity_type', $port_activity_type);
+        $stmt->bindValue(':port_activity_type', $port_activity_type);
 
-    $stmt->bindValue(':is_active', $is_active);
+        $stmt->bindValue(':is_active', $is_active);
 
-    $stmt->execute();
+        $stmt->execute();
 
-    $_SESSION['success_message'] = 'เพิ่มข้อมูลท่าเทียบเรือเรียบร้อยแล้ว';
+        $_SESSION['success_message'] = 'เพิ่มข้อมูลท่าเทียบเรือเรียบร้อยแล้ว';
 
-    redirect_to(url_for('/port/index.php'));
+        redirect_to(url_for('/port/index.php'));
+    }
 
 }
 
@@ -115,6 +123,8 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-body">
 
             <form method="post">
+
+                <?php echo csrf_field(); ?>
 
                 <div class="form-group">
 

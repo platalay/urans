@@ -35,6 +35,10 @@ $species_list = $stmt_species->fetchAll();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    if (!csrf_verify()) {
+        $errors[] = 'Invalid CSRF token.';
+    }
+
     $vessel_master_id  = $_POST['vessel_master_id'] ?? null;
     $vessel_name       = trim($_POST['vessel_name'] ?? '');
     $license_no        = trim($_POST['license_no'] ?? '');
@@ -180,6 +184,8 @@ include(SHARED_PATH . '/topbar.php');
     <?php } ?>
 
     <form method="post">
+
+        <?php echo csrf_field(); ?>
 
         <div class="card shadow mb-4">
 

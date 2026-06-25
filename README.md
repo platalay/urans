@@ -75,6 +75,8 @@ Department of Fisheries production environment
 
 ## Development
 
+Important: all important POST forms must include `csrf_field()` and server-side POST handlers must verify the token with `csrf_verify()`.
+
 ```bash
 git clone <repository>
 ```
