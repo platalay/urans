@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.3.1] - 2026-06-24
+
+### Security
+
+#### Changed
+- Converted delete actions from GET links to POST forms
+- Added CSRF protection to delete workflows for port, notification, and preliminary weight modules
+
+#### Fixed
+- Prevented direct GET requests from performing delete actions
+
 ## [v0.3.0] - 2026-06-24
 
 ### Security
