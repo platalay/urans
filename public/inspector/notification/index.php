@@ -166,11 +166,13 @@ include(SHARED_PATH . '/topbar.php');
                                         <i class="fas fa-edit"></i> Update
                                     </a>
 
-                                    <a href="<?php echo url_for('/inspector/notification/delete.php?id=' . urlencode($row['id'])); ?>"
-                                    class="btn btn-sm btn-danger mr-1 mb-1"
-                                    onclick="return confirm('ยืนยันการลบข้อมูลนี้หรือไม่?');">
-                                        <i class="fas fa-trash"></i> Delete
-                                    </a>
+                                    <form method="post" action="<?php echo url_for('/inspector/notification/delete.php'); ?>" class="mr-1 mb-1 d-inline">
+                                        <?php echo csrf_field(); ?>
+                                        <input type="hidden" name="id" value="<?php echo h($row['id']); ?>">
+                                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('ยืนยันการลบข้อมูลนี้หรือไม่?');">
+                                            <i class="fas fa-trash"></i> Delete
+                                        </button>
+                                    </form>
 
                                 </div>
 

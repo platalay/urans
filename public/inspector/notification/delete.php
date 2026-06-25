@@ -6,7 +6,11 @@ require_role(['inspector']);
 
 $database = Database::connect();
 
-$id = $_GET['id'] ?? null;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify()) {
+    redirect_to(url_for('/inspector/notification/index.php'));
+}
+
+$id = $_POST['id'] ?? null;
 
 if (!$id) {
     redirect_to(url_for('/inspector/notification/index.php'));

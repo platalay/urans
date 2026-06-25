@@ -142,13 +142,13 @@ include(SHARED_PATH . '/topbar.php');
                                             <i class="fas fa-edit"></i> Update
                                         </a>
 
-                                        <a href="#"
-                                        class="btn btn-sm btn-danger btn-delete-port mr-1 mb-1"
-                                        data-url="<?php echo url_for('/port/delete.php?id=' . urlencode($port['id'])); ?>">
-
-                                            <i class="fas fa-trash"></i> Delete
-
-                                        </a>
+                                        <form method="post" action="<?php echo url_for('/port/delete.php'); ?>" class="mr-1 mb-1 d-inline">
+                                            <?php echo csrf_field(); ?>
+                                            <input type="hidden" name="id" value="<?php echo h($port['id']); ?>">
+                                            <button type="button" class="btn btn-sm btn-danger btn-delete-port">
+                                                <i class="fas fa-trash"></i> Delete
+                                            </button>
+                                        </form>
 
                                     </div>
 
@@ -215,7 +215,7 @@ $('.btn-delete-port').on('click', function (e) {
 
     e.preventDefault();
 
-    let url = $(this).data('url');
+    const form = $(this).closest('form');
 
     Swal.fire({
 
@@ -235,7 +235,7 @@ $('.btn-delete-port').on('click', function (e) {
 
         if (result.isConfirmed) {
 
-            window.location.href = url;
+            form.submit();
 
         }
 

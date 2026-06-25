@@ -6,12 +6,14 @@ require_role(['inspector','superuser','admin']);
 
 $database = Database::connect();
 
-$id = $_GET['id'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify()) {
+    redirect_to(url_for('/port/index.php'));
+}
+
+$id = $_POST['id'] ?? '';
 
 if (empty($id)) {
-
     redirect_to(url_for('/port/index.php'));
-
 }
 
 /* Check exists */

@@ -6,10 +6,15 @@ require_role(['inspector']);
 
 $database = Database::connect();
 
-$id = $_GET['id'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify()) {
+    redirect_to(
+        url_for('/inspector/preliminary_weight/index.php')
+    );
+}
+
+$id = $_POST['id'] ?? '';
 
 if (empty($id)) {
-
     redirect_to(
         url_for('/inspector/preliminary_weight/index.php')
     );
