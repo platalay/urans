@@ -53,6 +53,7 @@ require_once(HELPER_PATH . '/csrf.php');
 require_once(HELPER_PATH . '/validation.php');
 require_once(HELPER_PATH . '/ui.php');
 require_once(HELPER_PATH . '/language.php');
+require_once(HELPER_PATH . '/auth.php');
 
 /*
 |--------------------------------------------------------------------------
