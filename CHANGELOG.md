@@ -1,6 +1,21 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+
+### Added
+- User delete workflow
+- User reset password page
+- Delete action in User Management
+- Reset Password action in User Management
+
+### Security
+- Added CSRF protection for delete and reset password workflows
+- Added confirmation dialog before deleting users
+
+### Changed
+- Added generic delete() method to ActiveRecord
+- Improved User Management module with complete CRUD operations
+
 ## [v0.4.0] - 2026-07-01
 
 ### Added

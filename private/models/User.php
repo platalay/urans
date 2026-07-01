@@ -66,6 +66,24 @@ class User extends ActiveRecord {
     return new static($record);
   }
 
+  public static function find_by_email($email) {
+    $sql = "SELECT * FROM " . static::$table_name . " ";
+    $sql .= "WHERE email = :email ";
+    $sql .= "LIMIT 1";
+
+    $stmt = static::$database->prepare($sql);
+    $stmt->bindValue(':email', $email);
+    $stmt->execute();
+
+    $record = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if(!$record) {
+      return false;
+    }
+
+    return new static($record);
+  }
+
   public function verify_password($password) {
     return password_verify($password, $this->password_hash);
   }

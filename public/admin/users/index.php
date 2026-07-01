@@ -14,7 +14,8 @@ $extra_css = [
 ];
 $extra_js = [
     url_for('/assets/datatables/jquery.dataTables.min.js'),
-    url_for('/assets/datatables/dataTables.bootstrap4.min.js')
+    url_for('/assets/datatables/dataTables.bootstrap4.min.js'),
+    url_for('/assets/sweetalert2/sweetalert2.all.min.js')
 ];
 
 include(SHARED_PATH . '/header.php');
@@ -32,11 +33,11 @@ include(SHARED_PATH . '/topbar.php');
         </a>
     </div>
 
-    <?php if (!empty($_SESSION['success_message'])) { ?>
+    <?php $flash_message = get_flash_message(); ?>
+    <?php if (!empty($flash_message)) { ?>
         <div class="alert alert-success">
-            <?php echo h($_SESSION['success_message']); ?>
+            <?php echo h($flash_message); ?>
         </div>
-        <?php unset($_SESSION['success_message']); ?>
     <?php } ?>
 
     <div class="card shadow mb-4">
@@ -55,7 +56,7 @@ include(SHARED_PATH . '/topbar.php');
                             <th>Email</th>
                             <th>Status</th>
                             <th>Created At</th>
-                            <th>action</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -74,10 +75,18 @@ include(SHARED_PATH . '/topbar.php');
                                         <i class="fas fa-edit"></i>
                                     </a>
 
-                                    <a class="btn btn-sm btn-danger"
-                                    href="#">
-                                        <i class="fas fa-trash"></i>
+                                    <a class="btn btn-sm btn-info"
+                                    href="<?php echo url_for('/admin/users/reset_password.php?id=' . h($user['id'])); ?>">
+                                        <i class="fas fa-key"></i>
                                     </a>
+
+                                    <form action="<?php echo url_for('/admin/users/delete.php'); ?>" method="post" class="d-inline delete-user-form">
+                                        <?php echo csrf_field(); ?>
+                                        <input type="hidden" name="id" value="<?php echo h($user['id']); ?>">
+                                        <button type="submit" class="btn btn-sm btn-danger delete-user-btn" data-username="<?php echo h($user['username']); ?>">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         <?php } ?>
@@ -114,5 +123,27 @@ $(document).ready(function () {
             }
         }
     });
+
+    $('.delete-user-form').on('submit', function (e) {
+            e.preventDefault();
+
+            const $form = $(this);
+            const username = $form.find('.delete-user-btn').data('username');
+
+            Swal.fire({
+                title: 'Delete User?',
+                html: 'Delete user <strong>' + username + '</strong>?<br><br>This action cannot be undone.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Yes, delete it!',
+                cancelButtonText: 'Cancel'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    $form.off('submit').submit();
+                }
+            });
+        });
 });
 </script>

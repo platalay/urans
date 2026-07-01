@@ -50,6 +50,13 @@ if (is_post_request()) {
         $errors[] = 'Role is required.';
     }
 
+    if ($form_values['email'] !== '' && strtolower($form_values['email']) !== strtolower($user['email'] ?? '')) {
+        $existing_user = User::find_by_email($form_values['email']);
+        if ($existing_user && (int) $existing_user->id !== (int) $id) {
+            $errors[] = 'Email already exists.';
+        }
+    }
+
     if (empty($errors)) {
         $args = [
             'username' => $form_values['username'],

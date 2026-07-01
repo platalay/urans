@@ -26,6 +26,13 @@ if(is_post_request()) {
   $password = $_POST['password'] ?? '';
   $confirm_password = $_POST['confirm_password'] ?? '';
 
+  if($args['email'] !== '') {
+    $existing_user = User::find_by_email($args['email']);
+    if($existing_user) {
+      $errors[] = 'Email already exists.';
+    }
+  }
+
   if($password === '') {
     $errors[] = 'กรุณากรอกรหัสผ่าน';
   }

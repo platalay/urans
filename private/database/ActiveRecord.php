@@ -78,6 +78,17 @@ class ActiveRecord
         return $stmt->execute();
     }
 
+    public static function delete($id)
+    {
+        $sql = "DELETE FROM " . static::$table_name .
+            " WHERE " . static::$primary_key . " = :id";
+
+        $stmt = static::$database->prepare($sql);
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+
+        return $stmt->execute();
+    }
+
     protected static function before_update(array &$data): void
     {
         $data['updated_at'] = date('Y-m-d H:i:s');
