@@ -1,6 +1,44 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [v0.4.0] - 2026-07-01
+
+### Added
+- User management module
+- User listing page
+- Add user page
+- Edit user page
+- Country selection from ref_countries
+
+### Security
+- Role-based access control for user administration
+- CSRF protection for create and edit user forms
+
+### Changed
+- Added generic update() method to ActiveRecord
+
+
+
+## [v0.3.3] - 2026-06-26
+
+### Security
+
+#### Added
+- Added role-based middleware helpers
+- Added require_login(), require_role(), and require_roles()
+- Loaded authentication middleware through initialize.php
+
+#### Changed
+- Centralized basic access control checks using the existing session system
+
+
+## [v0.3.2] - 2026-06-26
+
+### Changed
+- Introduced LoginController as the first MVC controller
+- Moved authentication logic from login.php into LoginController
+- Preserved existing login UI and business logic
+- Simplified future MVC migration while maintaining backward compatibility
 
 ## [v0.3.1] - 2026-06-24
 

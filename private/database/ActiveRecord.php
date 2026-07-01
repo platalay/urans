@@ -56,4 +56,31 @@ class ActiveRecord
         $data['created_ip'] = $_SERVER['REMOTE_ADDR'] ?? 'CLI';
     }
 
+    public static function update($id, array $data)
+    {
+        $assignments = [];
+        foreach(array_keys($data) as $column) {
+            $assignments[] = $column . ' = :' . $column;
+        }
+
+        $sql = "UPDATE " . static::$table_name .
+            " SET " . implode(', ', $assignments) .
+            " WHERE " . static::$primary_key . " = :id";
+
+        $stmt = static::$database->prepare($sql);
+
+        foreach($data as $key => $value) {
+            $stmt->bindValue(':' . $key, $value);
+        }
+
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+
+        return $stmt->execute();
+    }
+
+    protected static function before_update(array &$data): void
+    {
+        $data['updated_at'] = date('Y-m-d H:i:s');
+    }
+
 }
