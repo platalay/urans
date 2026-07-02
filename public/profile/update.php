@@ -55,6 +55,12 @@ try {
     $result = User::update($user_id, $args);
 
     if ($result) {
+        audit_log(
+            'PROFILE_UPDATE',
+            'users',
+            $session->get_user_id(),
+            'User updated profile'
+        );
         set_flash_message('Your profile has been updated successfully.');
     } else {
         set_flash_message('Failed to update your profile.');

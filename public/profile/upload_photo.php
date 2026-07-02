@@ -79,6 +79,13 @@ try {
     ]);
 
     if ($result) {
+        audit_log(
+            'PROFILE_PHOTO_UPDATE',
+            'users',
+            $session->get_user_id(),
+            'User updated profile photo'
+        );
+
         if ($previous_profile_path !== '' && file_exists($previous_profile_path)) {
             @unlink($previous_profile_path);
         }

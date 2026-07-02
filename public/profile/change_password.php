@@ -64,6 +64,12 @@ try {
     ]);
 
     if ($result) {
+        audit_log(
+            'PASSWORD_CHANGE',
+            'users',
+            $session->get_user_id(),
+            'User changed password'
+        );
         set_flash_message('Password changed successfully.');
     } else {
         set_flash_message('Failed to change password.');
