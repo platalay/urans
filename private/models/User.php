@@ -42,11 +42,7 @@ class User extends ActiveRecord {
     }
   }
 
-  protected static function before_create(array &$data): void
-  {
-      $data['created_at'] = date('Y-m-d H:i:s');
-      $data['updated_at'] = date('Y-m-d H:i:s');
-  }
+
 
   public static function find_by_username($username) {
     $sql = "SELECT * FROM " . static::$table_name . " ";

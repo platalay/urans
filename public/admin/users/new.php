@@ -47,6 +47,9 @@ if(is_post_request()) {
     try {
       $result = User::create($args);
       if($result) {
+        global $database;
+        $new_user_id = (int) $database->lastInsertId();
+        Audit::log('USER_CREATE', 'users', $new_user_id, 'User created');
         redirect_to(url_for('/admin/users/index.php'));
       } else {
         $errors[] = 'Failed to create user.';

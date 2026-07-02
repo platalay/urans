@@ -33,9 +33,11 @@ if ((int) $user['id'] === (int) $session->get_user_id()) {
 }
 
 try {
-    $result = User::delete((int) $id);
+    $user_id = (int) $id;
+    $result = User::delete($user_id);
 
     if ($result) {
+        Audit::log('USER_DELETE', 'users', $user_id, 'User deleted');
         set_flash_message('User deleted successfully.');
     } else {
         set_flash_message('Unable to delete user.');

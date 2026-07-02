@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.4.3] - 2026-07-02
+
+### Added
+- Self-service user profile module
+- My Profile page
+- Profile photo upload
+- Change password page
+
+### Changed
+- Users can update their own full name and email
+- Topbar now displays the user's profile photo
+- Profile photo upload automatically replaces the previous image
+
+### Security
+- Current password verification required before changing password
+- Duplicate email validation for profile updates
+- Profile photo upload validation (JPG, JPEG, PNG, MIME type, max 2 MB)
+- Users can modify only their own profile information
+
+
+## [v0.4.2] - 2026-07-02
+
+### Added
+- Self-service user profile module
+- Profile page displaying current user information
+- User profile routing
+
+## [v0.4.1] - 2026-07-01
+
 ### Added
 - User delete workflow
 - User reset password page

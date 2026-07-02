@@ -70,6 +70,7 @@ if (is_post_request()) {
         try {
             $result = User::update((int) $id, $args);
             if ($result) {
+                Audit::log('USER_UPDATE', 'users', (int) $id, 'User updated');
                 redirect_to(url_for('/admin/users/index.php'));
             } else {
                 $errors[] = 'Failed to update user.';

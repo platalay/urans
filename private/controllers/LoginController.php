@@ -33,6 +33,7 @@ class LoginController {
 
                 if ($user && (int)$user->is_active === 1 && $user->verify_password($password)) {
                     $session->login($user);
+                    Audit::log('LOGIN', 'users', $user->id, 'User logged in');
                     redirect_by_role($user->role);
                 }
             }

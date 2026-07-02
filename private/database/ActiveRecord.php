@@ -49,11 +49,26 @@ class ActiveRecord
         return $stmt->execute();
     }
 
+    protected static function has_column(string $column): bool
+    {
+        return property_exists(static::class, 'db_columns')
+            && in_array($column, static::$db_columns, true);
+    }
+
     protected static function before_create(array &$data): void
     {
-        $data['created_at'] = date('Y-m-d H:i:s');
-        $data['created_by'] = 1; // ชั่วคราว
-        $data['created_ip'] = $_SERVER['REMOTE_ADDR'] ?? 'CLI';
+        static::before_update($data);
+        if (static::has_column('created_at') && !array_key_exists('created_at', $data)) {
+            $data['created_at'] = date('Y-m-d H:i:s');
+        }
+
+        if (static::has_column('created_by') && !array_key_exists('created_by', $data)) {
+            $data['created_by'] = $_SESSION['user_id'] ?? null;
+        }
+
+        if (static::has_column('created_ip') && !array_key_exists('created_ip', $data)) {
+            $data['created_ip'] = $_SERVER['REMOTE_ADDR'] ?? 'CLI';
+        }
     }
 
     public static function update($id, array $data)
@@ -91,7 +106,17 @@ class ActiveRecord
 
     protected static function before_update(array &$data): void
     {
-        $data['updated_at'] = date('Y-m-d H:i:s');
+        if (static::has_column('updated_at') && !array_key_exists('updated_at', $data)) {
+            $data['updated_at'] = date('Y-m-d H:i:s');
+        }
+
+        if (static::has_column('updated_by') && !array_key_exists('updated_by', $data)) {
+            $data['updated_by'] = $_SESSION['user_id'] ?? null;
+        }
+
+        if (static::has_column('updated_ip') && !array_key_exists('updated_ip', $data)) {
+            $data['updated_ip'] = $_SERVER['REMOTE_ADDR'] ?? 'CLI';
+        }
     }
 
 }
