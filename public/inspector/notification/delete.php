@@ -59,6 +59,13 @@ try {
 
     $database->commit();
 
+    audit_log(
+        'NOTIFICATION_DELETE',
+        'notifications',
+        $id,
+        'Notification deleted'
+    );
+
 } catch (Exception $e) {
 
     if ($database->inTransaction()) {

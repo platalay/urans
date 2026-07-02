@@ -2,6 +2,59 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.5.2] - 2026-07-02
+
+### Added
+- Reusable `audit_log()` helper
+- Notification create audit logging
+- Notification update audit logging
+- Notification delete audit logging
+
+### Changed
+- Standardized audit logging across Notification module
+- Integrated Notification CRUD with centralized audit logging
+- Reused common audit helper to reduce duplicated logging code
+
+### Technical
+- Added `private/helpers/audit_helper.php`
+- Registered audit helper in `initialize.php`
+- Established reusable Audit Service foundation for future modules
+
+
+## [v0.5.1] - 2026-07-02
+
+### Added
+- Audit Log Management module
+- Audit Log listing page
+- Search and filter by keyword
+- Filter by user
+- Filter by action
+- Filter by module
+- Filter by date range
+- DataTables integration with pagination and sorting
+- Audit log detail dialog using SweetAlert2
+- Color-coded action badges
+- Page-specific JavaScript support via footer_script.php
+
+### Changed
+- Improved Audit Log user interface and layout
+- Standardized audit log date/time display format
+- Optimized table column widths and alignment
+- Disabled duplicate DataTables search box
+- Limited sortable columns to Date/Time, User and Action
+- Enhanced filter form usability
+
+### Security
+- Restricted Audit Log access to:
+  - Superuser
+  - Admin
+  - International (SEAFDEC)
+
+### Technical
+- Added reusable `find_by_sql()` method to ActiveRecord
+- Reused existing application layout, authentication and permission structure
+- Maintained local assets (no external CDN dependencies)
+
 ## [v0.5.0] - 2026-07-02
 
 ### Added

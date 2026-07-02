@@ -146,6 +146,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $database->commit();
 
+            audit_log(
+                'NOTIFICATION_CREATE',
+                'notifications',
+                $notification_id,
+                'Notification created'
+            );
+
             redirect_to(
                 url_for('/inspector/notification/risk_result.php?id=' . urlencode($notification_id))
             );
