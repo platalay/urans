@@ -20,5 +20,11 @@
 
 <?php } ?>
 
+<?php if(!empty($page_script)) { ?>
+  <script>
+    <?php echo $page_script; ?>
+  </script>
+<?php } ?>
+
 </body>
 </html>

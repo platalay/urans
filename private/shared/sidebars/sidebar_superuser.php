@@ -46,6 +46,13 @@
 
   </li>
   
+    <!-- Audit Logs -->
+    <li class="nav-item">
+      <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
+        <i class="fas fa-clipboard-list"></i>
+        <span>Audit Logs</span>
+      </a>
+    </li>
   <!-- User Management --><!-- 
   <li class="nav-item <?php echo is_active(['/superuser/users']); ?>">
 

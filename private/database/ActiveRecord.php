@@ -119,4 +119,20 @@ class ActiveRecord
         }
     }
 
+    public static function find_by_sql(string $sql, array $params = []): array
+    {
+        $stmt = static::$database->prepare($sql);
+
+        foreach ($params as $key => $value) {
+            if (is_int($key)) {
+                $stmt->bindValue($key + 1, $value);
+            } else {
+                $stmt->bindValue(':' . ltrim($key, ':'), $value);
+            }
+        }
+
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
 }

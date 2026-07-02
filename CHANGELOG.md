@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.5.0] - 2026-07-02
+
+### Added
+- Added audit log foundation
+- Added AuditLog model
+- Added Audit service
+- Added audit logging for login and logout
+- Added audit logging for user create, update, and delete actions
+
+### Changed
+- Improved ActiveRecord create/update hooks to apply timestamp/user/IP fields only when supported by model columns
+
+### Notes
+- Audit Management page is planned for v0.5.1
+
+
 ## [v0.4.3] - 2026-07-02
 
 ### Added
