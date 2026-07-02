@@ -1,0 +1,96 @@
+<?php
+
+define('ROOT_PATH', dirname(dirname(__DIR__)));
+require_once ROOT_PATH . '/private/initialize.php';
+
+require_login();
+
+if (!is_post_request()) {
+    redirect_to(url_for('/profile/index.php'));
+}
+
+if (!csrf_verify()) {
+    set_flash_message('Invalid CSRF token.');
+    redirect_to(url_for('/profile/index.php'));
+}
+
+$user_id = (int) $session->get_user_id();
+$user = User::find_by_id($user_id);
+
+if (!$user) {
+    set_flash_message('Unable to find your profile.');
+    redirect_to(url_for('/profile/index.php'));
+}
+
+if (!isset($_FILES['profile_photo']) || $_FILES['profile_photo']['error'] !== UPLOAD_ERR_OK) {
+    set_flash_message('Please select a valid image file.');
+    redirect_to(url_for('/profile/index.php'));
+}
+
+$uploaded_file = $_FILES['profile_photo'];
+$allowed_extensions = ['jpg', 'jpeg', 'png'];
+$allowed_mime_types = ['image/jpeg', 'image/png'];
+$max_file_size = 2 * 1024 * 1024;
+
+$extension = strtolower(pathinfo($uploaded_file['name'], PATHINFO_EXTENSION));
+$mime_type = $_FILES['profile_photo']['type'] ?? '';
+
+if (!in_array($extension, $allowed_extensions, true)) {
+    set_flash_message('Only JPG, JPEG, and PNG files are allowed.');
+    redirect_to(url_for('/profile/index.php'));
+}
+
+if (!in_array($mime_type, $allowed_mime_types, true)) {
+    set_flash_message('Only JPG and PNG images are allowed.');
+    redirect_to(url_for('/profile/index.php'));
+}
+
+if ((int) $uploaded_file['size'] > $max_file_size) {
+    set_flash_message('File size must be 2 MB or less.');
+    redirect_to(url_for('/profile/index.php'));
+}
+
+$upload_dir = PUBLIC_PATH . '/uploads/profile';
+if (!is_dir($upload_dir)) {
+    if (!mkdir($upload_dir, 0755, true) && !is_dir($upload_dir)) {
+        set_flash_message('Unable to create upload directory.');
+        redirect_to(url_for('/profile/index.php'));
+    }
+}
+
+$new_filename = 'user_' . $user_id . '_' . time() . '.' . $extension;
+$target_path = $upload_dir . '/' . $new_filename;
+
+if (!move_uploaded_file($uploaded_file['tmp_name'], $target_path)) {
+    set_flash_message('Failed to upload profile photo.');
+    redirect_to(url_for('/profile/index.php'));
+}
+
+$previous_profile_image = trim($user['profile_image'] ?? '');
+$previous_profile_path = '';
+
+if ($previous_profile_image !== '' && $previous_profile_image !== 'default-user.svg') {
+    $previous_profile_path = $upload_dir . '/' . $previous_profile_image;
+}
+
+try {
+    $result = User::update($user_id, [
+        'profile_image' => $new_filename,
+    ]);
+
+    if ($result) {
+        if ($previous_profile_path !== '' && file_exists($previous_profile_path)) {
+            @unlink($previous_profile_path);
+        }
+
+        set_flash_message('Profile photo uploaded successfully.');
+    } else {
+        @unlink($target_path);
+        set_flash_message('Failed to save profile photo.');
+    }
+} catch (Exception $e) {
+    @unlink($target_path);
+    set_flash_message('Error uploading profile photo: ' . $e->getMessage());
+}
+
+redirect_to(url_for('/profile/index.php'));

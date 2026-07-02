@@ -78,6 +78,7 @@ h1.h3 {
 .img-profile {
     width: 2rem !important;
     height: 2rem !important;
+    object-fit: cover;
 }
 
 /* Container */

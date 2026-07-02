@@ -11,6 +11,15 @@ $current_lang = $_SESSION['lang'] ?? 'th';
 $default_image = url_for('/assets/imgs/default-user.svg');
 $profile_image = $default_image;
 
+if (!empty($session->get_user_id())) {
+    $current_user = User::find_by_id((int) $session->get_user_id());
+    $profile_image_name = trim($current_user['profile_image'] ?? '');
+
+    if (!empty($profile_image_name)) {
+        $profile_image = url_for('/uploads/profile/' . $profile_image_name);
+    }
+}
+
 ?>
 <!-- Content Wrapper -->
 <div id="content-wrapper" class="d-flex flex-column">
