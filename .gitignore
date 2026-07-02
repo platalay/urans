@@ -45,3 +45,6 @@ desktop.ini
 *.key
 *.crt
 *.pfx
+
+# Temporary development files
+temp/
