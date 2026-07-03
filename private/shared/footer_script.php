@@ -12,8 +12,18 @@
 
 <!-- notifications -->
 <script>
-  const NOTIFICATION_FETCH_URL = "<?php echo url_for('/notifications/fetch.php'); ?>";
-  const NOTIFICATION_MARK_READ_URL = "<?php echo url_for('/notifications/mark_read.php'); ?>";
+  const NOTIFICATION_FETCH_URL = "<?= url_for('/notifications/fetch.php'); ?>";
+  const NOTIFICATION_MARK_READ_URL = "<?= url_for('/notifications/mark_read.php'); ?>";
+
+  const LANG = {
+    topbar: {
+      notification: "<?= t('topbar', 'notification'); ?>",
+      no_notifications: "<?= t('topbar', 'no_notifications'); ?>"
+    },
+    common: {
+      search: "<?= t('common', 'search'); ?>"
+    }
+  };
 </script>
 <script src="<?php echo url_for('/assets/js/notifications.js'); ?>"></script>
 

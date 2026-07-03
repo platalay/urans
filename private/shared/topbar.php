@@ -48,7 +48,7 @@ if (!empty($session->get_user_id())) {
             <input id="topSearch"
                    type="text"
                    class="form-control bg-light border-0 small"
-                   placeholder="<?php echo t('search'); ?>"
+                   placeholder="<?php echo t('common', 'search'); ?>"
                    aria-label="Search">
 
             <div class="input-group-append">
@@ -106,7 +106,7 @@ if (!empty($session->get_user_id())) {
 
                 <div class="dropdown-item text-gray-500 small">
 
-                  ยังไม่มีรายการแจ้งเตือน
+                  <?php echo t('topbar', 'no_notifications'); ?>
 
                 </div>
 

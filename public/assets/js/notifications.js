@@ -30,7 +30,7 @@ function loadTopbarNotifications() {
       if (!data.items || data.items.length === 0) {
         listEl.innerHTML = `
           <div class="dropdown-item text-gray-500 small">
-            ยังไม่มีรายการแจ้งเตือน
+            ${LANG.topbar.no_notifications}
           </div>
         `;
         return;
@@ -40,7 +40,7 @@ function loadTopbarNotifications() {
 
       data.items.forEach(item => {
         const id = item.id;        // <-- ต้องมีบรรทัดนี้
-        const title = item.title || 'Notification';
+        const title = item.title || LANG.topbar.notification;
         const message = item.message || '';
         const createdAt = item.created_at || '';
         const isUnread = parseInt(item.is_read, 10) === 0;

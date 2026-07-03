@@ -9,8 +9,12 @@
         <div class="copyright text-center my-auto">
 
           <span>
-            Copyright &copy; URANS <?php echo date('Y'); ?>
-          </span>
+          <?php if (current_lang() === 'th') { ?>
+              ลิขสิทธิ์ &copy; URANS <?= date('Y'); ?>
+          <?php } else { ?>
+              Copyright &copy; URANS <?= date('Y'); ?>
+          <?php } ?>
+      </span>
 
         </div>
 

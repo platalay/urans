@@ -8,5 +8,6 @@ return [
   'logout' => 'ออกจากระบบ',
   'thai_language' => 'ภาษาไทย',
   'english_language' => 'English',
+  'no_notifications' => 'ยังไม่มีรายการแจ้งเตือน',
 
 ];

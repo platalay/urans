@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.5.4] - 2026-07-03
+
+### Added
+- Notification Engine
+- Event Matrix configuration
+- Role-based notification recipient mapping
+- Notification Center
+- Mark notification as read
+- Mark all notifications as read
+- Notification Engine architecture documentation
+
+### Changed
+- Centralized notification processing through `NotificationService`
+- Separated notification policy from application controllers
+- Extended configurable notification management using Event Matrix
+
+### Technical
+- Implemented reusable `NotificationService`
+- Added `system_notification_events`
+- Added `system_notification_event_roles`
+- Added `system_notifications`
+- Added `system_notification_reads`
+- Added notification polling and read APIs
+- Added administrator password reset audit logging
+
+
 ## [v0.5.3] - 2026-07-02
 
 ### Added
