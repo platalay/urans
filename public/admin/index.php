@@ -3,7 +3,9 @@ define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['admin']);
-
+NotificationService::dispatch('PASSWORD_CHANGE', [
+    'actor_id' => $session->get_user_id()
+]);
 $page_title = 'Admin Dashboard';
 $show_top_search = false;
 $show_notifications = true;

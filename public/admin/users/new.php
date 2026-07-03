@@ -50,6 +50,10 @@ if(is_post_request()) {
         global $database;
         $new_user_id = (int) $database->lastInsertId();
         Audit::log('USER_CREATE', 'users', $new_user_id, 'User created');
+        NotificationService::dispatch('USER_CREATE', [
+        'actor_id' => $session->get_user_id(),
+        'message'  => 'สร้างผู้ใช้งานใหม่: ' . ($args['full_name'] ?? $args['username'] ?? 'Unknown User')
+        ]);
         redirect_to(url_for('/admin/users/index.php'));
       } else {
         $errors[] = 'Failed to create user.';

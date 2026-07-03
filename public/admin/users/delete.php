@@ -34,10 +34,15 @@ if ((int) $user['id'] === (int) $session->get_user_id()) {
 
 try {
     $user_id = (int) $id;
+    $user_display_name = $user->full_name ?: $user->username;
     $result = User::delete($user_id);
 
     if ($result) {
         Audit::log('USER_DELETE', 'users', $user_id, 'User deleted');
+        NotificationService::dispatch('USER_DELETE', [
+            'actor_id' => $session->get_user_id(),
+            'message'  => 'ลบผู้ใช้งาน: ' . $user_display_name
+        ]);
         set_flash_message('User deleted successfully.');
     } else {
         set_flash_message('Unable to delete user.');

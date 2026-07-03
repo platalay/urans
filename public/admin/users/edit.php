@@ -71,6 +71,10 @@ if (is_post_request()) {
             $result = User::update((int) $id, $args);
             if ($result) {
                 Audit::log('USER_UPDATE', 'users', (int) $id, 'User updated');
+                NotificationService::dispatch('USER_UPDATE', [
+                    'actor_id' => $session->get_user_id(),
+                    'message'  => 'แก้ไขข้อมูลผู้ใช้งาน: ' . ($args['full_name'] ?? $args['username'] ?? 'Unknown User')
+                ]);
                 redirect_to(url_for('/admin/users/index.php'));
             } else {
                 $errors[] = 'Failed to update user.';

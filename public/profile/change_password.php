@@ -70,6 +70,12 @@ try {
             $session->get_user_id(),
             'User changed password'
         );
+        $display_name = $session->full_name ?: $session->username;
+        NotificationService::dispatch('PASSWORD_CHANGE', [
+            'actor_id' => $session->get_user_id(),
+            'message'  => $display_name . ' เปลี่ยนรหัสผ่านของตนเอง'
+        ]);
+
         set_flash_message('Password changed successfully.');
     } else {
         set_flash_message('Failed to change password.');

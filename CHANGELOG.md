@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.5.3] - 2026-07-02
+
+### Added
+- Profile update audit logging
+- Password change audit logging
+- Profile photo update audit logging
+
+### Changed
+- Integrated User Profile module with centralized audit logging
+- Extended reusable audit logging across profile management
+
+### Technical
+- Reused `audit_log()` helper for profile-related activities
+- Standardized audit logging across User Profile module
+
+
 ## [v0.5.2] - 2026-07-02
 
 ### Added

@@ -10,6 +10,14 @@
 <!-- SB Admin -->
 <script src="<?php echo url_for('/assets/js/sb-admin-2.min.js'); ?>"></script>
 
+<!-- notifications -->
+<script>
+  const NOTIFICATION_FETCH_URL = "<?php echo url_for('/notifications/fetch.php'); ?>";
+  const NOTIFICATION_MARK_READ_URL = "<?php echo url_for('/notifications/mark_read.php'); ?>";
+</script>
+<script src="<?php echo url_for('/assets/js/notifications.js'); ?>"></script>
+
+
 <?php if(!empty($extra_js)) { ?>
 
   <?php foreach($extra_js as $js) { ?>

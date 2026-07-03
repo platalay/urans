@@ -43,6 +43,7 @@ if (is_post_request()) {
         try {
             $result = User::update((int) $id, ['password_hash' => $hash]);
             if ($result) {
+                Audit::log('USER_PASSWORD_RESET', 'users', (int) $id, 'User password reset');
                 redirect_to(url_for('/admin/users/index.php'));
             } else {
                 $errors[] = 'Failed to reset password.';
