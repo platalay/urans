@@ -154,7 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             redirect_to(
-                url_for('/inspector/notification/risk_result.php?id=' . urlencode($notification_id))
+                url_for('/inspector/notification/index.php?notification_id=' . urlencode($notification_id))
             );
 
         } catch (Exception $e) {

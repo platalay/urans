@@ -17,13 +17,17 @@ include(SHARED_PATH . '/topbar.php');
 
 <div class="container-fluid">
 
-  <h1 class="h3 mb-4 text-gray-800">Liaison Dashboard</h1>
+    <h1 class="h3 mb-4 text-gray-800">
+        <?php echo t('dashboard', 'title'); ?>
+    </h1>
 
-  <div class="card shadow mb-4">
-    <div class="card-body">
-      Login สำเร็จ และเข้าสู่หน้า Liaison Dashboard แล้ว
-    </div>
-  </div>
+    <?php
+    $dashboard_layouts = require_once(PRIVATE_PATH . '/dashboard/dashboard_config.php');
+    $current_role = $session->role ?? '';
+    $dashboard_layout = $dashboard_layouts[$current_role] ?? [];
+
+    include(PRIVATE_PATH . '/dashboard/dashboard_renderer.php');
+    ?>
 
 </div>
 

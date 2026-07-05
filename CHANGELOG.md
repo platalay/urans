@@ -2,6 +2,54 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.6.1] - 2026-07-05
+
+### Added
+- Dashboard foundation
+- Role-based dashboard overview
+- Shared overview widget
+- Overview service functions
+- Superuser overview cards
+- Admin overview cards
+- Inspector overview cards
+- Liaison overview cards
+- Neighboring overview cards
+- International overview cards
+- Executive overview cards
+- Notification view page
+- Notification workflow status display
+- Risk status support for notifications
+- Dashboard localization for Thai and English
+
+### Changed
+- Refined inspector notification workflow
+- Updated notification list to show Weight, Port, Risk, and Status
+- Updated risk assessment flow to require Weight and Port before assessment
+- Updated dashboard overview KPIs to match role responsibilities
+- Updated Liaison and Neighboring overview to focus on vessel master activity
+
+### Database
+- Added `risk_status` to `notifications`
+- Added support for dashboard counts by notification date
+
+## [v0.6.0] - 2026-07-03
+
+### Added
+- Language Engine documentation
+- Language file structure
+- JavaScript localization support
+
+### Changed
+- Standardized language helper using `t('group', 'key')`
+- Standardized localization architecture for new Views
+- Localized Topbar component
+
+### Technical
+- Added Language Engine coding standards
+- Implemented shared JavaScript language object
+- Established module-based language organization
+
+
 ## [v0.5.4] - 2026-07-03
 
 ### Added
