@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector']);
 
-$page_title = 'Add Notification';
+$page_title = t('notification', 'add_notification');
 $show_top_search = false;
 $show_notifications = true;
 
@@ -36,7 +36,7 @@ $species_list = $stmt_species->fetchAll();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!csrf_verify()) {
-        $errors[] = 'Invalid CSRF token.';
+        $errors[] = t('notification', 'invalid_csrf');
     }
 
     $vessel_master_id  = $_POST['vessel_master_id'] ?? null;
@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $species_ids = $_POST['species_id'] ?? [];
 
     if ($vessel_name === '') {
-        $errors[] = 'กรุณาระบุชื่อเรือ';
+        $errors[] = t('notification', 'vessel_name_required');
     }
 
     if ($notification_date === '') {
@@ -146,6 +146,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $database->commit();
 
+            $notification_label = (string) $notification_id;
+
+            if ($vessel_name !== '') {
+                $notification_label = $vessel_name;
+            } elseif ($license_no !== '') {
+                $notification_label = $license_no;
+            }
+
             audit_log(
                 'NOTIFICATION_CREATE',
                 'notifications',
@@ -166,7 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } catch (Exception $e) {
             $database->rollBack();
-            $errors[] = 'บันทึกข้อมูลไม่สำเร็จ: ' . $e->getMessage();
+            $errors[] = sprintf(t('notification', 'save_failed'), $e->getMessage());
         }
     }
 }
@@ -179,11 +187,11 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Add Notification</h1>
+        <h1 class="h3 mb-0 text-gray-800"><?php echo t('notification', 'add_notification'); ?></h1>
 
         <a href="<?php echo url_for('/inspector/notification/index.php'); ?>"
            class="btn btn-secondary btn-sm">
-            Back
+            <?php echo t('notification', 'back'); ?>
         </a>
     </div>
 
@@ -205,7 +213,7 @@ include(SHARED_PATH . '/topbar.php');
 
             <div class="card-header py-3">
                 <h6 class="m-0 font-weight-bold text-primary">
-                    ข้อมูล Notification
+                    <?php echo t('notification', 'notification_information'); ?>
                 </h6>
             </div>
 
@@ -216,7 +224,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="form-row">
 
                     <div class="form-group col-md-6">
-                        <label>ชื่อเรือ</label>
+                        <label><?php echo t('notification', 'vessel_name'); ?></label>
                         <input type="text"
                                name="vessel_name"
                                id="vessel_name"
@@ -233,7 +241,7 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
 
                     <div class="form-group col-md-3">
-                        <label>License No</label>
+                        <label><?php echo t('notification', 'license_no'); ?></label>
                         <input type="text"
                                name="license_no"
                                id="license_no"
@@ -241,11 +249,11 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
 
                     <div class="form-group col-md-3">
-                        <label>Activity Type</label>
+                        <label><?php echo t('notification', 'activity_type'); ?></label>
                         <select name="activity_type" class="form-control">
-                            <option value="TRANSSHIPMENT">ขนถ่ายสัตว์น้ำ</option>
-                            <option value="ICE_SUPPLY">เติมน้ำแข็ง</option>
-                            <option value="OTHER">อื่น ๆ</option>
+                            <option value="TRANSSHIPMENT"><?php echo t('notification', 'transshipment'); ?></option>
+                            <option value="ICE_SUPPLY"><?php echo t('notification', 'ice_supply'); ?></option>
+                            <option value="OTHER"><?php echo t('notification', 'other'); ?></option>
                         </select>
                     </div>
 
@@ -254,14 +262,14 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="form-row">
 
                     <div class="form-group col-md-3">
-                        <label>วันที่ออก Notification</label>
+                        <label><?php echo t('notification', 'notification_date'); ?></label>
                         <input type="date"
                                name="notification_date"
                                class="form-control">
                     </div>
 
                     <div class="form-group col-md-3">
-                        <label>เวลาออก Notification</label>
+                        <label><?php echo t('notification', 'notification_time'); ?></label>
                         <input type="time"
                                name="notification_time"
                                class="form-control">
@@ -284,7 +292,7 @@ include(SHARED_PATH . '/topbar.php');
 
             <div class="card-header py-3">
                 <h6 class="m-0 font-weight-bold text-primary">
-                    เลข CC
+                    <?php echo t('notification', 'cc_numbers'); ?>
                 </h6>
             </div>
 
@@ -292,7 +300,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <?php for ($i = 1; $i <= 5; $i++) { ?>
                     <div class="form-group">
-                        <label>CC No <?php echo $i; ?></label>
+                        <label><?php echo t('notification', 'cc_number_label'); ?> <?php echo $i; ?></label>
                         <input type="text"
                                name="cc_no[]"
                                class="form-control">
@@ -307,7 +315,7 @@ include(SHARED_PATH . '/topbar.php');
 
             <div class="card-header py-3">
                 <h6 class="m-0 font-weight-bold text-primary">
-                    ชนิดสัตว์น้ำ
+                    <?php echo t('notification', 'species_information'); ?>
                 </h6>
             </div>
 
@@ -315,10 +323,10 @@ include(SHARED_PATH . '/topbar.php');
 
                 <?php for ($i = 1; $i <= 5; $i++) { ?>
                     <div class="form-group">
-                        <label>ชนิดสัตว์น้ำ <?php echo $i; ?></label>
+                        <label><?php echo t('notification', 'species_label'); ?> <?php echo $i; ?></label>
 
                         <select name="species_id[]" class="form-control">
-                            <option value="">-- เลือกชนิดสัตว์น้ำ --</option>
+                            <option value=""><?php echo t('notification', 'select_species'); ?></option>
 
                             <?php foreach ($species_list as $species) { ?>
                                 <option value="<?php echo h($species['id']); ?>">
@@ -339,12 +347,12 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="mb-4">
             <button type="submit" class="btn btn-primary">
-                Save
+                <?php echo t('common', 'save'); ?>
             </button>
 
-            <a href="<?php echo url_for('/inspector/notifications/index.php'); ?>"
+            <a href="<?php echo url_for('/inspector/notification/index.php'); ?>"
                class="btn btn-secondary">
-                Cancel
+                <?php echo t('common', 'cancel'); ?>
             </a>
         </div>
 

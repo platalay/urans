@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','superuser','admin']);
 
-$page_title = 'Add Notification Port';
+$page_title = t('notification_port', 'add_title');
 $show_top_search = false;
 $show_notifications = true;
 
@@ -15,7 +15,7 @@ $errors = [];
 $notification_id = $_GET['notification_id'] ?? ($_POST['notification_id'] ?? '');
 
 if ($notification_id === '') {
-    $_SESSION['message'] = 'ไม่พบ Notification ID';
+    $_SESSION['message'] = t('notification_port', 'notification_id_missing');
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
@@ -38,7 +38,7 @@ $stmt->execute();
 $notification = $stmt->fetch();
 
 if (!$notification) {
-    $_SESSION['message'] = 'ไม่พบข้อมูล Notification';
+    $_SESSION['message'] = t('notification_port', 'notification_not_found');
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
@@ -104,7 +104,7 @@ $next_port_order = count($existing_ports) + 1;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!csrf_verify()) {
-        $errors[] = 'Invalid CSRF token.';
+        $errors[] = t('notification_port', 'invalid_csrf');
     }
 
     $port_id = $_POST['port_id'] ?? '';
@@ -116,11 +116,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $remark = trim($_POST['remark'] ?? '');
 
     if ($port_id === '') {
-        $errors[] = 'กรุณาเลือกท่าเทียบเรือ';
+        $errors[] = t('notification_port', 'port_required');
     }
 
     if ($port_order === '') {
-        $errors[] = 'กรุณาระบุลำดับท่า';
+        $errors[] = t('notification_port', 'port_order_required');
     }
 
     if (empty($errors)) {
@@ -160,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $stmt->execute();
 
-        $_SESSION['message'] = 'เพิ่มข้อมูลท่าเทียบเรือหลังตรวจเรียบร้อยแล้ว';
+        $_SESSION['message'] = t('notification_port', 'save_success');
 
         redirect_to(url_for('/inspector/notification_port/add.php?notification_id=' . urlencode($notification_id)));
     }
@@ -174,12 +174,12 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Notification Ports</h1>
+        <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('notification_port', 'page_title')); ?></h1>
 
         <a href="<?php echo url_for('/inspector/notification/index.php'); ?>"
            class="btn btn-secondary btn-sm shadow-sm">
             <i class="fas fa-arrow-left fa-sm text-white-50"></i>
-            Back to Notification
+            <?php echo h(t('notification_port', 'back_to_notification')); ?>
         </a>
     </div>
 
@@ -194,7 +194,7 @@ include(SHARED_PATH . '/topbar.php');
 
     <?php if (!empty($errors)) { ?>
         <div class="alert alert-danger">
-            <strong>พบข้อผิดพลาด</strong>
+            <strong><?php echo h(t('notification', 'warning_title')); ?></strong>
             <ul class="mb-0">
                 <?php foreach ($errors as $error) { ?>
                     <li><?php echo h($error); ?></li>
@@ -206,7 +206,7 @@ include(SHARED_PATH . '/topbar.php');
     <div class="card shadow mb-4">
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary">
-                ข้อมูล Notification
+                <?php echo h(t('notification_port', 'notification_information')); ?>
             </h6>
         </div>
 
@@ -214,17 +214,17 @@ include(SHARED_PATH . '/topbar.php');
             <div class="row">
 
                 <div class="col-md-4">
-                    <strong>Notification ID:</strong><br>
+                    <strong><?php echo h(t('notification_port', 'notification_id')); ?>:</strong><br>
                     <?php echo h($notification['id']); ?>
                 </div>
 
                 <div class="col-md-4">
-                    <strong>ชื่อเรือ:</strong><br>
+                    <strong><?php echo h(t('notification_port', 'vessel_name')); ?>:</strong><br>
                     <?php echo h($notification['vessel_name']); ?>
                 </div>
 
                 <div class="col-md-4">
-                    <strong>License No:</strong><br>
+                    <strong><?php echo h(t('notification_port', 'license_no')); ?>:</strong><br>
                     <?php echo h($notification['license_no']); ?>
                 </div>
 
@@ -236,12 +236,12 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="card-header py-3 d-flex justify-content-between align-items-center">
             <h6 class="m-0 font-weight-bold text-primary">
-                ท่าเทียบเรือหลังตรวจที่บันทึกแล้ว
+                <?php echo h(t('notification_port', 'list_title')); ?>
             </h6>
 
             <a href="<?php echo url_for('/inspector/notification/risk_result.php?id=' . urlencode($notification_id)); ?>"
                class="btn btn-info btn-sm">
-                Risk Result
+                <?php echo h(t('notification_port', 'risk_result')); ?>
             </a>
         </div>
 
@@ -250,7 +250,7 @@ include(SHARED_PATH . '/topbar.php');
             <?php if (empty($existing_ports)) { ?>
 
                 <div class="alert alert-warning mb-0">
-                    ยังไม่มีข้อมูลท่าเทียบเรือหลังตรวจของ Notification นี้
+                    <?php echo h(t('notification_port', 'empty_for_notification')); ?>
                 </div>
 
             <?php } else { ?>
@@ -259,15 +259,15 @@ include(SHARED_PATH . '/topbar.php');
                     <table class="table table-bordered table-hover" width="100%" cellspacing="0">
                         <thead>
                             <tr>
-                                <th>ลำดับ</th>
-                                <th>ท่าเทียบเรือ</th>
-                                <th>จังหวัด</th>
-                                <th>วันที่เข้าท่า</th>
-                                <th>เวลาเข้าท่า</th>
-                                <th>วันที่ขึ้นสัตว์น้ำ</th>
-                                <th>เวลาขึ้นสัตว์น้ำ</th>
-                                <th>หมายเหตุ</th>
-                                <th style="width:130px;">จัดการ</th>
+                                <th><?php echo h(t('notification_port', 'order')); ?></th>
+                                <th><?php echo h(t('notification_port', 'port')); ?></th>
+                                <th><?php echo h(t('notification_port', 'province')); ?></th>
+                                <th><?php echo h(t('notification_port', 'arrival_date')); ?></th>
+                                <th><?php echo h(t('notification_port', 'arrival_time')); ?></th>
+                                <th><?php echo h(t('notification_port', 'unloading_date')); ?></th>
+                                <th><?php echo h(t('notification_port', 'unloading_time')); ?></th>
+                                <th><?php echo h(t('notification_port', 'remark')); ?></th>
+                                <th style="width:130px;"><?php echo h(t('common', 'actions')); ?></th>
                             </tr>
                         </thead>
 
@@ -308,7 +308,7 @@ include(SHARED_PATH . '/topbar.php');
                                             <a href="<?php echo url_for('/inspector/notification_port/edit.php?id=' . urlencode($row['id'])); ?>"
                                             class="text-warning me-2"
                                             style="cursor:pointer;"
-                                            title="Edit">
+                                            title="<?php echo h(t('common', 'edit')); ?>">
                                                 <i class="fas fa-edit fa-fw"></i>
                                             </a>
 
@@ -319,8 +319,8 @@ include(SHARED_PATH . '/topbar.php');
                                                 <a href="#"
                                                    class="delete-link text-danger"
                                                    style="cursor:pointer;"
-                                                   title="Delete"
-                                                   onclick="if(confirm('ยืนยันการลบข้อมูลนี้หรือไม่?')) { this.closest('form').submit(); } return false;">
+                                                   title="<?php echo h(t('common', 'delete')); ?>"
+                                                   onclick="if(confirm('<?php echo h(t('notification_port', 'delete_confirm')); ?>')) { this.closest('form').submit(); } return false;">
                                                     <i class="fas fa-trash-alt fa-fw"></i>
                                                 </a>
                                             </form>
@@ -343,7 +343,7 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary">
-                เพิ่มท่าเทียบเรือหลังตรวจ
+                <?php echo h(t('notification_port', 'add_form_title')); ?>
             </h6>
         </div>
 
@@ -359,9 +359,9 @@ include(SHARED_PATH . '/topbar.php');
                        value="<?php echo h($notification_id); ?>">
 
                 <div class="form-group">
-                    <label>ท่าเทียบเรือ</label>
+                    <label><?php echo h(t('notification_port', 'select_port')); ?></label>
                     <select name="port_id" class="form-control" required>
-                        <option value="">-- เลือกท่าเทียบเรือ --</option>
+                        <option value=""><?php echo h(t('notification_port', 'select_port_placeholder')); ?></option>
 
                         <?php foreach ($ref_ports as $p) { ?>
                             <option value="<?php echo h($p['id']); ?>"
@@ -384,7 +384,7 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="form-group">
-                    <label>ลำดับท่า</label>
+                    <label><?php echo h(t('notification_port', 'port_order')); ?></label>
                     <input type="number"
                            name="port_order"
                            class="form-control"
@@ -396,7 +396,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="form-row">
 
                     <div class="form-group col-md-6">
-                        <label>วันที่เข้าท่า</label>
+                        <label><?php echo h(t('notification_port', 'arrival_date')); ?></label>
                         <input type="date"
                                name="arrival_date"
                                class="form-control"
@@ -404,7 +404,7 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
 
                     <div class="form-group col-md-6">
-                        <label>เวลาเข้าท่า</label>
+                        <label><?php echo h(t('notification_port', 'arrival_time')); ?></label>
                         <input type="time"
                                name="arrival_time"
                                class="form-control"
@@ -416,7 +416,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="form-row">
 
                     <div class="form-group col-md-6">
-                        <label>วันที่ขึ้นสัตว์น้ำ</label>
+                        <label><?php echo h(t('notification_port', 'unloading_date')); ?></label>
                         <input type="date"
                                name="unloading_date"
                                class="form-control"
@@ -424,7 +424,7 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
 
                     <div class="form-group col-md-6">
-                        <label>เวลาขึ้นสัตว์น้ำ</label>
+                        <label><?php echo h(t('notification_port', 'unloading_time')); ?></label>
                         <input type="time"
                                name="unloading_time"
                                class="form-control"
@@ -434,7 +434,7 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="form-group">
-                    <label>หมายเหตุ</label>
+                    <label><?php echo h(t('notification_port', 'remark')); ?></label>
                     <textarea name="remark"
                               class="form-control"
                               rows="3"><?php echo h($_POST['remark'] ?? ''); ?></textarea>
@@ -442,12 +442,12 @@ include(SHARED_PATH . '/topbar.php');
 
                 <button type="submit" class="btn btn-primary">
                     <i class="fas fa-save"></i>
-                    Save
+                    <?php echo h(t('common', 'save')); ?>
                 </button>
 
                 <a href="<?php echo url_for('/inspector/notification_port/index.php'); ?>"
                    class="btn btn-secondary">
-                    View All Ports
+                    <?php echo h(t('notification_port', 'view_all_ports')); ?>
                 </a>
 
             </form>

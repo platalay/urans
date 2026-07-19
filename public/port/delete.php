@@ -53,7 +53,6 @@ $stmt_delete->bindValue(':id', $id);
 
 $stmt_delete->execute();
 
-$_SESSION['success_message'] =
-    'ลบข้อมูลท่าเทียบเรือเรียบร้อยแล้ว';
+$_SESSION['success_message'] = t('port', 'deleted_success');
 
 redirect_to(url_for('/port/index.php'));

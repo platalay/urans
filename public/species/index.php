@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','superuser','admin']);
 
-$page_title = 'Species List';
+$page_title = t('species', 'list_title');
 $show_top_search = false;
 $show_notifications = true;
 
@@ -45,20 +45,20 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <h1 class="h3 mb-4 text-gray-800">
-        รายการชนิดสัตว์น้ำ
+        <?php echo h(t('species', 'list_title')); ?>
     </h1>
 
     <div class="card shadow mb-4">
 
         <div class="card-header py-3 d-flex justify-content-between align-items-center">
             <h6 class="m-0 font-weight-bold text-primary">
-                Species Reference
+                <?php echo h(t('species', 'reference_title')); ?>
             </h6>
 
             <div>
                 <a href="<?php echo url_for('/inspector/notifications/index.php'); ?>"
                    class="btn btn-sm btn-secondary">
-                    Back
+                    <?php echo h(t('common', 'back')); ?>
                 </a>
             </div>
         </div>
@@ -68,7 +68,7 @@ include(SHARED_PATH . '/topbar.php');
             <?php if (empty($species_list)) { ?>
 
                 <div class="alert alert-warning mb-0">
-                    ยังไม่มีข้อมูลชนิดสัตว์น้ำ
+                    <?php echo h(t('species', 'empty_state')); ?>
                 </div>
 
             <?php } else { ?>
@@ -83,10 +83,10 @@ include(SHARED_PATH . '/topbar.php');
                         <thead>
                             <tr>
                                 <th>ID</th>
-                                <th>ชื่อภาษาไทย</th>
-                                <th>ชื่อภาษาอังกฤษ</th>
-                                <th>สถานะ</th>
-                                <th>หมายเหตุ</th>
+                                <th><?php echo h(t('species', 'thai_name')); ?></th>
+                                <th><?php echo h(t('species', 'english_name')); ?></th>
+                                <th><?php echo h(t('species', 'status')); ?></th>
+                                <th><?php echo h(t('species', 'remark')); ?></th>
                             </tr>
                         </thead>
 
@@ -101,9 +101,9 @@ include(SHARED_PATH . '/topbar.php');
 
                                     <td>
                                         <?php if ((int)$species['is_active'] === 1) { ?>
-                                            <span class="badge badge-success">Active</span>
+                                            <span class="badge badge-success"><?php echo h(t('species', 'active')); ?></span>
                                         <?php } else { ?>
-                                            <span class="badge badge-secondary">Inactive</span>
+                                            <span class="badge badge-secondary"><?php echo h(t('species', 'inactive')); ?></span>
                                         <?php } ?>
                                     </td>
 
@@ -136,16 +136,16 @@ $(document).ready(function () {
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
         language: {
-            search: "ค้นหา:",
-            lengthMenu: "แสดง _MENU_ รายการ",
-            info: "แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ",
-            infoEmpty: "ไม่มีข้อมูล",
-            zeroRecords: "ไม่พบข้อมูล",
+            search: "<?php echo t('datatable', 'search'); ?>",
+            lengthMenu: "<?php echo t('datatable', 'length_menu'); ?>",
+            info: "<?php echo t('datatable', 'info'); ?>",
+            infoEmpty: "<?php echo t('datatable', 'info_empty'); ?>",
+            zeroRecords: "<?php echo t('datatable', 'zero_records'); ?>",
             paginate: {
-                first: "หน้าแรก",
-                last: "หน้าสุดท้าย",
-                next: "ถัดไป",
-                previous: "ก่อนหน้า"
+                first: "<?php echo t('datatable', 'first'); ?>",
+                last: "<?php echo t('datatable', 'last'); ?>",
+                next: "<?php echo t('datatable', 'next'); ?>",
+                previous: "<?php echo t('datatable', 'previous'); ?>"
             }
         }
     });

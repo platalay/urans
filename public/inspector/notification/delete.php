@@ -7,7 +7,7 @@ require_role(['inspector']);
 $database = Database::connect();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify()) {
-    $_SESSION['message'] = 'Invalid request.';
+    $_SESSION['error'] = t('notification', 'invalid_request');
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
@@ -15,7 +15,7 @@ $id = $_POST['id'] ?? null;
 $id = (int) $id;
 
 if ($id <= 0) {
-    $_SESSION['message'] = 'Invalid notification ID.';
+    $_SESSION['error'] = t('notification', 'invalid_notification_id');
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
@@ -40,7 +40,7 @@ try {
 
     if (!$notification) {
         $database->rollBack();
-        $_SESSION['message'] = 'Notification not found.';
+        $_SESSION['error'] = t('notification', 'notification_not_found');
         redirect_to(url_for('/inspector/notification/index.php'));
         exit;
     }
@@ -84,7 +84,7 @@ try {
 
     if ($port_count > 0) {
         $database->rollBack();
-        $_SESSION['message'] = 'Cannot delete: port data already exists.';
+        $_SESSION['error'] = t('notification', 'cannot_delete_port_exists');
         redirect_to(url_for('/inspector/notification/index.php'));
     }
 
@@ -124,7 +124,7 @@ try {
 
     if ($stmt_notification->rowCount() !== 1) {
         $database->rollBack();
-        $_SESSION['message'] = 'Delete failed: notification was not deleted.';
+        $_SESSION['error'] = t('notification', 'delete_failed_notification_not_deleted');
         redirect_to(url_for('/inspector/notification/index.php'));
     }
 
@@ -145,7 +145,7 @@ try {
         )
     ]);
 
-    $_SESSION['success'] = 'Notification deleted successfully.';
+    $_SESSION['success'] = t('notification', 'notification_deleted_successfully');
 
 } catch (Exception $e) {
 
@@ -154,7 +154,7 @@ try {
     }
 
     error_log('Notification delete error: ' . $e->getMessage());
-    $_SESSION['message'] = 'Delete failed: ' . $e->getMessage();
+    $_SESSION['error'] = sprintf(t('notification', 'delete_failed'), $e->getMessage());
 }
 
 redirect_to(url_for('/inspector/notification/index.php'));

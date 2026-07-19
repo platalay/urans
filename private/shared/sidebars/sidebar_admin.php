@@ -12,7 +12,7 @@
     <div class="sidebar-brand-icon">
 
       <img src="<?php echo url_for('/assets/imgs/logos/png/white/logo-white.png'); ?>"
-           alt="URANS Logo"
+         alt="<?php echo h(t('sidebar', 'brand_logo_alt')); ?>"
            style="width:48px;height:48px;object-fit:contain;">
 
     </div>
@@ -22,7 +22,7 @@
       URANS <br>
 
       <small style="font-size:0.75rem;letter-spacing:1px;">
-        ADMIN
+        <?php echo h(t('sidebar', 'brand_role_admin')); ?>
       </small>
 
     </div>
@@ -156,7 +156,7 @@
     <li class="nav-item">
       <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
         <i class="fas fa-clipboard-list"></i>
-        <span>Audit Logs</span>
+        <span><?= h(t('sidebar', 'menu_audit_logs')); ?></span>
       </a>
     </li>
 

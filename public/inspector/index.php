@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector']);
 
-$page_title = 'Inspector Dashboard';
+$page_title = t('dashboard', 'title');
 $show_top_search = false;
 $show_notifications = true;
 $extra_css = [];

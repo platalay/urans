@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'page_title' => 'Preliminary Weight',
+    'add_title' => 'Add Preliminary Weight',
+    'edit_title' => 'Update Preliminary Weight',
+    'list_title' => 'Preliminary Weight List',
+    'form_title' => 'Preliminary Weight Form',
+    'empty_state' => 'No preliminary weight records found.',
+    'notification_id' => 'Notification ID',
+    'vessel_name' => 'Vessel Name',
+    'license_no' => 'License No',
+    'assessment_date' => 'Assessment Date',
+    'importer' => 'Importer',
+    'assessor' => 'Assessor',
+    'cc_weight_kg' => 'CC Weight (kg)',
+    'estimated_weight_kg' => 'Estimated Weight (kg)',
+    'excess_weight_kg' => 'Excess Weight (kg)',
+    'excess_percent' => 'Excess %',
+    'remark' => 'Remark',
+    'risk_assessment' => 'Risk Assessment',
+    'invalid_csrf' => 'Invalid CSRF token.',
+    'search_importer' => 'Search importer',
+    'search_assessor' => 'Search assessor',
+    'delete_confirm' => 'Are you sure you want to delete this record?',
+];

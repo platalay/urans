@@ -82,7 +82,7 @@ include(SHARED_PATH . '/topbar.php');
 document.addEventListener('DOMContentLoaded', function () {
     Swal.fire({
         icon: 'success',
-        title: 'Success',
+        title: '<?php echo t('notification', 'success_title'); ?>',
         text: '<?php echo h($_SESSION['success']); ?>'
     });
 });
@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('DOMContentLoaded', function () {
     Swal.fire({
         icon: 'warning',
-        title: '<?php echo t('notification', 'delete_not_allowed_title'); ?>',
+        title: '<?php echo t('notification', 'warning_title'); ?>',
         text: '<?php echo h($_SESSION['error']); ?>'
     });
 });

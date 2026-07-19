@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','superuser','admin']);
 
-$page_title = 'Add Port';
+$page_title = t('port', 'add_title');
 
 $extra_js = [
     url_for('/assets/sweetalert2/sweetalert2.all.min.js')
@@ -17,7 +17,7 @@ $errors = [];
 if (is_post_request()) {
 
     if (!csrf_verify()) {
-        $errors[] = 'Invalid CSRF token.';
+        $errors[] = t('port', 'invalid_csrf');
     }
 
     $port_name_th =
@@ -92,7 +92,7 @@ if (is_post_request()) {
 
         $stmt->execute();
 
-        $_SESSION['success_message'] = 'เพิ่มข้อมูลท่าเทียบเรือเรียบร้อยแล้ว';
+        $_SESSION['success_message'] = t('port', 'created_success');
 
         redirect_to(url_for('/port/index.php'));
     }
@@ -107,7 +107,7 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <h1 class="h3 mb-4 text-gray-800">
-        เพิ่มข้อมูลท่าเทียบเรือ
+        <?php echo h(t('port', 'add_title')); ?>
     </h1>
 
     <div class="card shadow mb-4">
@@ -115,7 +115,7 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-header py-3">
 
             <h6 class="m-0 font-weight-bold text-primary">
-                Add Port
+                <?php echo h(t('port', 'add_title')); ?>
             </h6>
 
         </div>
@@ -128,7 +128,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>ชื่อท่าเทียบเรือ (TH)</label>
+                    <label><?php echo h(t('port', 'port_name_th')); ?></label>
 
                     <input type="text"
                            name="port_name_th"
@@ -139,7 +139,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>ชื่อท่าเทียบเรือ (EN)</label>
+                    <label><?php echo h(t('port', 'port_name_en')); ?></label>
 
                     <input type="text"
                            name="port_name_en"
@@ -149,7 +149,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>License No</label>
+                    <label><?php echo h(t('port', 'license_no')); ?></label>
 
                     <input type="text"
                            name="license_no"
@@ -159,7 +159,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>PIPO Center</label>
+                    <label><?php echo h(t('port', 'pipo_center')); ?></label>
 
                     <input type="text"
                            name="pipo_center"
@@ -169,7 +169,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>ผู้ประกอบการ</label>
+                    <label><?php echo h(t('port', 'operator_name')); ?></label>
 
                     <input type="text"
                            name="operator_name"
@@ -179,7 +179,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>จังหวัด</label>
+                    <label><?php echo h(t('port', 'province')); ?></label>
 
                     <input type="text"
                            name="province"
@@ -189,7 +189,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>ประเภทกิจกรรม</label>
+                    <label><?php echo h(t('port', 'port_activity_type')); ?></label>
 
                     <input type="text"
                            name="port_activity_type"
@@ -199,17 +199,17 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>สถานะ</label>
+                    <label><?php echo h(t('port', 'status')); ?></label>
 
                     <select name="is_active"
                             class="form-control">
 
                         <option value="1">
-                            Active
+                            <?php echo h(t('port', 'active')); ?>
                         </option>
 
                         <option value="0">
-                            Inactive
+                            <?php echo h(t('port', 'inactive')); ?>
                         </option>
 
                     </select>
@@ -219,14 +219,14 @@ include(SHARED_PATH . '/topbar.php');
                 <button type="submit"
                         class="btn btn-primary">
 
-                    Save
+                    <?php echo h(t('common', 'save')); ?>
 
                 </button>
 
                 <a href="<?php echo url_for('/port/index.php'); ?>"
                    class="btn btn-secondary">
 
-                    Cancel
+                    <?php echo h(t('common', 'cancel')); ?>
 
                 </a>
 

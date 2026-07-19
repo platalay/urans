@@ -15,6 +15,10 @@ return [
   'menu_audit_logs' => 'บันทึกการใช้งาน',
   'menu_reports' => 'รายงาน',
   'brand_logo_alt' => 'โลโก้ URANS',
+  'brand_role_admin' => 'ผู้ดูแลระบบ',
+  'brand_role_inspector' => 'ผู้ตรวจสอบ',
   'brand_role_superuser' => 'ผู้ดูแลสูงสุด',
+  'section_inspection_workflow' => 'กระบวนการตรวจสอบ',
+  'section_reference' => 'ข้อมูลอ้างอิง',
 
 ];

@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','superuser','admin']);
 
-$page_title = 'Port List';
+$page_title = t('port', 'list_title');
 $show_top_search = false;
 $show_notifications = true;
 
@@ -50,20 +50,20 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <h1 class="h3 mb-4 text-gray-800">
-        รายการท่าเทียบเรือ
+        <?php echo h(t('port', 'list_title')); ?>
     </h1>
 
     <div class="card shadow mb-4">
 
         <div class="card-header py-3 d-flex justify-content-between align-items-center">
             <h6 class="m-0 font-weight-bold text-primary">
-                Port Reference
+                <?php echo h(t('port', 'reference_title')); ?>
             </h6>
 
             <div>
                 <a href="<?php echo url_for('/port/add.php'); ?>"
                    class="btn btn-sm btn-primary">
-                    Add New
+                    <?php echo h(t('port', 'add_new')); ?>
                 </a>
             </div>
         </div>
@@ -73,7 +73,7 @@ include(SHARED_PATH . '/topbar.php');
             <?php if (empty($port_list)) { ?>
 
                 <div class="alert alert-warning mb-0">
-                    ยังไม่มีข้อมูลท่าเทียบเรือ
+                    <?php echo h(t('port', 'empty_state')); ?>
                 </div>
 
             <?php } else { ?>
@@ -88,14 +88,14 @@ include(SHARED_PATH . '/topbar.php');
                         <thead>
                             <tr>
                                 <th>ID</th>
-                                <th>ชื่อท่าเทียบเรือ</th>
-                                <th>License</th>
-                                <th>PIPO</th>
-                                <th>ผู้ประกอบการ</th>
-                                <th>จังหวัด</th>
-                                <th>ประเภทกิจกรรม</th>
-                                <th>สถานะ</th>
-                                <th style="width:150px;">จัดการ</th>
+                                <th><?php echo h(t('port', 'port_name')); ?></th>
+                                <th><?php echo h(t('port', 'license_no')); ?></th>
+                                <th><?php echo h(t('port', 'pipo_center')); ?></th>
+                                <th><?php echo h(t('port', 'operator_name')); ?></th>
+                                <th><?php echo h(t('port', 'province')); ?></th>
+                                <th><?php echo h(t('port', 'port_activity_type')); ?></th>
+                                <th><?php echo h(t('port', 'status')); ?></th>
+                                <th style="width:150px;"><?php echo h(t('common', 'actions')); ?></th>
                             </tr>
                         </thead>
 
@@ -127,9 +127,9 @@ include(SHARED_PATH . '/topbar.php');
 
                                     <td>
                                         <?php if ((int)$port['is_active'] === 1) { ?>
-                                            <span class="badge badge-success">Active</span>
+                                            <span class="badge badge-success"><?php echo h(t('port', 'active')); ?></span>
                                         <?php } else { ?>
-                                            <span class="badge badge-secondary">Inactive</span>
+                                            <span class="badge badge-secondary"><?php echo h(t('port', 'inactive')); ?></span>
                                         <?php } ?>
                                     </td>
 
@@ -139,14 +139,14 @@ include(SHARED_PATH . '/topbar.php');
 
                                         <a href="<?php echo url_for('/port/edit.php?id=' . urlencode($port['id'])); ?>"
                                         class="btn btn-sm btn-warning mr-1 mb-1">
-                                            <i class="fas fa-edit"></i> Update
+                                            <i class="fas fa-edit"></i> <?php echo h(t('common', 'edit')); ?>
                                         </a>
 
                                         <form method="post" action="<?php echo url_for('/port/delete.php'); ?>" class="mr-1 mb-1 d-inline">
                                             <?php echo csrf_field(); ?>
                                             <input type="hidden" name="id" value="<?php echo h($port['id']); ?>">
                                             <button type="button" class="btn btn-sm btn-danger btn-delete-port">
-                                                <i class="fas fa-trash"></i> Delete
+                                                <i class="fas fa-trash"></i> <?php echo h(t('common', 'delete')); ?>
                                             </button>
                                         </form>
 
@@ -178,9 +178,9 @@ include(SHARED_PATH . '/footer_script.php');
 <script>
 Swal.fire({
     icon: 'success',
-    title: 'สำเร็จ',
+    title: '<?php echo h(t('port', 'success_title')); ?>',
     text: '<?php echo h($_SESSION['success_message']); ?>',
-    confirmButtonText: 'OK'
+    confirmButtonText: '<?php echo h(t('port', 'success_confirm')); ?>'
 });
 </script>
 <?php unset($_SESSION['success_message']); ?>
@@ -196,16 +196,16 @@ $(document).ready(function () {
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
         language: {
-            search: "ค้นหา:",
-            lengthMenu: "แสดง _MENU_ รายการ",
-            info: "แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ",
-            infoEmpty: "ไม่มีข้อมูล",
-            zeroRecords: "ไม่พบข้อมูล",
+            search: "<?php echo t('datatable', 'search'); ?>",
+            lengthMenu: "<?php echo t('datatable', 'length_menu'); ?>",
+            info: "<?php echo t('datatable', 'info'); ?>",
+            infoEmpty: "<?php echo t('datatable', 'info_empty'); ?>",
+            zeroRecords: "<?php echo t('datatable', 'zero_records'); ?>",
             paginate: {
-                first: "หน้าแรก",
-                last: "หน้าสุดท้าย",
-                next: "ถัดไป",
-                previous: "ก่อนหน้า"
+                first: "<?php echo t('datatable', 'first'); ?>",
+                last: "<?php echo t('datatable', 'last'); ?>",
+                next: "<?php echo t('datatable', 'next'); ?>",
+                previous: "<?php echo t('datatable', 'previous'); ?>"
             }
         }
     });
@@ -219,8 +219,8 @@ $('.btn-delete-port').on('click', function (e) {
 
     Swal.fire({
 
-        title: 'ยืนยันการลบ?',
-        text: "ข้อมูลจะถูกลบถาวร",
+        title: '<?php echo h(t('port', 'delete_confirm_title')); ?>',
+        text: '<?php echo h(t('port', 'delete_confirm_text')); ?>',
         icon: 'warning',
 
         showCancelButton: true,
@@ -228,8 +228,8 @@ $('.btn-delete-port').on('click', function (e) {
         confirmButtonColor: '#d33',
         cancelButtonColor: '#6c757d',
 
-        confirmButtonText: 'Delete',
-        cancelButtonText: 'Cancel'
+        confirmButtonText: '<?php echo h(t('port', 'delete_confirm_button')); ?>',
+        cancelButtonText: '<?php echo h(t('common', 'cancel')); ?>'
 
     }).then((result) => {
 

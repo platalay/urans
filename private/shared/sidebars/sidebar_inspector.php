@@ -10,15 +10,15 @@
      href="<?php echo url_for('/inspector/index.php'); ?>">
 
     <div class="sidebar-brand-icon">
-      <img src="<?php echo url_for('/assets/imgs/logos/png/white/logo-white.png'); ?>"
-           alt="URANS Logo"
+       <img src="<?php echo url_for('/assets/imgs/logos/png/white/logo-white.png'); ?>"
+         alt="<?php echo h(t('sidebar', 'brand_logo_alt')); ?>"
            style="width:48px;height:48px;object-fit:contain;">
     </div>
 
     <div class="sidebar-brand-text mx-3">
       URANS <br>
       <small style="font-size:0.75rem;letter-spacing:1px;">
-        INSPECTOR
+        <?php echo h(t('sidebar', 'brand_role_inspector')); ?>
       </small>
     </div>
 
@@ -37,7 +37,7 @@
   <hr class="sidebar-divider">
 
   <div class="sidebar-heading">
-    Inspection Workflow
+    <?php echo h(t('sidebar', 'section_inspection_workflow')); ?>
   </div>
 
   <!-- Inspector Menu 1 -->
@@ -75,7 +75,7 @@
   <hr class="sidebar-divider">
 
   <div class="sidebar-heading">
-    Reference
+    <?php echo h(t('sidebar', 'section_reference')); ?>
   </div>
 
   <!-- Ports Reference -->

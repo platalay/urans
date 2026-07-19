@@ -4,9 +4,57 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector']);
 
-$page_title = 'Risk Result';
+$page_title = t('risk', 'risk_result_title');
 $show_top_search = false;
 $show_notifications = true;
+
+function risk_result_level_label(string $level): string
+{
+    switch (strtoupper($level)) {
+        case 'HIGH':
+            return t('risk', 'high_label');
+        case 'MEDIUM':
+            return t('risk', 'medium_label');
+        case 'LOW':
+            return t('risk', 'low_label');
+        case 'PENDING':
+            return t('risk', 'pending_label');
+        case 'WARN':
+            return t('risk', 'warn_label');
+        default:
+            return $level;
+    }
+}
+
+function risk_result_activity_label(string $activity): string
+{
+    switch (strtoupper($activity)) {
+        case 'TRANSSHIPMENT':
+            return t('risk', 'activity_transshipment');
+        case 'ICE_SUPPLY':
+            return t('risk', 'activity_ice_supply');
+        case 'LANDING':
+            return t('risk', 'activity_landing');
+        case 'OTHER':
+            return t('notification', 'other');
+        default:
+            return $activity;
+    }
+}
+
+function risk_result_recommended_action_label(string $action): string
+{
+    switch ($action) {
+        case 'Full Inspection':
+            return t('risk', 'full_inspection');
+        case 'Enhanced Inspection':
+            return t('risk', 'enhanced_inspection');
+        case 'Normal Inspection':
+            return t('risk', 'normal_inspection');
+        default:
+            return $action;
+    }
+}
 
 $database = Database::connect();
 
@@ -208,20 +256,14 @@ if ($total_dqf_error > 0) {
 
     $risk_level = 'HIGH';
 
-    $risk_messages[] =
-        'RB-DQF-HIGH : พบ DQF ระดับ HIGH จำนวน '
-        . $total_dqf_error .
-        ' รายการ';
+    $risk_messages[] = sprintf(t('risk', 'rb_dqf_high'), $total_dqf_error);
 }
 
 elseif ($total_dqf_warning > 0) {
 
     $risk_level = 'MEDIUM';
 
-    $risk_messages[] =
-        'RB-DQF-WARN : พบ DQF ระดับ WARN จำนวน '
-        . $total_dqf_warning .
-        ' รายการ';
+    $risk_messages[] = sprintf(t('risk', 'rb_dqf_warn'), $total_dqf_warning);
 }
 
 /* RB-001 */
@@ -232,8 +274,7 @@ if (empty($notification['vessel_master_id'])) {
         $risk_level = 'MEDIUM';
     }
 
-    $risk_messages[] =
-        'RB-001 : ไม่พบข้อมูลเรือใน Vessel Master';
+    $risk_messages[] = t('risk', 'rb_001');
 }
 
 /* RB-002 */
@@ -244,8 +285,7 @@ if ($total_cc >= 2) {
         $risk_level = 'MEDIUM';
     }
 
-    $risk_messages[] =
-        'RB-002 : พบหลาย CC ใน Notification เดียว';
+    $risk_messages[] = t('risk', 'rb_002');
 }
 
 /* RB-003 */
@@ -256,8 +296,7 @@ if ($total_species >= 3) {
         $risk_level = 'MEDIUM';
     }
 
-    $risk_messages[] =
-        'RB-003 : พบสัตว์น้ำหลายชนิด';
+    $risk_messages[] = t('risk', 'rb_003');
 }
 
 /* RB-004 */
@@ -266,8 +305,7 @@ if (
     $notification['activity_type'] === 'ICE_SUPPLY'
 ) {
 
-    $risk_messages[] =
-        'RB-004 : เป็นกิจกรรมเติมน้ำแข็ง';
+    $risk_messages[] = t('risk', 'rb_004');
 }
 
 /* RB-005 */
@@ -281,8 +319,7 @@ if (
         $risk_level = 'MEDIUM';
     }
 
-    $risk_messages[] =
-        'RB-005 : ไม่พบข้อมูลชนิดสัตว์น้ำ';
+    $risk_messages[] = t('risk', 'rb_005');
 }
 
 
@@ -297,10 +334,7 @@ if (!empty($preliminary_weight)) {
 
         $risk_level = 'HIGH';
 
-        $risk_messages[] =
-            'RB-006 : น้ำหนักแตกต่าง '
-            . number_format($excess_percent, 2)
-            . '%';
+        $risk_messages[] = sprintf(t('risk', 'rb_006'), number_format($excess_percent, 2));
 
     } elseif ($excess_percent > 5) {
 
@@ -308,10 +342,7 @@ if (!empty($preliminary_weight)) {
             $risk_level = 'MEDIUM';
         }
 
-        $risk_messages[] =
-            'RB-006 : น้ำหนักแตกต่าง '
-            . number_format($excess_percent, 2)
-            . '%';
+        $risk_messages[] = sprintf(t('risk', 'rb_006'), number_format($excess_percent, 2));
     }
 }
 
@@ -323,10 +354,7 @@ if ($total_ports >= 3) {
         $risk_level = 'MEDIUM';
     }
 
-    $risk_messages[] =
-        'RB-007 : พบการขึ้นสัตว์น้ำหลายท่า จำนวน '
-        . $total_ports .
-        ' ท่า อาจเพิ่มความเสี่ยงด้านการติดตามย้อนกลับ';
+    $risk_messages[] = sprintf(t('risk', 'rb_007'), $total_ports);
 }
 
 if ($total_ports === 0) {
@@ -335,16 +363,14 @@ if ($total_ports === 0) {
         $risk_level = 'MEDIUM';
     }
 
-    $risk_messages[] =
-        'RB-008 : ไม่พบข้อมูลท่าขึ้นสัตว์น้ำหลังการตรวจ';
+    $risk_messages[] = t('risk', 'rb_008');
 }
 
 /* Default */
 
 if (empty($risk_messages)) {
 
-    $risk_messages[] =
-        'ไม่พบความเสี่ยงจาก Rule Base เบื้องต้น';
+    $risk_messages[] = t('risk', 'no_initial_rule_risk');
 }
 
 
@@ -354,13 +380,13 @@ if (empty($risk_messages)) {
 ========================= */
 
 $ml_model_info = [
-    'algorithm' => 'Random Forest (Prototype)',
+    t('risk', 'algorithm') => t('risk', 'algorithm_random_forest_prototype'),
     'model_id' => 'URANS-RF-PROTOTYPE-0.1',
-    'model_version' => 'RF v0.1',
-    'prediction_type' => 'Multi-class Classification',
-    'output_classes' => 'LOW / MEDIUM / HIGH',
-    'model_status' => 'Prototype / Feature-weighted Simulation',
-    'last_training' => 'Pending Verified Dataset'
+    t('risk', 'model_version') => 'RF v0.1',
+    t('risk', 'prediction_type') => t('risk', 'prediction_type_value'),
+    t('risk', 'output_classes') => t('risk', 'output_classes_value'),
+    t('risk', 'model_status') => t('risk', 'model_status_value'),
+    t('risk', 'last_training') => t('risk', 'last_training_value')
 ];
 
 $excess_percent = 0.00;
@@ -487,16 +513,16 @@ $ml_probabilities = [
 $ml_confidence = max($ml_probabilities) * 100;
 
 $feature_summary = [
-    'Vessel Master' => empty($notification['vessel_master_id']) ? 'Not linked' : 'Available',
-    'DQF HIGH' => $total_dqf_error,
-    'DQF WARNING' => $total_dqf_warning,
-    'CC Count' => $total_cc,
-    'Species Count' => $total_species,
-    'Port Count' => $total_ports,
-    'Weight Difference' => number_format($excess_percent, 2) . ' %',
-    'Activity Type' => $notification['activity_type'],
-    'License No' => $notification['license_no'],
-    'Prototype ML Score' => $ml_score . ' / 100'
+    t('risk', 'feature_vessel_master') => empty($notification['vessel_master_id']) ? t('risk', 'not_linked') : t('risk', 'available'),
+    t('risk', 'feature_dqf_high') => $total_dqf_error,
+    t('risk', 'feature_dqf_warning') => $total_dqf_warning,
+    t('risk', 'feature_cc_count') => $total_cc,
+    t('risk', 'feature_species_count') => $total_species,
+    t('risk', 'feature_port_count') => $total_ports,
+    t('risk', 'feature_weight_difference') => number_format($excess_percent, 2) . ' %',
+    t('risk', 'feature_activity_type') => risk_result_activity_label((string) $notification['activity_type']),
+    t('risk', 'license_no') => $notification['license_no'],
+    t('risk', 'feature_prototype_ml_score') => $ml_score . ' / 100'
 ];
 
 $importance_weight_difference = ($excess_percent > 10) ? mt_rand(30, 42) : (($excess_percent > 5) ? mt_rand(22, 32) : mt_rand(8, 18));
@@ -513,11 +539,11 @@ $importance_total =
     $importance_ports;
 
 $ml_feature_importance = [
-    'Weight Difference' => round($importance_weight_difference * 100 / $importance_total),
-    'DQF Flags' => round($importance_dqf * 100 / $importance_total),
-    'Vessel / License History' => round($importance_vessel * 100 / $importance_total),
-    'Species and CC Pattern' => round($importance_species_cc * 100 / $importance_total),
-    'Landing Port Pattern' => round($importance_ports * 100 / $importance_total)
+    t('risk', 'importance_weight_difference') => round($importance_weight_difference * 100 / $importance_total),
+    t('risk', 'importance_dqf_flags') => round($importance_dqf * 100 / $importance_total),
+    t('risk', 'importance_vessel_license_history') => round($importance_vessel * 100 / $importance_total),
+    t('risk', 'importance_species_cc_pattern') => round($importance_species_cc * 100 / $importance_total),
+    t('risk', 'importance_landing_port_pattern') => round($importance_ports * 100 / $importance_total)
 ];
 
 arsort($ml_feature_importance);
@@ -525,20 +551,18 @@ arsort($ml_feature_importance);
 if ($risk_level === 'HIGH') {
     $final_decision = 'HIGH';
     $recommended_action = 'Full Inspection';
-    $decision_reason = 'Rule-based result has priority when high-risk conditions are detected. ML is used as a supporting prediction layer.';
+    $decision_reason = t('risk', 'decision_reason_high');
 } elseif ($risk_level === 'MEDIUM' || $ml_risk_level === 'MEDIUM' || $ml_risk_level === 'HIGH') {
     $final_decision = ($ml_risk_level === 'HIGH') ? 'HIGH' : 'MEDIUM';
     $recommended_action = ($final_decision === 'HIGH') ? 'Full Inspection' : 'Enhanced Inspection';
-    $decision_reason = 'Hybrid decision uses rule-based indicators and prototype ML probability to support inspection planning.';
+    $decision_reason = t('risk', 'decision_reason_hybrid');
 } else {
     $final_decision = 'LOW';
     $recommended_action = 'Normal Inspection';
-    $decision_reason = 'No major risk indicator was detected by the rule-based engine or prototype ML layer.';
+    $decision_reason = t('risk', 'decision_reason_low');
 }
 
-$ml_note =
-    'Feature-weighted prototype simulation for demonstration only. ' .
-    'The production model will be trained using verified inspection datasets and can replace this layer later.';
+$ml_note = t('risk', 'prototype_ml_note');
 
 include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
@@ -550,19 +574,19 @@ include(SHARED_PATH . '/topbar.php');
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
 
         <h1 class="h3 mb-0 text-gray-800">
-            Risk Assessment Result
+            <?php echo h(t('risk', 'risk_result_title')); ?>
         </h1>
 
         <div>
 
             <a href="<?php echo url_for('/inspector/notification/add.php'); ?>"
                class="btn btn-primary btn-sm">
-                Add Notification
+                <?php echo h(t('notification', 'add_notification')); ?>
             </a>
 
             <a href="<?php echo url_for('/inspector/notification/index.php'); ?>"
                class="btn btn-secondary btn-sm">
-                Back
+                <?php echo h(t('common', 'back')); ?>
             </a>
 
         </div>
@@ -576,7 +600,7 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-header py-3">
 
             <h6 class="m-0 font-weight-bold text-primary">
-                Notification Information
+                <?php echo h(t('notification', 'notification_information')); ?>
             </h6>
 
         </div>
@@ -585,31 +609,31 @@ include(SHARED_PATH . '/topbar.php');
             <table class="table table-sm table-bordered mb-0">
                 <tbody>
                     <tr>
-                        <th style="width: 180px;">ID</th>
+                        <th style="width: 180px;"><?php echo h(t('risk', 'id')); ?></th>
                         <td><?php echo h($notification['id']); ?></td>
 
-                        <th style="width: 180px;">Vessel Name</th>
+                        <th style="width: 180px;"><?php echo h(t('notification', 'vessel_name')); ?></th>
                         <td><?php echo h($notification['vessel_name']); ?></td>
                     </tr>
 
                     <tr>
-                        <th>License No</th>
+                        <th><?php echo h(t('notification', 'license_no')); ?></th>
                         <td><?php echo h($notification['license_no']); ?></td>
 
-                        <th>Activity Type</th>
-                        <td><?php echo h($notification['activity_type']); ?></td>
+                        <th><?php echo h(t('notification', 'activity_type')); ?></th>
+                        <td><?php echo h(risk_result_activity_label((string) $notification['activity_type'])); ?></td>
                     </tr>
 
                     <tr>
-                        <th>Date</th>
+                        <th><?php echo h(t('notification', 'date')); ?></th>
                         <td><?php echo h($notification['notification_date']); ?></td>
 
-                        <th>Time</th>
+                        <th><?php echo h(t('notification', 'time')); ?></th>
                         <td><?php echo h($notification['notification_time']); ?></td>
                     </tr>
 
                     <tr>
-                        <th>Remark</th>
+                        <th><?php echo h(t('notification', 'remark')); ?></th>
                         <td colspan="3"><?php echo h($notification['remark']); ?></td>
                     </tr>
                 </tbody>
@@ -625,7 +649,7 @@ include(SHARED_PATH . '/topbar.php');
             <div class="card-header py-3">
 
                 <h6 class="m-0 font-weight-bold text-primary">
-                    Related Data
+                    <?php echo h(t('risk', 'related_data')); ?>
                 </h6>
 
             </div>
@@ -639,7 +663,7 @@ include(SHARED_PATH . '/topbar.php');
                     <div class="col-md-6">
 
                         <h6 class="font-weight-bold mb-2">
-                            CC Information
+                            <?php echo h(t('notification', 'cc_information')); ?>
                             <span class="badge badge-primary">
                                 <?php echo h($total_cc); ?>
                             </span>
@@ -662,7 +686,7 @@ include(SHARED_PATH . '/topbar.php');
                         <?php } else { ?>
 
                             <div class="text-muted small">
-                                No CC Data
+                                <?php echo h(t('risk', 'no_cc_data')); ?>
                             </div>
 
                         <?php } ?>
@@ -674,7 +698,7 @@ include(SHARED_PATH . '/topbar.php');
                     <div class="col-md-6">
 
                         <h6 class="font-weight-bold mb-2">
-                            Species Information
+                            <?php echo h(t('notification', 'species_information')); ?>
                             <span class="badge badge-success">
                                 <?php echo h($total_species); ?>
                             </span>
@@ -699,7 +723,7 @@ include(SHARED_PATH . '/topbar.php');
                         <?php } else { ?>
 
                             <div class="text-muted small">
-                                No Species Data
+                                <?php echo h(t('risk', 'no_species_data')); ?>
                             </div>
 
                         <?php } ?>
@@ -722,7 +746,7 @@ include(SHARED_PATH . '/topbar.php');
             <div class="card-header py-3">
 
                 <h6 class="m-0 font-weight-bold text-primary">
-                    Preliminary Weight Assessment
+                    <?php echo h(t('risk', 'preliminary_weight_assessment')); ?>
                 </h6>
 
             </div>
@@ -738,7 +762,7 @@ include(SHARED_PATH . '/topbar.php');
                             <tr>
 
                                 <th style="width: 250px;">
-                                    Assessment Date
+                                    <?php echo h(t('preliminary_weight', 'assessment_date')); ?>
                                 </th>
 
                                 <td>
@@ -750,7 +774,7 @@ include(SHARED_PATH . '/topbar.php');
                             <tr>
 
                                 <th>
-                                    Importer
+                                    <?php echo h(t('preliminary_weight', 'importer')); ?>
                                 </th>
 
                                 <td>
@@ -762,7 +786,7 @@ include(SHARED_PATH . '/topbar.php');
                             <tr>
 
                                 <th>
-                                    Assessor
+                                    <?php echo h(t('preliminary_weight', 'assessor')); ?>
                                 </th>
 
                                 <td>
@@ -774,7 +798,7 @@ include(SHARED_PATH . '/topbar.php');
                             <tr>
 
                                 <th>
-                                    CC Weight (kg)
+                                    <?php echo h(t('preliminary_weight', 'cc_weight_kg')); ?>
                                 </th>
 
                                 <td>
@@ -786,7 +810,7 @@ include(SHARED_PATH . '/topbar.php');
                             <tr>
 
                                 <th>
-                                    Estimated Weight (kg)
+                                    <?php echo h(t('preliminary_weight', 'estimated_weight_kg')); ?>
                                 </th>
 
                                 <td>
@@ -798,7 +822,7 @@ include(SHARED_PATH . '/topbar.php');
                             <tr>
 
                                 <th>
-                                    Excess Weight (kg)
+                                    <?php echo h(t('preliminary_weight', 'excess_weight_kg')); ?>
                                 </th>
 
                                 <td>
@@ -810,7 +834,7 @@ include(SHARED_PATH . '/topbar.php');
                             <tr>
 
                                 <th>
-                                    Excess Percent
+                                    <?php echo h(t('preliminary_weight', 'excess_percent')); ?>
                                 </th>
 
                                 <td>
@@ -877,8 +901,8 @@ include(SHARED_PATH . '/topbar.php');
                 ?>
             ">
 
-                Rule-based Risk Result :
-                <?php echo h($risk_level); ?>
+                <?php echo h(t('risk', 'rule_based_risk_result')); ?> :
+                <?php echo h(risk_result_level_label($risk_level)); ?>
 
             </h6>
 
@@ -921,7 +945,7 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-header py-3">
 
             <h6 class="m-0 font-weight-bold text-info">
-                Vessel Data Quality Flags
+                <?php echo h(t('risk', 'vessel_data_quality_flags')); ?>
             </h6>
 
         </div>
@@ -932,8 +956,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="alert alert-warning">
 
-                    ไม่สามารถตรวจสอบ DQF ได้
-                    เนื่องจากยังไม่เชื่อมกับ Vessel Master
+                    <?php echo h(t('risk', 'dqf_unavailable')); ?>
 
                 </div>
 
@@ -941,8 +964,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="alert alert-success">
 
-                    ไม่พบ DQF Warning/Error
-                    ของเรือลำนี้
+                    <?php echo h(t('risk', 'dqf_clear')); ?>
 
                 </div>
 
@@ -955,11 +977,11 @@ include(SHARED_PATH . '/topbar.php');
                         <thead>
 
                             <tr>
-                                <th>ID</th>
-                                <th>DQF Code</th>
-                                <th>Severity</th>
-                                <th>Score</th>
-                                <th>Detected At</th>
+                                <th><?php echo h(t('risk', 'id')); ?></th>
+                                <th><?php echo h(t('risk', 'dqf_code')); ?></th>
+                                <th><?php echo h(t('risk', 'severity')); ?></th>
+                                <th><?php echo h(t('risk', 'score')); ?></th>
+                                <th><?php echo h(t('risk', 'detected_at')); ?></th>
                             </tr>
 
                         </thead>
@@ -983,13 +1005,13 @@ include(SHARED_PATH . '/topbar.php');
                                         <?php if ($flag['severity'] === 'HIGH') { ?>
 
                                             <span class="badge badge-danger">
-                                                HIGH
+                                                <?php echo h(t('risk', 'high_label')); ?>
                                             </span>
 
                                         <?php } elseif ($flag['severity'] === 'WARN') { ?>
 
                                             <span class="badge badge-warning">
-                                                WARN
+                                                <?php echo h(t('risk', 'warn_label')); ?>
                                             </span>
 
                                         <?php } else { ?>
@@ -1033,7 +1055,7 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-header py-3">
 
             <h6 class="m-0 font-weight-bold text-primary">
-                Notification Ports
+                <?php echo h(t('notification_port', 'page_title')); ?>
                 <span class="badge badge-primary">
                     <?php echo h($total_ports); ?>
                 </span>
@@ -1046,7 +1068,7 @@ include(SHARED_PATH . '/topbar.php');
             <?php if (empty($port_rows)) { ?>
 
                 <div class="alert alert-warning mb-0">
-                    No port data found for this notification.
+                    <?php echo h(t('risk', 'no_port_data_for_notification')); ?>
                 </div>
 
             <?php } else { ?>
@@ -1057,11 +1079,11 @@ include(SHARED_PATH . '/topbar.php');
 
                         <thead>
                             <tr>
-                                <th>Order</th>
-                                <th>Port</th>
-                                <th>Province</th>
-                                <th>Arrival</th>
-                                <th>Unloading</th>
+                                <th><?php echo h(t('notification_port', 'order')); ?></th>
+                                <th><?php echo h(t('notification_port', 'port')); ?></th>
+                                <th><?php echo h(t('notification_port', 'province')); ?></th>
+                                <th><?php echo h(t('risk', 'arrival')); ?></th>
+                                <th><?php echo h(t('risk', 'unloading')); ?></th>
                             </tr>
                         </thead>
 
@@ -1104,7 +1126,7 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-header py-3 d-flex align-items-center justify-content-between">
 
             <h6 class="m-0 font-weight-bold text-success">
-                Machine Learning Prediction (Prototype) : <?php echo h($ml_risk_level); ?>
+                <?php echo h(t('risk', 'ml_prediction_prototype')); ?> : <?php echo h(risk_result_level_label($ml_risk_level)); ?>
             </h6>
 
             <span class="badge badge-secondary">
@@ -1120,13 +1142,13 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="col-md-4 mb-3">
                     <div class="border-left-success shadow-sm p-3 h-100">
                         <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                            ML Prediction
+                            <?php echo h(t('risk', 'ml_prediction')); ?>
                         </div>
                         <div class="h4 mb-0 font-weight-bold text-gray-800">
-                            <?php echo h($ml_risk_level); ?>
+                            <?php echo h(risk_result_level_label($ml_risk_level)); ?>
                         </div>
                         <div class="small text-muted mt-2">
-                            Confidence <?php echo number_format($ml_confidence, 2); ?> %
+                            <?php echo h(sprintf(t('risk', 'confidence_format'), number_format($ml_confidence, 2))); ?>
                         </div>
                     </div>
                 </div>
@@ -1134,13 +1156,13 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="col-md-4 mb-3">
                     <div class="border-left-primary shadow-sm p-3 h-100">
                         <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                            Recommended Inspection
+                            <?php echo h(t('risk', 'recommended_inspection')); ?>
                         </div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">
-                            <?php echo h($recommended_action); ?>
+                            <?php echo h(risk_result_recommended_action_label($recommended_action)); ?>
                         </div>
                         <div class="small text-muted mt-2">
-                            Based on hybrid risk decision
+                            <?php echo h(t('risk', 'based_on_hybrid_risk_decision')); ?>
                         </div>
                     </div>
                 </div>
@@ -1148,13 +1170,13 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="col-md-4 mb-3">
                     <div class="border-left-danger shadow-sm p-3 h-100">
                         <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
-                            Final Decision
+                            <?php echo h(t('risk', 'final_decision')); ?>
                         </div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">
-                            <?php echo h($final_decision); ?>
+                            <?php echo h(risk_result_level_label($final_decision)); ?>
                         </div>
                         <div class="small text-muted mt-2">
-                            Rule + ML supporting layer
+                            <?php echo h(t('risk', 'rule_plus_ml_supporting_layer')); ?>
                         </div>
                     </div>
                 </div>
@@ -1166,7 +1188,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="col-lg-6 mb-3">
 
                     <h6 class="font-weight-bold text-primary mb-2">
-                        Model Information
+                        <?php echo h(t('risk', 'model_information')); ?>
                     </h6>
 
                     <div class="table-responsive">
@@ -1175,7 +1197,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <?php foreach ($ml_model_info as $label => $value) { ?>
                                     <tr>
                                         <th style="width: 230px;">
-                                            <?php echo h(ucwords(str_replace('_', ' ', $label))); ?>
+                                            <?php echo h($label); ?>
                                         </th>
                                         <td><?php echo h($value); ?></td>
                                     </tr>
@@ -1189,7 +1211,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="col-lg-6 mb-3">
 
                     <h6 class="font-weight-bold text-primary mb-2">
-                        Input Feature Summary
+                        <?php echo h(t('risk', 'input_feature_summary')); ?>
                     </h6>
 
                     <div class="table-responsive">
@@ -1212,7 +1234,7 @@ include(SHARED_PATH . '/topbar.php');
             </div>
 
             <h6 class="font-weight-bold text-primary mb-2">
-                Prediction Probability
+                <?php echo h(t('risk', 'prediction_probability')); ?>
             </h6>
 
             <div class="mb-3">
@@ -1232,7 +1254,7 @@ include(SHARED_PATH . '/topbar.php');
 
                     <div class="mb-2">
                         <div class="d-flex justify-content-between small font-weight-bold">
-                            <span><?php echo h($level); ?></span>
+                            <span><?php echo h(risk_result_level_label($level)); ?></span>
                             <span><?php echo number_format($percent, 2); ?> %</span>
                         </div>
                         <div class="progress">
@@ -1255,7 +1277,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="col-lg-6 mb-3">
 
                     <h6 class="font-weight-bold text-primary mb-2">
-                        Explainable AI: Feature Importance
+                        <?php echo h(t('risk', 'explainable_ai_feature_importance')); ?>
                     </h6>
 
                     <?php foreach ($ml_feature_importance as $feature => $importance) { ?>
@@ -1283,28 +1305,28 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="col-lg-6 mb-3">
 
                     <h6 class="font-weight-bold text-primary mb-2">
-                        Hybrid Decision Summary
+                        <?php echo h(t('risk', 'hybrid_decision_summary')); ?>
                     </h6>
 
                     <table class="table table-bordered table-sm mb-3">
                         <tbody>
                             <tr>
-                                <th style="width: 230px;">Rule-based Engine</th>
-                                <td><?php echo h($risk_level); ?></td>
+                                <th style="width: 230px;"><?php echo h(t('risk', 'rule_based_engine')); ?></th>
+                                <td><?php echo h(risk_result_level_label($risk_level)); ?></td>
                             </tr>
                             <tr>
-                                <th>Machine Learning</th>
-                                <td><?php echo h($ml_risk_level); ?></td>
+                                <th><?php echo h(t('risk', 'machine_learning')); ?></th>
+                                <td><?php echo h(risk_result_level_label($ml_risk_level)); ?></td>
                             </tr>
                             <tr>
-                                <th>Final Decision</th>
+                                <th><?php echo h(t('risk', 'final_decision')); ?></th>
                                 <td>
-                                    <strong><?php echo h($final_decision); ?></strong>
+                                    <strong><?php echo h(risk_result_level_label($final_decision)); ?></strong>
                                 </td>
                             </tr>
                             <tr>
-                                <th>Recommended Action</th>
-                                <td><?php echo h($recommended_action); ?></td>
+                                <th><?php echo h(t('risk', 'recommended_action')); ?></th>
+                                <td><?php echo h(risk_result_recommended_action_label($recommended_action)); ?></td>
                             </tr>
                         </tbody>
                     </table>
@@ -1318,7 +1340,7 @@ include(SHARED_PATH . '/topbar.php');
             </div>
 
             <div class="alert alert-warning small mb-0">
-                <strong>Prototype Machine Learning Module:</strong>
+                <strong><?php echo h(t('risk', 'prototype_ml_module_title')); ?></strong>
                 <?php echo h($ml_note); ?>
             </div>
 

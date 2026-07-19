@@ -4,6 +4,28 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_roles(['admin', 'superuser']);
 
+function admin_model_algorithm_label(string $algorithm): string
+{
+    $normalized = strtolower(trim($algorithm));
+
+    if ($normalized === 'random forest') {
+        return t('admin', 'algorithm_random_forest');
+    }
+
+    if ($normalized === 'artificial neural network') {
+        return t('admin', 'algorithm_artificial_neural_network');
+    }
+
+    return $algorithm;
+}
+
+function admin_model_status_label(string $status): string
+{
+    $key = 'model_status_' . strtolower(trim($status));
+
+    return t('admin', $key);
+}
+
 $database = Database::connect();
 
 $sql = "
@@ -16,7 +38,7 @@ $stmt = $database->prepare($sql);
 $stmt->execute();
 $models = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-$page_title = 'ML Model Management';
+$page_title = t('admin', 'model_management');
 $show_top_search = false;
 $show_notifications = true;
 $extra_css = [
@@ -35,7 +57,7 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">ML Model Management</h1>
+        <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('admin', 'model_management')); ?></h1>
     </div>
 
     <?php $flash_message = get_flash_message(); ?>
@@ -46,14 +68,14 @@ include(SHARED_PATH . '/topbar.php');
     <?php } ?>
 
     <div class="alert alert-info">
-        This page shows prototype Machine Learning models prepared for URANS risk assessment.
-        The active model is used as the current ML prediction reference.
+        <?php echo h(t('admin', 'models_page_intro')); ?>
+        <?php echo h(t('admin', 'models_page_intro_detail')); ?>
     </div>
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary">
-                Machine Learning Models
+                <?php echo h(t('admin', 'machine_learning_models')); ?>
             </h6>
         </div>
 
@@ -62,19 +84,19 @@ include(SHARED_PATH . '/topbar.php');
                 <table class="table table-bordered table-hover" id="modelsTable" width="100%" cellspacing="0">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Model Code</th>
-                            <th>Model Name</th>
-                            <th>Algorithm</th>
-                            <th>Version</th>
-                            <th>Features</th>
-                            <th>Status</th>
-                            <th>Training</th>
-                            <th>Accuracy</th>
-                            <th>F1</th>
-                            <th>Active</th>
-                            <th>Model File</th>
-                            <th>Trained At</th>
+                            <th><?php echo h(t('admin', 'id')); ?></th>
+                            <th><?php echo h(t('admin', 'model_code')); ?></th>
+                            <th><?php echo h(t('admin', 'model_name')); ?></th>
+                            <th><?php echo h(t('admin', 'algorithm')); ?></th>
+                            <th><?php echo h(t('admin', 'version')); ?></th>
+                            <th><?php echo h(t('admin', 'features')); ?></th>
+                            <th><?php echo h(t('admin', 'status')); ?></th>
+                            <th><?php echo h(t('admin', 'training')); ?></th>
+                            <th><?php echo h(t('admin', 'accuracy')); ?></th>
+                            <th><?php echo h(t('admin', 'f1_score')); ?></th>
+                            <th><?php echo h(t('admin', 'active')); ?></th>
+                            <th><?php echo h(t('admin', 'model_file')); ?></th>
+                            <th><?php echo h(t('admin', 'trained_at')); ?></th>
                         </tr>
                     </thead>
 
@@ -92,15 +114,15 @@ include(SHARED_PATH . '/topbar.php');
                                 <td>
                                     <?php if ($model['algorithm'] === 'Random Forest') { ?>
                                         <span class="badge badge-success">
-                                            <?php echo h($model['algorithm']); ?>
+                                            <?php echo h(admin_model_algorithm_label((string) $model['algorithm'])); ?>
                                         </span>
                                     <?php } elseif ($model['algorithm'] === 'Artificial Neural Network') { ?>
                                         <span class="badge badge-info">
-                                            <?php echo h($model['algorithm']); ?>
+                                            <?php echo h(admin_model_algorithm_label((string) $model['algorithm'])); ?>
                                         </span>
                                     <?php } else { ?>
                                         <span class="badge badge-secondary">
-                                            <?php echo h($model['algorithm']); ?>
+                                            <?php echo h(admin_model_algorithm_label((string) $model['algorithm'])); ?>
                                         </span>
                                     <?php } ?>
                                 </td>
@@ -111,14 +133,14 @@ include(SHARED_PATH . '/topbar.php');
 
                                 <td>
                                     <?php if ($model['model_status'] === 'PROTOTYPE') { ?>
-                                        <span class="badge badge-warning">PROTOTYPE</span>
+                                        <span class="badge badge-warning"><?php echo h(admin_model_status_label((string) $model['model_status'])); ?></span>
                                     <?php } elseif ($model['model_status'] === 'PRODUCTION') { ?>
-                                        <span class="badge badge-success">PRODUCTION</span>
+                                        <span class="badge badge-success"><?php echo h(admin_model_status_label((string) $model['model_status'])); ?></span>
                                     <?php } elseif ($model['model_status'] === 'PLANNED') { ?>
-                                        <span class="badge badge-secondary">PLANNED</span>
+                                        <span class="badge badge-secondary"><?php echo h(admin_model_status_label((string) $model['model_status'])); ?></span>
                                     <?php } else { ?>
                                         <span class="badge badge-light">
-                                            <?php echo h($model['model_status']); ?>
+                                            <?php echo h(admin_model_status_label((string) $model['model_status'])); ?>
                                         </span>
                                     <?php } ?>
                                 </td>
@@ -128,7 +150,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <td>
                                     <?php
                                     echo is_null($model['accuracy'])
-                                        ? '<span class="text-muted">Pending</span>'
+                                        ? '<span class="text-muted">' . h(t('admin', 'pending')) . '</span>'
                                         : h(number_format((float)$model['accuracy'], 2)) . ' %';
                                     ?>
                                 </td>
@@ -136,16 +158,16 @@ include(SHARED_PATH . '/topbar.php');
                                 <td>
                                     <?php
                                     echo is_null($model['f1_score'])
-                                        ? '<span class="text-muted">Pending</span>'
+                                        ? '<span class="text-muted">' . h(t('admin', 'pending')) . '</span>'
                                         : h(number_format((float)$model['f1_score'], 2)) . ' %';
                                     ?>
                                 </td>
 
                                 <td>
                                     <?php if ((int)$model['is_active'] === 1) { ?>
-                                        <span class="badge badge-primary">Active</span>
+                                        <span class="badge badge-primary"><?php echo h(t('admin', 'active_label')); ?></span>
                                     <?php } else { ?>
-                                        <span class="badge badge-light">Inactive</span>
+                                        <span class="badge badge-light"><?php echo h(t('admin', 'inactive_label')); ?></span>
                                     <?php } ?>
                                 </td>
 
@@ -155,7 +177,7 @@ include(SHARED_PATH . '/topbar.php');
 
                                 <td>
                                     <?php echo empty($model['trained_at'])
-                                        ? '<span class="text-muted">Not trained</span>'
+                                        ? '<span class="text-muted">' . h(t('admin', 'not_trained')) . '</span>'
                                         : h($model['trained_at']);
                                     ?>
                                 </td>
@@ -166,8 +188,7 @@ include(SHARED_PATH . '/topbar.php');
             </div>
 
             <div class="small text-muted mt-3">
-                Model Management supports model versioning, active model selection,
-                training status tracking, and future integration with Random Forest and ANN models.
+                <?php echo h(t('admin', 'model_management_note')); ?>
             </div>
         </div>
     </div>
@@ -186,16 +207,16 @@ $(document).ready(function () {
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
         language: {
-            search: "ค้นหา:",
-            lengthMenu: "แสดง _MENU_ รายการ",
-            info: "แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ",
-            infoEmpty: "ไม่มีข้อมูล",
-            zeroRecords: "ไม่พบข้อมูล",
+            search: "<?= t('datatable', 'search'); ?>",
+            lengthMenu: "<?= t('datatable', 'length_menu'); ?>",
+            info: "<?= t('datatable', 'info'); ?>",
+            infoEmpty: "<?= t('datatable', 'info_empty'); ?>",
+            zeroRecords: "<?= t('datatable', 'zero_records'); ?>",
             paginate: {
-                first: "หน้าแรก",
-                last: "หน้าสุดท้าย",
-                next: "ถัดไป",
-                previous: "ก่อนหน้า"
+                first: "<?= t('datatable', 'first'); ?>",
+                last: "<?= t('datatable', 'last'); ?>",
+                next: "<?= t('datatable', 'next'); ?>",
+                previous: "<?= t('datatable', 'previous'); ?>"
             }
         }
     });

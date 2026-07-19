@@ -215,7 +215,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <?php foreach ($cc_rows as $index => $cc) { ?>
                     <div class="form-group">
-                        <label>CC No <?php echo $index + 1; ?></label>
+                        <label><?php echo t('notification', 'cc_number_label'); ?> <?php echo $index + 1; ?></label>
                         <input type="text"
                                class="form-control"
                                value="<?php echo h($cc['cc_no']); ?>"

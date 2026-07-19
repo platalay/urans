@@ -15,6 +15,10 @@ return [
   'menu_audit_logs' => 'Audit Logs',
   'menu_reports' => 'Reports',
   'brand_logo_alt' => 'URANS Logo',
+  'brand_role_admin' => 'ADMIN',
+  'brand_role_inspector' => 'INSPECTOR',
   'brand_role_superuser' => 'SUPERUSER',
+  'section_inspection_workflow' => 'Inspection Workflow',
+  'section_reference' => 'Reference',
 
 ];

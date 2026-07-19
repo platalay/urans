@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'page_title' => 'น้ำหนักเบื้องต้น',
+    'add_title' => 'เพิ่มการประเมินน้ำหนักเบื้องต้น',
+    'edit_title' => 'แก้ไขการประเมินน้ำหนักเบื้องต้น',
+    'list_title' => 'รายการประเมินน้ำหนักสัตว์น้ำเบื้องต้น',
+    'form_title' => 'แบบฟอร์มประเมินน้ำหนักเบื้องต้น',
+    'empty_state' => 'ยังไม่มีข้อมูลประเมินน้ำหนักสัตว์น้ำเบื้องต้น',
+    'notification_id' => 'รหัส Notification',
+    'vessel_name' => 'ชื่อเรือ',
+    'license_no' => 'เลขใบอนุญาต',
+    'assessment_date' => 'วันที่ประเมิน',
+    'importer' => 'ผู้นำเข้า',
+    'assessor' => 'ผู้ประเมิน',
+    'cc_weight_kg' => 'น้ำหนักใน CC (กก.)',
+    'estimated_weight_kg' => 'น้ำหนักประเมิน (กก.)',
+    'excess_weight_kg' => 'น้ำหนักเกิน (กก.)',
+    'excess_percent' => '% เกิน',
+    'remark' => 'หมายเหตุ',
+    'risk_assessment' => 'การประเมินความเสี่ยง',
+    'invalid_csrf' => 'โทเค็น CSRF ไม่ถูกต้อง',
+    'search_importer' => 'ค้นหาผู้นำเข้า',
+    'search_assessor' => 'ค้นหาผู้ประเมิน',
+    'delete_confirm' => 'ยืนยันการลบข้อมูลนี้หรือไม่?',
+];

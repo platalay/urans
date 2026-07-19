@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','superuser','admin']);
 
-$page_title = 'Notification Ports';
+$page_title = t('notification_port', 'page_title');
 $show_top_search = false;
 $show_notifications = true;
 
@@ -62,12 +62,12 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Notification Ports</h1>
+        <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('notification_port', 'page_title')); ?></h1>
 
         <a href="<?php echo url_for('/inspector/notification_port/add.php'); ?>"
            class="btn btn-primary btn-sm shadow-sm">
             <i class="fas fa-plus fa-sm text-white-50"></i>
-            Add New
+            <?php echo h(t('notification_port', 'add_new')); ?>
         </a>
     </div>
 
@@ -75,7 +75,7 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary">
-                รายการท่าเทียบเรือหลังตรวจ
+                <?php echo h(t('notification_port', 'table_title')); ?>
             </h6>
         </div>
 
@@ -84,7 +84,7 @@ include(SHARED_PATH . '/topbar.php');
             <?php if (empty($ports)) { ?>
 
                 <div class="alert alert-warning mb-0">
-                    ยังไม่มีข้อมูลท่าเทียบเรือหลังตรวจ
+                    <?php echo h(t('notification_port', 'empty_state')); ?>
                 </div>
 
             <?php } else { ?>
@@ -100,17 +100,17 @@ include(SHARED_PATH . '/topbar.php');
                             <tr>
                                 <th>ID</th>
                                 <th>Notification</th>
-                                <th>ลำดับ</th>
-                                <th>ชื่อเรือ</th>
-                                <th>License</th>
-                                <th>ท่าเทียบเรือ</th>
-                                <th>จังหวัด</th>
-                                <th>วันที่เข้าท่า</th>
-                                <th>เวลาเข้าท่า</th>
-                                <th>วันที่ขึ้นสัตว์น้ำ</th>
-                                <th>เวลาขึ้นสัตว์น้ำ</th>
-                                <th>หมายเหตุ</th>
-                                <th style="width:150px;">จัดการ</th>
+                                <th><?php echo h(t('notification_port', 'order')); ?></th>
+                                <th><?php echo h(t('notification_port', 'vessel_name')); ?></th>
+                                <th><?php echo h(t('notification_port', 'license_no')); ?></th>
+                                <th><?php echo h(t('notification_port', 'port')); ?></th>
+                                <th><?php echo h(t('notification_port', 'province')); ?></th>
+                                <th><?php echo h(t('notification_port', 'arrival_date')); ?></th>
+                                <th><?php echo h(t('notification_port', 'arrival_time')); ?></th>
+                                <th><?php echo h(t('notification_port', 'unloading_date')); ?></th>
+                                <th><?php echo h(t('notification_port', 'unloading_time')); ?></th>
+                                <th><?php echo h(t('notification_port', 'remark')); ?></th>
+                                <th style="width:150px;"><?php echo h(t('common', 'actions')); ?></th>
                             </tr>
                         </thead>
 
@@ -155,14 +155,14 @@ include(SHARED_PATH . '/topbar.php');
                                             <a href="<?php echo url_for('/inspector/notification/risk_result.php?id=' . urlencode($row['notification_id'])); ?>"
                                             class="text-primary me-2"
                                             style="cursor:pointer;"
-                                            title="Risk Assessment">
+                                            title="<?php echo h(t('notification_port', 'risk_result')); ?>">
                                                 <i class="fas fa-chart-line fa-fw"></i>
                                             </a>
 
                                             <a href="<?php echo url_for('/inspector/notification_port/edit.php?id=' . urlencode($row['id'])); ?>"
                                             class="text-warning me-2"
                                             style="cursor:pointer;"
-                                            title="Edit">
+                                            title="<?php echo h(t('common', 'edit')); ?>">
                                                 <i class="fas fa-edit fa-fw"></i>
                                             </a>
 
@@ -173,8 +173,8 @@ include(SHARED_PATH . '/topbar.php');
                                                 <a href="#"
                                                    class="delete-link text-danger"
                                                    style="cursor:pointer;"
-                                                   title="Delete"
-                                                   onclick="if(confirm('ยืนยันการลบข้อมูลนี้หรือไม่?')) { this.closest('form').submit(); } return false;">
+                                                   title="<?php echo h(t('common', 'delete')); ?>"
+                                                   onclick="if(confirm('<?php echo h(t('notification_port', 'delete_confirm')); ?>')) { this.closest('form').submit(); } return false;">
                                                     <i class="fas fa-trash-alt fa-fw"></i>
                                                 </a>
                                             </form>
@@ -210,16 +210,16 @@ $(document).ready(function () {
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
         language: {
-            search: "ค้นหา:",
-            lengthMenu: "แสดง _MENU_ รายการ",
-            info: "แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ",
-            infoEmpty: "ไม่มีข้อมูล",
-            zeroRecords: "ไม่พบข้อมูล",
+            search: "<?php echo t('datatable', 'search'); ?>",
+            lengthMenu: "<?php echo t('datatable', 'length_menu'); ?>",
+            info: "<?php echo t('datatable', 'info'); ?>",
+            infoEmpty: "<?php echo t('datatable', 'info_empty'); ?>",
+            zeroRecords: "<?php echo t('datatable', 'zero_records'); ?>",
             paginate: {
-                first: "หน้าแรก",
-                last: "หน้าสุดท้าย",
-                next: "ถัดไป",
-                previous: "ก่อนหน้า"
+                first: "<?php echo t('datatable', 'first'); ?>",
+                last: "<?php echo t('datatable', 'last'); ?>",
+                next: "<?php echo t('datatable', 'next'); ?>",
+                previous: "<?php echo t('datatable', 'previous'); ?>"
             }
         }
     });

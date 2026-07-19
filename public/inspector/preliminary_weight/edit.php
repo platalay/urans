@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector']);
 
-$page_title = 'Update Preliminary Weight';
+$page_title = t('preliminary_weight', 'edit_title');
 
 $database = Database::connect();
 
@@ -72,7 +72,7 @@ foreach ($persons as $person) {
 if (is_post_request()) {
 
     if (!csrf_verify()) {
-        $errors[] = 'Invalid CSRF token.';
+        $errors[] = t('preliminary_weight', 'invalid_csrf');
     }
 
     $assessment_date =
@@ -160,7 +160,7 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <h1 class="h3 mb-4 text-gray-800">
-        Update Preliminary Weight
+        <?php echo h(t('preliminary_weight', 'edit_title')); ?>
     </h1>
 
     <div class="card shadow mb-4">
@@ -168,7 +168,7 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-header py-3">
 
             <h6 class="m-0 font-weight-bold text-primary">
-                Preliminary Weight Form
+                <?php echo h(t('preliminary_weight', 'form_title')); ?>
             </h6>
 
         </div>
@@ -180,7 +180,7 @@ include(SHARED_PATH . '/topbar.php');
                 <?php echo csrf_field(); ?>
 
                 <div class="form-group">
-                    <label>Notification ID</label>
+                    <label><?php echo h(t('preliminary_weight', 'notification_id')); ?></label>
 
                     <input type="text"
                            class="form-control"
@@ -189,7 +189,7 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="form-group">
-                    <label>Vessel Name</label>
+                    <label><?php echo h(t('preliminary_weight', 'vessel_name')); ?></label>
 
                     <input type="text"
                            class="form-control"
@@ -198,7 +198,7 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="form-group">
-                    <label>License No</label>
+                    <label><?php echo h(t('preliminary_weight', 'license_no')); ?></label>
 
                     <input type="text"
                            class="form-control"
@@ -207,7 +207,7 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="form-group">
-                    <label>Assessment Date</label>
+                    <label><?php echo h(t('preliminary_weight', 'assessment_date')); ?></label>
 
                     <input type="date"
                            name="assessment_date"
@@ -217,13 +217,13 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>Importer</label>
+                    <label><?php echo h(t('preliminary_weight', 'importer')); ?></label>
 
                     <input type="text"
                            id="importer_name"
                            class="form-control"
                            list="importer_list"
-                           placeholder="ค้นหาผู้นำเข้า"
+                           placeholder="<?php echo h(t('preliminary_weight', 'search_importer')); ?>"
                            value="<?php echo h($importer_name); ?>">
 
                     <datalist id="importer_list">
@@ -245,13 +245,13 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>Assessor</label>
+                    <label><?php echo h(t('preliminary_weight', 'assessor')); ?></label>
 
                     <input type="text"
                            id="assessor_name"
                            class="form-control"
                            list="assessor_list"
-                           placeholder="ค้นหาผู้ประเมิน"
+                           placeholder="<?php echo h(t('preliminary_weight', 'search_assessor')); ?>"
                            value="<?php echo h($assessor_name); ?>">
 
                     <datalist id="assessor_list">
@@ -273,7 +273,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>CC Weight (kg)</label>
+                    <label><?php echo h(t('preliminary_weight', 'cc_weight_kg')); ?></label>
 
                     <input type="number"
                            step="0.01"
@@ -285,7 +285,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>Estimated Weight (kg)</label>
+                    <label><?php echo h(t('preliminary_weight', 'estimated_weight_kg')); ?></label>
 
                     <input type="number"
                            step="0.01"
@@ -297,7 +297,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
 
-                    <label>Remark</label>
+                    <label><?php echo h(t('preliminary_weight', 'remark')); ?></label>
 
                     <textarea name="remark"
                               class="form-control"
@@ -307,12 +307,12 @@ include(SHARED_PATH . '/topbar.php');
 
                 <button type="submit"
                         class="btn btn-primary">
-                    Update
+                    <?php echo h(t('notification', 'update')); ?>
                 </button>
 
                 <a href="<?php echo url_for('/inspector/preliminary_weight/index.php'); ?>"
                    class="btn btn-secondary">
-                    Cancel
+                    <?php echo h(t('common', 'cancel')); ?>
                 </a>
 
             </form>

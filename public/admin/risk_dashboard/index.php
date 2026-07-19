@@ -4,6 +4,51 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_roles(['admin', 'superuser', 'executive']);
 
+function risk_activity_label(string $activity): string
+{
+    $normalized = strtoupper(trim($activity));
+
+    if ($normalized === 'TRANSSHIPMENT') {
+        return t('risk', 'activity_transshipment');
+    }
+
+    if ($normalized === 'LANDING') {
+        return t('risk', 'activity_landing');
+    }
+
+    if ($normalized === 'ICE SUPPLY') {
+        return t('risk', 'activity_ice_supply');
+    }
+
+    if ($normalized === 'UNKNOWN' || $normalized === '') {
+        return t('risk', 'unknown');
+    }
+
+    return $activity;
+}
+
+function risk_model_status_label(string $status): string
+{
+    $key = 'model_status_' . strtolower(trim($status));
+
+    return t('risk', $key);
+}
+
+function risk_algorithm_label(string $algorithm): string
+{
+    $normalized = strtolower(trim($algorithm));
+
+    if ($normalized === 'random forest') {
+        return t('risk', 'algorithm_random_forest');
+    }
+
+    if ($normalized === 'artificial neural network') {
+        return t('risk', 'algorithm_artificial_neural_network');
+    }
+
+    return $algorithm;
+}
+
 $database = Database::connect();
 
 /*
@@ -208,13 +253,13 @@ if ($use_demo_data) {
     |--------------------------------------------------------------------------
     */
     $monthly_labels = [
-        'Jan 2026',
-        'Feb 2026',
-        'Mar 2026',
-        'Apr 2026',
-        'May 2026',
-        'Jun 2026',
-        'Jul 2026'
+        t('risk', 'month_jan_2026'),
+        t('risk', 'month_feb_2026'),
+        t('risk', 'month_mar_2026'),
+        t('risk', 'month_apr_2026'),
+        t('risk', 'month_may_2026'),
+        t('risk', 'month_jun_2026'),
+        t('risk', 'month_jul_2026')
     ];
 
     $monthly_high = [
@@ -253,9 +298,9 @@ if ($use_demo_data) {
     |--------------------------------------------------------------------------
     */
     $activity_labels = [
-        'Transshipment',
-        'Landing',
-        'Ice Supply'
+        t('risk', 'activity_transshipment'),
+        t('risk', 'activity_landing'),
+        t('risk', 'activity_ice_supply')
     ];
 
     $activity_values = [
@@ -333,14 +378,18 @@ if ($use_demo_data) {
     */
     $active_model = [
         'model_code' => 'RF-URANS-001',
-        'model_name' => 'URANS Random Forest Risk Model',
+        'model_name' => t('risk', 'demo_model_name'),
         'algorithm' => 'Random Forest',
         'version' => 'v0.1',
         'model_status' => 'PROTOTYPE',
-        'training_status' => 'PROTOTYPE SIMULATION',
+        'training_status' => t('risk', 'demo_training_status'),
         'accuracy' => 92.84,
         'f1_score' => 91.14
     ];
+}
+
+if (!$use_demo_data) {
+    $activity_labels = array_map('risk_activity_label', $activity_labels);
 }
 
 /*
@@ -363,7 +412,7 @@ $assessment_completion_rate = $total_records > 0
 | Page settings
 |--------------------------------------------------------------------------
 */
-$page_title = 'Risk Reporting Dashboard';
+$page_title = t('risk', 'reporting_dashboard_title');
 $show_top_search = false;
 $show_notifications = true;
 
@@ -388,21 +437,21 @@ include(SHARED_PATH . '/topbar.php');
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <div>
             <h1 class="h3 mb-1 text-gray-800">
-                Risk Reporting Dashboard
+                <?php echo h(t('risk', 'reporting_dashboard_title')); ?>
             </h1>
 
             <p class="mb-0 text-muted">
-                Summary of vessel risk assessment results and operational trends.
+                <?php echo h(t('risk', 'reporting_dashboard_subtitle')); ?>
             </p>
         </div>
 
         <div class="text-right">
             <div class="small text-muted">
-                Reporting period
+                <?php echo h(t('risk', 'reporting_period')); ?>
             </div>
 
             <div class="font-weight-bold text-gray-700">
-                January–July 2026
+                <?php echo h(t('risk', 'reporting_period_value')); ?>
             </div>
         </div>
     </div>
@@ -411,11 +460,9 @@ include(SHARED_PATH . '/topbar.php');
         <div class="alert alert-warning shadow-sm">
             <i class="fas fa-flask mr-1"></i>
 
-            <strong>Demonstration Data:</strong>
+            <strong><?php echo h(t('risk', 'demo_data_title')); ?></strong>
 
-            ตัวเลขและกราฟในหน้านี้เป็นข้อมูลตัวอย่างสำหรับสาธิต
-            Risk Reporting Dashboard และจะเปลี่ยนไปใช้ข้อมูลจริง
-            เมื่อเปิดใช้งานระบบในขั้นปฏิบัติการ
+            <?php echo h(t('risk', 'demo_data_message')); ?>
         </div>
     <?php } ?>
 
@@ -431,7 +478,7 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                Total Notifications
+                                <?php echo h(t('risk', 'total_notifications')); ?>
                             </div>
 
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
@@ -439,7 +486,7 @@ include(SHARED_PATH . '/topbar.php');
                             </div>
 
                             <div class="small text-muted mt-1">
-                                Vessel notification records
+                                <?php echo h(t('risk', 'vessel_notification_records')); ?>
                             </div>
                         </div>
 
@@ -459,7 +506,7 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
-                                High Risk
+                                <?php echo h(t('risk', 'high_risk')); ?>
                             </div>
 
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
@@ -467,8 +514,7 @@ include(SHARED_PATH . '/topbar.php');
                             </div>
 
                             <div class="small text-muted mt-1">
-                                <?php echo number_format($high_risk_rate, 1); ?>%
-                                of assessed records
+                                <?php echo h(sprintf(t('risk', 'high_risk_rate_format'), number_format($high_risk_rate, 1))); ?>
                             </div>
                         </div>
 
@@ -488,7 +534,7 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                Medium Risk
+                                <?php echo h(t('risk', 'medium_risk')); ?>
                             </div>
 
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
@@ -496,7 +542,7 @@ include(SHARED_PATH . '/topbar.php');
                             </div>
 
                             <div class="small text-muted mt-1">
-                                Additional review recommended
+                                <?php echo h(t('risk', 'medium_risk_note')); ?>
                             </div>
                         </div>
 
@@ -516,7 +562,7 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                Low Risk
+                                <?php echo h(t('risk', 'low_risk')); ?>
                             </div>
 
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
@@ -524,7 +570,7 @@ include(SHARED_PATH . '/topbar.php');
                             </div>
 
                             <div class="small text-muted mt-1">
-                                Routine inspection workflow
+                                <?php echo h(t('risk', 'low_risk_note')); ?>
                             </div>
                         </div>
 
@@ -551,7 +597,7 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-secondary text-uppercase mb-1">
-                                Pending Assessment
+                                <?php echo h(t('risk', 'pending_assessment')); ?>
                             </div>
 
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
@@ -575,7 +621,7 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                Assessment Completion
+                                <?php echo h(t('risk', 'assessment_completion')); ?>
                             </div>
 
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
@@ -610,20 +656,20 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div class="col mr-2">
                             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                Active ML Model
+                                <?php echo h(t('risk', 'active_ml_model')); ?>
                             </div>
 
                             <div class="h5 mb-0 font-weight-bold text-gray-800">
                                 <?php echo !empty($active_model)
-                                    ? h($active_model['algorithm']) . ' ' . h($active_model['version'])
-                                    : 'Not available';
+                                    ? h(risk_algorithm_label((string) $active_model['algorithm'])) . ' ' . h($active_model['version'])
+                                    : h(t('risk', 'not_available'));
                                 ?>
                             </div>
 
                             <div class="small text-muted mt-1">
                                 <?php echo !empty($active_model)
                                     ? h($active_model['model_code'])
-                                    : 'No active model';
+                                    : h(t('risk', 'no_active_model'));
                                 ?>
                             </div>
                         </div>
@@ -649,7 +695,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary">
-                        Risk Distribution
+                        <?php echo h(t('risk', 'risk_distribution')); ?>
                     </h6>
                 </div>
 
@@ -663,22 +709,22 @@ include(SHARED_PATH . '/topbar.php');
 
                         <span class="mr-3">
                             <i class="fas fa-circle text-danger"></i>
-                            High
+                            <?php echo h(t('risk', 'high_label')); ?>
                         </span>
 
                         <span class="mr-3">
                             <i class="fas fa-circle text-warning"></i>
-                            Medium
+                            <?php echo h(t('risk', 'medium_label')); ?>
                         </span>
 
                         <span class="mr-3">
                             <i class="fas fa-circle text-success"></i>
-                            Low
+                            <?php echo h(t('risk', 'low_label')); ?>
                         </span>
 
                         <span>
                             <i class="fas fa-circle text-secondary"></i>
-                            Pending
+                            <?php echo h(t('risk', 'pending_label')); ?>
                         </span>
 
                     </div>
@@ -692,7 +738,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary">
-                        Monthly Risk Trend
+                        <?php echo h(t('risk', 'monthly_risk_trend')); ?>
                     </h6>
                 </div>
 
@@ -717,7 +763,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary">
-                        Notifications by Activity Type
+                        <?php echo h(t('risk', 'notifications_by_activity_type')); ?>
                     </h6>
                 </div>
 
@@ -736,12 +782,12 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="card-header py-3 d-flex align-items-center justify-content-between">
 
                     <h6 class="m-0 font-weight-bold text-primary">
-                        Current Active Model
+                        <?php echo h(t('risk', 'current_active_model')); ?>
                     </h6>
 
                     <?php if (!empty($active_model)) { ?>
                         <span class="badge badge-primary">
-                            Active
+                            <?php echo h(t('risk', 'active')); ?>
                         </span>
                     <?php } ?>
 
@@ -755,7 +801,7 @@ include(SHARED_PATH . '/topbar.php');
 
                             <div class="col-md-6 mb-3">
                                 <div class="small text-muted">
-                                    Model Code
+                                    <?php echo h(t('risk', 'model_code')); ?>
                                 </div>
 
                                 <div class="font-weight-bold">
@@ -765,7 +811,7 @@ include(SHARED_PATH . '/topbar.php');
 
                             <div class="col-md-6 mb-3">
                                 <div class="small text-muted">
-                                    Version
+                                    <?php echo h(t('risk', 'version')); ?>
                                 </div>
 
                                 <div class="font-weight-bold">
@@ -777,7 +823,7 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div class="mb-3">
                             <div class="small text-muted">
-                                Model Name
+                                <?php echo h(t('risk', 'model_name')); ?>
                             </div>
 
                             <div>
@@ -789,21 +835,21 @@ include(SHARED_PATH . '/topbar.php');
 
                             <div class="col-md-6 mb-3">
                                 <div class="small text-muted">
-                                    Algorithm
+                                    <?php echo h(t('risk', 'algorithm')); ?>
                                 </div>
 
                                 <span class="badge badge-success">
-                                    <?php echo h($active_model['algorithm']); ?>
+                                    <?php echo h(risk_algorithm_label((string) $active_model['algorithm'])); ?>
                                 </span>
                             </div>
 
                             <div class="col-md-6 mb-3">
                                 <div class="small text-muted">
-                                    Model Status
+                                    <?php echo h(t('risk', 'model_status')); ?>
                                 </div>
 
                                 <span class="badge badge-warning">
-                                    <?php echo h($active_model['model_status']); ?>
+                                    <?php echo h(risk_model_status_label((string) $active_model['model_status'])); ?>
                                 </span>
                             </div>
 
@@ -815,13 +861,13 @@ include(SHARED_PATH . '/topbar.php');
 
                             <div class="col-md-6 mb-3">
                                 <div class="small text-muted">
-                                    Accuracy
+                                    <?php echo h(t('risk', 'accuracy')); ?>
                                 </div>
 
                                 <div class="h5 font-weight-bold text-primary">
                                     <?php
                                     echo is_null($active_model['accuracy'])
-                                        ? 'Pending'
+                                        ? h(t('risk', 'pending'))
                                         : number_format((float)$active_model['accuracy'], 2) . '%';
                                     ?>
                                 </div>
@@ -829,13 +875,13 @@ include(SHARED_PATH . '/topbar.php');
 
                             <div class="col-md-6 mb-3">
                                 <div class="small text-muted">
-                                    F1 Score
+                                    <?php echo h(t('risk', 'f1_score')); ?>
                                 </div>
 
                                 <div class="h5 font-weight-bold text-info">
                                     <?php
                                     echo is_null($active_model['f1_score'])
-                                        ? 'Pending'
+                                        ? h(t('risk', 'pending'))
                                         : number_format((float)$active_model['f1_score'], 2) . '%';
                                     ?>
                                 </div>
@@ -846,7 +892,7 @@ include(SHARED_PATH . '/topbar.php');
                         <div class="alert alert-info mb-0">
                             <i class="fas fa-info-circle mr-1"></i>
 
-                            Training status:
+                            <?php echo h(t('risk', 'training_status')); ?>
 
                             <strong>
                                 <?php echo h($active_model['training_status']); ?>
@@ -856,7 +902,7 @@ include(SHARED_PATH . '/topbar.php');
                     <?php } else { ?>
 
                         <div class="alert alert-warning mb-0">
-                            No active Machine Learning model was found.
+                            <?php echo h(t('risk', 'no_active_ml_model_found')); ?>
                         </div>
 
                     <?php } ?>
@@ -875,11 +921,11 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-header py-3 d-flex align-items-center justify-content-between">
 
             <h6 class="m-0 font-weight-bold text-danger">
-                Recent High-Risk Vessels
+                <?php echo h(t('risk', 'recent_high_risk_vessels')); ?>
             </h6>
 
             <span class="badge badge-danger">
-                <?php echo number_format($high_count); ?> records
+                <?php echo h(sprintf(t('risk', 'records_count'), number_format($high_count))); ?>
             </span>
 
         </div>
@@ -896,14 +942,14 @@ include(SHARED_PATH . '/topbar.php');
 
                     <thead class="thead-light">
                         <tr>
-                            <th>Date</th>
-                            <th>Time</th>
-                            <th>Vessel Name</th>
-                            <th>License No.</th>
-                            <th>Activity Type</th>
-                            <th>Risk</th>
-                            <th>Recommended Action</th>
-                            <th>Action</th>
+                            <th><?php echo h(t('risk', 'date')); ?></th>
+                            <th><?php echo h(t('risk', 'time')); ?></th>
+                            <th><?php echo h(t('risk', 'vessel_name')); ?></th>
+                            <th><?php echo h(t('risk', 'license_no')); ?></th>
+                            <th><?php echo h(t('risk', 'activity_type')); ?></th>
+                            <th><?php echo h(t('risk', 'risk')); ?></th>
+                            <th><?php echo h(t('risk', 'recommended_action')); ?></th>
+                            <th><?php echo h(t('risk', 'action')); ?></th>
                         </tr>
                     </thead>
 
@@ -913,7 +959,7 @@ include(SHARED_PATH . '/topbar.php');
 
                         <tr>
                             <td colspan="8" class="text-center text-muted">
-                                No high-risk vessel records found.
+                                <?php echo h(t('risk', 'no_high_risk_records')); ?>
                             </td>
                         </tr>
 
@@ -941,18 +987,18 @@ include(SHARED_PATH . '/topbar.php');
                                 </td>
 
                                 <td>
-                                    <?php echo h($row['activity_type']); ?>
+                                    <?php echo h(risk_activity_label((string) $row['activity_type'])); ?>
                                 </td>
 
                                 <td>
                                     <span class="badge badge-danger">
-                                        HIGH
+                                        <?php echo h(t('risk', 'high_label')); ?>
                                     </span>
                                 </td>
 
                                 <td>
                                     <span class="text-danger font-weight-bold">
-                                        Full Inspection
+                                        <?php echo h(t('risk', 'full_inspection')); ?>
                                     </span>
                                 </td>
 
@@ -966,7 +1012,7 @@ include(SHARED_PATH . '/topbar.php');
                                             disabled
                                         >
                                             <i class="fas fa-eye"></i>
-                                            Demo
+                                            <?php echo h(t('risk', 'demo')); ?>
                                         </button>
 
                                     <?php } else { ?>
@@ -979,7 +1025,7 @@ include(SHARED_PATH . '/topbar.php');
                                             class="btn btn-sm btn-primary"
                                         >
                                             <i class="fas fa-eye"></i>
-                                            View
+                                            <?php echo h(t('risk', 'view')); ?>
                                         </a>
 
                                     <?php } ?>
@@ -1030,10 +1076,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
             data: {
                 labels: [
-                    'High',
-                    'Medium',
-                    'Low',
-                    'Pending'
+                    '<?= h(t('risk', 'high_label')); ?>',
+                    '<?= h(t('risk', 'medium_label')); ?>',
+                    '<?= h(t('risk', 'low_label')); ?>',
+                    '<?= h(t('risk', 'pending_label')); ?>'
                 ],
 
                 datasets: [{
@@ -1111,7 +1157,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 datasets: [
                     {
-                        label: 'High',
+                        label: '<?= h(t('risk', 'high_label')); ?>',
 
                         data:
                             <?php echo json_encode($monthly_high); ?>,
@@ -1126,7 +1172,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         lineTension: 0.3
                     },
                     {
-                        label: 'Medium',
+                        label: '<?= h(t('risk', 'medium_label')); ?>',
 
                         data:
                             <?php echo json_encode($monthly_medium); ?>,
@@ -1141,7 +1187,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         lineTension: 0.3
                     },
                     {
-                        label: 'Low',
+                        label: '<?= h(t('risk', 'low_label')); ?>',
 
                         data:
                             <?php echo json_encode($monthly_low); ?>,
@@ -1208,7 +1254,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     ); ?>,
 
                 datasets: [{
-                    label: 'Notifications',
+                    label: '<?= h(t('risk', 'notifications_label')); ?>',
 
                     data:
                         <?php echo json_encode($activity_values); ?>,
