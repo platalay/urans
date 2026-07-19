@@ -46,48 +46,69 @@
 
   </li>
   
-  <!-- User Management --><!-- 
-  <li class="nav-item <?php echo is_active(['/liaison/users']); ?>">
+  <!-- Vessel Registry -->
+    <li class="nav-item <?php echo is_active([
+      '/vessel/import.php',
+        '/vessel/upload_registry.php',
+        '/vessel/batch_history.php',
+        '/vessel/batches',
+        '/vessel/vessel_master.php',
+        '/vessel/statistics'
+    ]); ?>">
 
-    <a class="nav-link"
-       href="<?php echo url_for('/liaison/users/index.php'); ?>">
+      <a class="nav-link collapsed"
+         href="#"
+         data-toggle="collapse"
+         data-target="#collapseVesselRegistry"
+         aria-expanded="true"
+         aria-controls="collapseVesselRegistry">
 
-      <i class="fas fa-fw fa-users"></i>
+        <i class="fas fa-fw fa-ship"></i>
+        <span><?= h(t('vessel', 'menu_registry')); ?></span>
 
-      <span><?php echo t('sidebar', 'menu_users'); ?></span>
+      </a>
 
-    </a>
+      <div id="collapseVesselRegistry"
+           class="collapse <?php echo is_active([
+             '/vessel/import.php',
+               '/vessel/upload_registry.php',
+               '/vessel/batch_history.php',
+               '/vessel/batches',
+               '/vessel/vessel_master.php',
+               '/vessel/statistics'
+           ], true); ?>">
 
-  </li>-->
+        <div class="bg-white py-2 collapse-inner rounded">
 
-  <!-- Countries --><!-- 
-  <li class="nav-item <?php echo is_active(['/liaison/countries']); ?>">
+          <h6 class="collapse-header">
+            <?= h(t('vessel', 'menu_registry')); ?>
+          </h6>
 
-    <a class="nav-link"
-       href="<?php echo url_for('/liaison/countries/index.php'); ?>">
+          <a class="collapse-item"
+         href="<?php echo url_for('/vessel/import.php'); ?>">
+            <?= h(t('vessel', 'menu_import_registry')); ?>
+          </a>
 
-      <i class="fas fa-fw fa-globe"></i>
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/batches/index.php'); ?>">
+            <?= h(t('vessel', 'menu_batch_history')); ?>
+          </a>
 
-      <span><?php echo t('sidebar', 'menu_countries'); ?></span>
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
+            <?= h(t('vessel', 'menu_vessel_master')); ?>
+          </a>
 
-    </a>
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/statistics/index.php'); ?>">
+            <?= h(t('vessel', 'menu_statistics')); ?>
+          </a>
 
-  </li>-->
+        </div>
+      </div>
 
-  <!-- Models --><!-- 
-  <li class="nav-item <?php echo is_active(['/liaison/models']); ?>">
-
-    <a class="nav-link"
-       href="<?php echo url_for('/liaison/models/index.php'); ?>">
-
-      <i class="fas fa-fw fa-brain"></i>
-
-      <span><?php echo t('sidebar', 'menu_models'); ?></span>
-
-    </a>
-
-  </li>
-  -->
+    </li>
+ 
   <!-- Divider -->
   <hr class="sidebar-divider">
 

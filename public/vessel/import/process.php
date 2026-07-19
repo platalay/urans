@@ -3,7 +3,7 @@ define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_login();
-require_roles(['superuser', 'admin']);
+require_roles(['superuser', 'admin', 'liaison', 'neighboring']);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     redirect_to(url_for('/vessel/import.php'));

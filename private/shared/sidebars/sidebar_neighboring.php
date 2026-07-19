@@ -31,6 +31,69 @@
     </a>
   </li>
 
+  <!-- Vessel Registry -->
+    <li class="nav-item <?php echo is_active([
+      '/vessel/import.php',
+        '/vessel/upload_registry.php',
+        '/vessel/batch_history.php',
+        '/vessel/batches',
+        '/vessel/vessel_master.php',
+        '/vessel/statistics'
+    ]); ?>">
+
+      <a class="nav-link collapsed"
+         href="#"
+         data-toggle="collapse"
+         data-target="#collapseVesselRegistry"
+         aria-expanded="true"
+         aria-controls="collapseVesselRegistry">
+
+        <i class="fas fa-fw fa-ship"></i>
+        <span><?= h(t('vessel', 'menu_registry')); ?></span>
+
+      </a>
+
+      <div id="collapseVesselRegistry"
+           class="collapse <?php echo is_active([
+             '/vessel/import.php',
+               '/vessel/upload_registry.php',
+               '/vessel/batch_history.php',
+               '/vessel/batches',
+               '/vessel/vessel_master.php',
+               '/vessel/statistics'
+           ], true); ?>">
+
+        <div class="bg-white py-2 collapse-inner rounded">
+
+          <h6 class="collapse-header">
+            <?= h(t('vessel', 'menu_registry')); ?>
+          </h6>
+
+          <a class="collapse-item"
+         href="<?php echo url_for('/vessel/import.php'); ?>">
+            <?= h(t('vessel', 'menu_import_registry')); ?>
+          </a>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/batches/index.php'); ?>">
+            <?= h(t('vessel', 'menu_batch_history')); ?>
+          </a>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
+            <?= h(t('vessel', 'menu_vessel_master')); ?>
+          </a>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/statistics/index.php'); ?>">
+            <?= h(t('vessel', 'menu_statistics')); ?>
+          </a>
+
+        </div>
+      </div>
+
+    </li>
+
   <hr class="sidebar-divider d-none d-md-block">
 
   <div class="text-center d-none d-md-inline">
