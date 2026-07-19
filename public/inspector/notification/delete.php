@@ -82,10 +82,19 @@ try {
     $port_count = (int)$stmt_port->fetchColumn();
 
 
-    if ($port_count > 0) {
+    if ($weight_count > 0 || $port_count > 0) {
         $database->rollBack();
-        $_SESSION['error'] = t('notification', 'cannot_delete_port_exists');
+
+        if ($weight_count > 0 && $port_count > 0) {
+            $_SESSION['error'] = t('notification', 'cannot_delete_weight_and_port_exist');
+        } elseif ($weight_count > 0) {
+            $_SESSION['error'] = t('notification', 'cannot_delete_weight_exists');
+        } else {
+            $_SESSION['error'] = t('notification', 'cannot_delete_port_exists');
+        }
+
         redirect_to(url_for('/inspector/notification/index.php'));
+        exit;
     }
 
     /* Delete CC */

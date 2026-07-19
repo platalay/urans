@@ -1,0 +1,393 @@
+<?php
+define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
+require_once ROOT_PATH . '/private/initialize.php';
+
+require_role(['inspector', 'superuser', 'admin']);
+
+$extra_css = [
+    url_for('/assets/sweetalert2/sweetalert2.min.css')
+];
+
+$extra_js = [
+    url_for('/assets/sweetalert2/sweetalert2.all.min.js')
+];
+
+$page_title = t('notification_port', 'edit_title');
+$show_top_search = false;
+$show_notifications = true;
+
+$database = Database::connect();
+$errors = [];
+
+$id = $_GET['id'] ?? ($_POST['id'] ?? '');
+
+if ($id === '') {
+    $_SESSION['message'] = t('notification_port', 'port_id_missing');
+    redirect_to(url_for('/inspector/notification/index.php'));
+}
+
+/* =========================
+   Load Existing Port Record
+========================= */
+$sql_record = "
+    SELECT
+        np.id,
+        np.notification_id,
+        np.port_id,
+        np.port_order,
+        np.arrival_date,
+        np.arrival_time,
+        np.unloading_date,
+        np.unloading_time,
+        np.remark
+    FROM notification_port np
+    WHERE np.id = :id
+    LIMIT 1
+";
+
+$stmt = $database->prepare($sql_record);
+$stmt->bindValue(':id', $id, PDO::PARAM_INT);
+$stmt->execute();
+$port_record = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$port_record) {
+    $_SESSION['message'] = t('notification_port', 'port_not_found');
+    redirect_to(url_for('/inspector/notification/index.php'));
+}
+
+$notification_id = (int)$port_record['notification_id'];
+
+/* =========================
+   Load Notification
+========================= */
+$sql_notification = "
+    SELECT
+        id,
+        vessel_name,
+        license_no
+    FROM notifications
+    WHERE id = :id
+    LIMIT 1
+";
+
+$stmt = $database->prepare($sql_notification);
+$stmt->bindValue(':id', $notification_id, PDO::PARAM_INT);
+$stmt->execute();
+$notification = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$notification) {
+    $_SESSION['message'] = t('notification_port', 'notification_not_found');
+    redirect_to(url_for('/inspector/notification/index.php'));
+}
+
+/* =========================
+   Load Ref Ports
+========================= */
+$sql_ports = "
+    SELECT
+        id,
+        port_name_th,
+        port_name_en,
+        license_no,
+        province
+    FROM ref_port
+    ORDER BY province ASC, port_name_th ASC
+";
+
+$stmt = $database->prepare($sql_ports);
+$stmt->execute();
+$ref_ports = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+/* =========================
+   Update
+========================= */
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    if (!csrf_verify()) {
+        $errors[] = t('notification_port', 'invalid_csrf');
+    }
+
+    $port_id = $_POST['port_id'] ?? '';
+    $port_order = $_POST['port_order'] ?? '';
+    $arrival_date = $_POST['arrival_date'] ?? '';
+    $arrival_time = $_POST['arrival_time'] ?? '';
+    $unloading_date = $_POST['unloading_date'] ?? '';
+    $unloading_time = $_POST['unloading_time'] ?? '';
+    $remark = trim($_POST['remark'] ?? '');
+
+    if ($port_id === '') {
+        $errors[] = t('notification_port', 'port_required');
+    }
+
+    if ($port_order === '') {
+        $errors[] = t('notification_port', 'port_order_required');
+    }
+
+    if (!empty($port_order) && (int)$port_order < 1) {
+        $errors[] = t('notification_port', 'port_order_invalid');
+    }
+
+    if (
+        $arrival_date !== '' &&
+        $unloading_date !== '' &&
+        $unloading_date < $arrival_date
+    ) {
+        $errors[] = t('notification_port', 'unloading_before_arrival');
+    }
+
+    if (empty($errors)) {
+        $sql_update = "
+            UPDATE notification_port
+            SET
+                port_id = :port_id,
+                port_order = :port_order,
+                arrival_date = :arrival_date,
+                arrival_time = :arrival_time,
+                unloading_date = :unloading_date,
+                unloading_time = :unloading_time,
+                remark = :remark
+            WHERE id = :id
+              AND notification_id = :notification_id
+        ";
+
+        $stmt = $database->prepare($sql_update);
+
+        $stmt->bindValue(':port_id', $port_id, PDO::PARAM_INT);
+        $stmt->bindValue(':port_order', $port_order, PDO::PARAM_INT);
+        $stmt->bindValue(':arrival_date', $arrival_date !== '' ? $arrival_date : null);
+        $stmt->bindValue(':arrival_time', $arrival_time !== '' ? $arrival_time : null);
+        $stmt->bindValue(':unloading_date', $unloading_date !== '' ? $unloading_date : null);
+        $stmt->bindValue(':unloading_time', $unloading_time !== '' ? $unloading_time : null);
+        $stmt->bindValue(':remark', $remark);
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+
+        $stmt->execute();
+
+        /*
+         * เพิ่ม Audit::log() และ NotificationService::dispatch()
+         * ตรงนี้ตาม event code มาตรฐานของระบบ หากได้กำหนดไว้แล้ว
+         */
+
+        $_SESSION['message'] = t('notification_port', 'update_success');
+
+        redirect_to(
+            url_for(
+                '/inspector/notification_port/add.php?notification_id=' .
+                urlencode($notification_id)
+            )
+        );
+    }
+
+    // Preserve submitted values when validation fails.
+    $port_record['port_id'] = $port_id;
+    $port_record['port_order'] = $port_order;
+    $port_record['arrival_date'] = $arrival_date;
+    $port_record['arrival_time'] = $arrival_time;
+    $port_record['unloading_date'] = $unloading_date;
+    $port_record['unloading_time'] = $unloading_time;
+    $port_record['remark'] = $remark;
+}
+
+include(SHARED_PATH . '/header.php');
+include(SHARED_PATH . '/sidebar.php');
+include(SHARED_PATH . '/topbar.php');
+?>
+
+<div class="container-fluid">
+
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">
+            <?php echo h(t('notification_port', 'edit_title')); ?>
+        </h1>
+
+        <a href="<?php echo url_for('/inspector/notification_port/add.php?notification_id=' . urlencode($notification_id)); ?>"
+           class="btn btn-secondary btn-sm shadow-sm">
+            <i class="fas fa-arrow-left fa-sm text-white-50"></i>
+            <?php echo h(t('notification_port', 'back_to_port_list')); ?>
+        </a>
+    </div>
+
+    <?php if (!empty($errors)) { ?>
+        <div class="alert alert-danger">
+            <strong><?php echo h(t('notification', 'warning_title')); ?></strong>
+            <ul class="mb-0">
+                <?php foreach ($errors as $error) { ?>
+                    <li><?php echo h($error); ?></li>
+                <?php } ?>
+            </ul>
+        </div>
+    <?php } ?>
+
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <?php echo h(t('notification_port', 'notification_information')); ?>
+            </h6>
+        </div>
+
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4">
+                    <strong><?php echo h(t('notification_port', 'notification_id')); ?>:</strong><br>
+                    <?php echo h($notification['id']); ?>
+                </div>
+
+                <div class="col-md-4">
+                    <strong><?php echo h(t('notification_port', 'vessel_name')); ?>:</strong><br>
+                    <?php echo h($notification['vessel_name']); ?>
+                </div>
+
+                <div class="col-md-4">
+                    <strong><?php echo h(t('notification_port', 'license_no')); ?>:</strong><br>
+                    <?php echo h($notification['license_no']); ?>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <?php echo h(t('notification_port', 'edit_form_title')); ?>
+            </h6>
+        </div>
+
+        <div class="card-body">
+            <form id="edit-port-form"
+                  action="<?php echo url_for('/inspector/notification_port/edit.php?id=' . urlencode($id)); ?>"
+                  method="post">
+
+                <?php echo csrf_field(); ?>
+
+                <input type="hidden" name="id" value="<?php echo h($id); ?>">
+                <input type="hidden" name="notification_id" value="<?php echo h($notification_id); ?>">
+
+                <div class="form-group">
+                    <label><?php echo h(t('notification_port', 'select_port')); ?></label>
+
+                    <select name="port_id" class="form-control" required>
+                        <option value="">
+                            <?php echo h(t('notification_port', 'select_port_placeholder')); ?>
+                        </option>
+
+                        <?php foreach ($ref_ports as $p) { ?>
+                            <option value="<?php echo h($p['id']); ?>"
+                                <?php echo ((string)$port_record['port_id'] === (string)$p['id']) ? 'selected' : ''; ?>>
+                                <?php
+                                echo h($p['port_name_th']);
+
+                                if (!empty($p['province'])) {
+                                    echo ' - ' . h($p['province']);
+                                }
+
+                                if (!empty($p['license_no'])) {
+                                    echo ' / ' . h($p['license_no']);
+                                }
+                                ?>
+                            </option>
+                        <?php } ?>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label><?php echo h(t('notification_port', 'port_order')); ?></label>
+
+                    <input type="number"
+                           name="port_order"
+                           class="form-control"
+                           min="1"
+                           value="<?php echo h($port_record['port_order']); ?>"
+                           required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group col-md-6">
+                        <label><?php echo h(t('notification_port', 'arrival_date')); ?></label>
+
+                        <input type="date"
+                               name="arrival_date"
+                               class="form-control"
+                               value="<?php echo h($port_record['arrival_date']); ?>">
+                    </div>
+
+                    <div class="form-group col-md-6">
+                        <label><?php echo h(t('notification_port', 'arrival_time')); ?></label>
+
+                        <input type="time"
+                               name="arrival_time"
+                               class="form-control"
+                               value="<?php echo h($port_record['arrival_time']); ?>">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group col-md-6">
+                        <label><?php echo h(t('notification_port', 'unloading_date')); ?></label>
+
+                        <input type="date"
+                               name="unloading_date"
+                               class="form-control"
+                               value="<?php echo h($port_record['unloading_date']); ?>">
+                    </div>
+
+                    <div class="form-group col-md-6">
+                        <label><?php echo h(t('notification_port', 'unloading_time')); ?></label>
+
+                        <input type="time"
+                               name="unloading_time"
+                               class="form-control"
+                               value="<?php echo h($port_record['unloading_time']); ?>">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label><?php echo h(t('notification_port', 'remark')); ?></label>
+
+                    <textarea name="remark"
+                              class="form-control"
+                              rows="3"><?php echo h($port_record['remark']); ?></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i>
+                    <?php echo h(t('common', 'save')); ?>
+                </button>
+
+                <a href="<?php echo url_for('/inspector/notification_port/add.php?notification_id=' . urlencode($notification_id)); ?>"
+                   class="btn btn-secondary">
+                    <?php echo h(t('common', 'cancel')); ?>
+                </a>
+            </form>
+        </div>
+    </div>
+
+</div>
+
+<?php
+include(SHARED_PATH . '/footer.php');
+include(SHARED_PATH . '/footer_script.php');
+?>
+
+<script>
+$(document).ready(function () {
+    $('#edit-port-form').on('submit', function (e) {
+        e.preventDefault();
+
+        const form = this;
+
+        Swal.fire({
+            title: "<?php echo h(t('notification_port', 'update_confirm_title')); ?>",
+            text: "<?php echo h(t('notification_port', 'update_confirm')); ?>",
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: "<?php echo h(t('notification_port', 'update_confirm_button')); ?>",
+            cancelButtonText: "<?php echo h(t('common', 'cancel')); ?>"
+        }).then((result) => {
+            if (result.isConfirmed) {
+                form.submit();
+            }
+        });
+    });
+});
+</script>

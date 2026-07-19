@@ -3,7 +3,13 @@ define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','superuser','admin']);
+$extra_css = [
+    url_for('/assets/sweetalert2/sweetalert2.min.css')
+];
 
+$extra_js = [
+    url_for('/assets/sweetalert2/sweetalert2.all.min.js')
+];
 $page_title = t('notification_port', 'add_title');
 $show_top_search = false;
 $show_notifications = true;
@@ -312,15 +318,14 @@ include(SHARED_PATH . '/topbar.php');
                                                 <i class="fas fa-edit fa-fw"></i>
                                             </a>
 
-                                            <form method="post" action="<?php echo url_for('/inspector/notification_port/delete.php'); ?>" class="d-inline">
+                                            <form method="post" action="<?php echo url_for('/inspector/notification_port/delete.php'); ?>" class="d-inline delete-port-form">
                                                 <?php echo csrf_field(); ?>
                                                 <input type="hidden" name="id" value="<?php echo h($row['id']); ?>">
                                                 <input type="hidden" name="notification_id" value="<?php echo h($notification_id); ?>">
                                                 <a href="#"
                                                    class="delete-link text-danger"
                                                    style="cursor:pointer;"
-                                                   title="<?php echo h(t('common', 'delete')); ?>"
-                                                   onclick="if(confirm('<?php echo h(t('notification_port', 'delete_confirm')); ?>')) { this.closest('form').submit(); } return false;">
+                                                   title="<?php echo h(t('common', 'delete')); ?>">
                                                     <i class="fas fa-trash-alt fa-fw"></i>
                                                 </a>
                                             </form>
@@ -462,3 +467,26 @@ include(SHARED_PATH . '/topbar.php');
 include(SHARED_PATH . '/footer.php');
 include(SHARED_PATH . '/footer_script.php');
 ?>
+
+<script>
+$(document).ready(function () {
+    $('.delete-port-form .delete-link').on('click', function (e) {
+        e.preventDefault();
+
+        const form = $(this).closest('form');
+
+        Swal.fire({
+            title: "<?php echo h(t('notification_port', 'delete_confirm_title')); ?>",
+            html: "<?php echo h(t('notification_port', 'delete_confirm')); ?>",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: "<?php echo h(t('notification_port', 'delete_confirm_button')); ?>",
+            cancelButtonText: "<?php echo h(t('common', 'cancel')); ?>"
+        }).then((result) => {
+            if (result.isConfirmed) {
+                form.submit();
+            }
+        });
+    });
+});
+</script>

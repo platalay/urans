@@ -86,6 +86,7 @@ include(SHARED_PATH . '/sidebar.php');
 include(SHARED_PATH . '/topbar.php');
 ?>
 
+
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
@@ -100,7 +101,7 @@ include(SHARED_PATH . '/topbar.php');
             </p>
         </div>
 
-        <a href="<?= url_for('/vessel/upload_registry.php'); ?>"
+        <a href="<?= url_for('/vessel/import.php'); ?>"
            class="btn btn-success btn-sm shadow-sm">
             <i class="fas fa-file-upload fa-sm mr-1"></i>
             <?= h(t('vessel', 'menu_import_registry')); ?>

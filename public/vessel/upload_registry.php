@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'merge
 
 	if ($error === '') {
 		$database = Database::connect();
-		$merge_batch_id = $_POST['batch_id'] ?? null;
+		$merge_batch_id = (int) ($_POST['batch_id'] ?? 0);
 
 		try {
 			$database->beginTransaction();
@@ -163,12 +163,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'merge
 			);
 			$_SESSION['message_type'] = 'success';
 
+			Audit::log(
+				'VESSEL_MERGE',
+				'etl_import_batches',
+				$merge_batch_id,
+				sprintf(
+					'Vessel merge completed for batch #%d | affected rows=%d',
+					$merge_batch_id,
+					$affected
+				)
+			);
+
 		} catch (Exception $e) {
 			if ($database->inTransaction()) {
 				$database->rollBack();
 			}
 
 			error_log($e->getMessage());
+			Audit::log(
+				'VESSEL_MERGE',
+				'etl_import_batches',
+				$merge_batch_id,
+				'Vessel merge failed: ' . $e->getMessage()
+			);
 			$_SESSION['message'] = t('vessel', 'merge_master_failed');
 			$_SESSION['message_type'] = 'danger';
 		}

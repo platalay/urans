@@ -168,14 +168,13 @@ include(SHARED_PATH . '/topbar.php');
                                                 <i class="fas fa-edit fa-fw"></i>
                                             </a>
 
-                                            <form method="post" action="<?php echo url_for('/inspector/preliminary_weight/delete.php'); ?>" class="d-inline">
+                                            <form method="post" action="<?php echo url_for('/inspector/preliminary_weight/delete.php'); ?>" class="d-inline delete-weight-form">
                                                 <?php echo csrf_field(); ?>
                                                 <input type="hidden" name="id" value="<?php echo h($row['id']); ?>">
                                                 <a href="#"
                                                    class="delete-link text-danger"
                                                    style="cursor:pointer;"
-                                                   title="<?php echo h(t('common', 'delete')); ?>"
-                                                   onclick="if(confirm('<?php echo h(t('preliminary_weight', 'delete_confirm')); ?>')) { this.closest('form').submit(); } return false;">
+                                                   title="<?php echo h(t('common', 'delete')); ?>">
                                                     <i class="fas fa-trash-alt fa-fw"></i>
                                                 </a>
                                             </form>
@@ -223,6 +222,25 @@ $(document).ready(function () {
                 previous: "<?php echo t('datatable', 'previous'); ?>"
             }
         }
+    });
+
+    $('.delete-weight-form .delete-link').on('click', function (e) {
+        e.preventDefault();
+
+        const form = $(this).closest('form');
+
+        Swal.fire({
+            title: "<?php echo h(t('preliminary_weight', 'delete_confirm_title')); ?>",
+            html: "<?php echo h(t('preliminary_weight', 'delete_confirm')); ?>",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: "<?php echo h(t('preliminary_weight', 'delete_confirm_button')); ?>",
+            cancelButtonText: "<?php echo h(t('common', 'cancel')); ?>"
+        }).then((result) => {
+            if (result.isConfirmed) {
+                form.submit();
+            }
+        });
     });
 });
 </script>

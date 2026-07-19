@@ -22,5 +22,7 @@ return [
     'invalid_csrf' => 'โทเค็น CSRF ไม่ถูกต้อง',
     'search_importer' => 'ค้นหาผู้นำเข้า',
     'search_assessor' => 'ค้นหาผู้ประเมิน',
+    'delete_confirm_title' => 'ยืนยันการลบข้อมูล?',
     'delete_confirm' => 'ยืนยันการลบข้อมูลนี้หรือไม่?',
+    'delete_confirm_button' => 'ลบข้อมูล',
 ];

@@ -22,5 +22,7 @@ return [
     'invalid_csrf' => 'Invalid CSRF token.',
     'search_importer' => 'Search importer',
     'search_assessor' => 'Search assessor',
+    'delete_confirm_title' => 'Delete record?',
     'delete_confirm' => 'Are you sure you want to delete this record?',
+    'delete_confirm_button' => 'Delete',
 ];

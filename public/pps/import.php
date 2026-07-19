@@ -187,7 +187,7 @@ document.addEventListener('DOMContentLoaded', function () {
             Swal.fire({
                 icon: 'warning',
                 title: fileRequiredTitle,
-                text: fileRequiredMessage
+                html: fileRequiredMessage
             });
 
             return;
@@ -202,7 +202,7 @@ document.addEventListener('DOMContentLoaded', function () {
             Swal.fire({
                 icon: 'error',
                 title: invalidFileTitle,
-                text: invalidXlsxMessage
+                html: invalidXlsxMessage
             });
 
             fileInput.value = '';

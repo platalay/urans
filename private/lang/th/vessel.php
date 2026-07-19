@@ -3,28 +3,39 @@
 return [
 
     'menu_registry' => 'ข้อมูลทะเบียนเรือ',
-    'menu_import_registry' => 'นำเข้าทะเบียนเรือ',
+    'menu_import_registry' => 'นำเข้าข้อมูลเรือ',
     'menu_batch_history' => 'ประวัติการนำเข้า',
     'menu_vessel_master' => 'ข้อมูลเรือหลัก',
     'menu_statistics' => 'สถิติ / คุณภาพข้อมูล',
 
-    'upload_registry_title' => 'นำเข้าทะเบียนเรือ',
-    'upload_registry_description' => 'เลือกไฟล์ CSV เพื่อนำเข้าข้อมูลทะเบียนเรือเข้าสู่ระบบ',
+    'upload_registry_title' => 'นำเข้าข้อมูลเรือ',
+    'upload_registry_description' => 'อัปโหลดไฟล์ XLSX เพื่อนำเข้าข้อมูลเรือผ่านกระบวนการ ETL',
     'upload_csv_file' => 'อัปโหลดไฟล์ CSV',
     'csv_file' => 'ไฟล์ CSV',
     'csv_column_format_note' => 'รูปแบบคอลัมน์: id, vessel_name, owner_name, license_no, flag_country, vessel_type, registry_id, length_m, width_m, gross_tonnage_gt',
+    'upload_xlsx_file' => 'นำเข้าข้อมูลเรือ (XLSX)',
+    'xlsx_file' => 'ไฟล์ XLSX',
+    'accepted_format_note' => 'รูปแบบไฟล์ที่รองรับ: .xlsx',
+    'selected_file_label' => 'ไฟล์ที่เลือก',
+    'xlsx_column_format_note' => 'หัวคอลัมน์ที่ต้องมี: id, vessel_name, owner_name, license_no, flag_country, vessel_type, registry_id, length_m, width_m, gross_tonnage_gt',
     'upload' => 'อัปโหลด',
     'invalid_csrf' => 'คำขอไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง',
     'invalid_csv_file' => 'กรุณาเลือกไฟล์ CSV ให้ถูกต้อง',
     'csv_only_allowed' => 'อนุญาตเฉพาะไฟล์ .csv เท่านั้น',
     'csv_open_failed' => 'ไม่สามารถเปิดไฟล์ CSV ได้',
+    'invalid_xlsx_file' => 'กรุณาเลือกไฟล์ XLSX ให้ถูกต้อง',
+    'xlsx_only_allowed' => 'อนุญาตเฉพาะไฟล์ .xlsx เท่านั้น ไม่รองรับ .xls, .csv และไฟล์ประเภทอื่น',
+    'xlsx_parse_failed' => 'ไม่สามารถอ่านไฟล์ XLSX ได้',
+    'xlsx_no_data_rows' => 'ไฟล์ XLSX ไม่มีข้อมูลแถวสำหรับนำเข้า',
+    'missing_required_headers' => 'ไม่พบหัวคอลัมน์ที่จำเป็น: %s',
     'import_failed' => 'ไม่สามารถนำเข้าข้อมูลทะเบียนเรือได้',
     'upload_success' => 'อัปโหลดไฟล์ทะเบียนเรือเรียบร้อยแล้ว',
+    'upload_success_with_merge_summary' => 'นำเข้าสำเร็จ อัปเดต Vessel Master: เพิ่มใหม่ %d, อัปเดต %d, ไม่เปลี่ยนแปลง %d, ข้าม %d',
     'duplicate_file_title' => 'ตรวจพบไฟล์ซ้ำ',
     'duplicate_file_message' => 'ไฟล์นี้เคยถูกนำเข้าแล้ว',
     'duplicate_file_detail' => 'ข้อมูลเดียวกันอยู่ในชุดนำเข้า #%s เมื่อ %s',
     'view_existing_batch' => 'ดูชุดนำเข้าเดิม',
-    'manual_add_not_supported' => 'ขณะนี้รองรับการเพิ่มข้อมูลเรือผ่านการนำเข้าแบบชุดข้อมูลเท่านั้น',
+    'manual_add_not_supported' => 'ไม่รองรับการเพิ่มข้อมูลเรือด้วยตนเอง กรุณานำเข้าข้อมูลเรือด้วยไฟล์ XLSX เท่านั้น',
 
     'batch_history' => 'ประวัติการนำเข้า',
     'batch_history_description' => 'ตรวจสอบประวัติการนำเข้าทะเบียนเรือและผลลัพธ์ของแต่ละชุดข้อมูล',
@@ -58,6 +69,7 @@ return [
     'total_rows' => 'จำนวนแถวทั้งหมด',
     'success_rows' => 'สำเร็จ / OK',
     'warning_rows' => 'คำเตือน',
+    'unchanged_rows' => 'ไม่เปลี่ยนแปลง',
     'error_rows' => 'ผิดพลาด',
     'summary_note' => 'หมายเหตุสรุป',
     'unknown_user' => 'ไม่ทราบผู้ใช้งาน',
@@ -119,5 +131,19 @@ return [
     'dqf_004_message' => 'DQF-004: width_m ไม่ถูกต้อง',
     'dqf_006_message' => 'DQF-006: length_m น้อยกว่า width_m',
     'dqf_w001_message' => 'DQF-W001: gross_tonnage_gt ไม่มีข้อมูล',
+
+    // th/vessel.php
+    'import_rejected_notification'
+        => 'ปฏิเสธการนำเข้าทะเบียนเรือ: %s',
+
+    'import_completed_notification'
+        => 'นำเข้าทะเบียนเรือ Batch #%d สำเร็จ: เพิ่ม %d แก้ไข %d ไม่เปลี่ยนแปลง %d ข้าม %d รายการ',
+
+    'import_failed_notification'
+        => 'การนำเข้าทะเบียนเรือจากไฟล์ %s ไม่สำเร็จ กรุณาตรวจสอบ Audit Log',
+
+    'import_rejected_title'  => 'ปฏิเสธการนำเข้าทะเบียนเรือ',
+    'import_completed_title' => 'นำเข้าทะเบียนเรือสำเร็จ',
+    'import_failed_title'    => 'นำเข้าทะเบียนเรือไม่สำเร็จ',
 
 ];

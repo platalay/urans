@@ -83,7 +83,7 @@ document.addEventListener('DOMContentLoaded', function () {
     Swal.fire({
         icon: 'success',
         title: '<?php echo t('notification', 'success_title'); ?>',
-        text: '<?php echo h($_SESSION['success']); ?>'
+        html: '<?php echo h($_SESSION['success']); ?>'
     });
 });
 </script>
@@ -96,7 +96,7 @@ document.addEventListener('DOMContentLoaded', function () {
     Swal.fire({
         icon: 'warning',
         title: '<?php echo t('notification', 'warning_title'); ?>',
-        text: '<?php echo h($_SESSION['error']); ?>'
+        html: '<?php echo h($_SESSION['error']); ?>'
     });
 });
 </script>
@@ -374,7 +374,7 @@ $('.delete-form').on('submit', function (e) {
 
     Swal.fire({
         title: "<?php echo t('notification', 'confirm_delete_title'); ?>",
-        text: "<?php echo t('notification', 'confirm_delete_text'); ?>",
+        html: "<?php echo t('notification', 'confirm_delete_text'); ?>",
         icon: "warning",
         showCancelButton: true,
         confirmButtonText: "<?php echo t('notification', 'confirm_delete_confirm'); ?>",

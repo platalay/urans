@@ -83,4 +83,13 @@ return [
     'notification_created_message' => 'Notification created: %s',
     'notification_updated_message' => 'Notification updated: %s',
     'notification_deleted_message' => 'Notification deleted: %s',
+
+    'cannot_delete_weight_exists'
+        => 'ไม่สามารถลบรายการแจ้งเข้าเทียบท่าได้ เนื่องจากมีข้อมูลน้ำหนักเบื้องต้นแล้ว',
+
+    'cannot_delete_port_exists'
+        => 'ไม่สามารถลบรายการแจ้งเข้าเทียบท่าได้ เนื่องจากมีข้อมูลท่าเทียบเรือหลังตรวจแล้ว',
+
+    'cannot_delete_weight_and_port_exist'
+        => 'ไม่สามารถลบรายการแจ้งเข้าเทียบท่าได้ เนื่องจากมีข้อมูลน้ำหนักเบื้องต้นและข้อมูลท่าเทียบเรือหลังตรวจแล้ว',
 ];

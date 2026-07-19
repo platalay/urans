@@ -83,7 +83,7 @@ include(SHARED_PATH . '/topbar.php');
     <div class="card shadow mb-4">
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary">
-                <?= h(t('vessel', 'upload_csv_file')); ?>
+                <?= h(t('vessel', 'upload_xlsx_file')); ?>
             </h6>
         </div>
 
@@ -96,19 +96,27 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-group">
                     <label for="vessel_file">
-                        <?= h(t('vessel', 'csv_file')); ?>
+                        <?= h(t('vessel', 'xlsx_file')); ?>
                     </label>
 
                     <input type="file"
                            id="vessel_file"
                            name="vessel_file"
                            class="form-control"
-                           accept=".csv"
+                           accept=".xlsx"
                            required>
 
                     <small class="form-text text-muted">
-                        <?= h(t('vessel', 'csv_column_format_note')); ?>
+                        <?= h(t('vessel', 'accepted_format_note')); ?>
                     </small>
+
+                    <small class="form-text text-muted">
+                        <?= h(t('vessel', 'xlsx_column_format_note')); ?>
+                    </small>
+
+                    <div class="small text-primary mt-2"
+                        id="selectedFileName"
+                        data-selected-label="<?= h(t('vessel', 'selected_file_label')); ?>"></div>
                 </div>
 
                 <button type="submit" class="btn btn-primary">
@@ -125,3 +133,25 @@ include(SHARED_PATH . '/topbar.php');
 include(SHARED_PATH . '/footer.php');
 include(SHARED_PATH . '/footer_script.php');
 ?>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var fileInput = document.getElementById('vessel_file');
+    var selectedFileName = document.getElementById('selectedFileName');
+
+    if (!fileInput || !selectedFileName) {
+        return;
+    }
+
+    var selectedFileLabel = selectedFileName.getAttribute('data-selected-label') || 'Selected file';
+
+    fileInput.addEventListener('change', function () {
+        if (!fileInput.files || !fileInput.files.length) {
+            selectedFileName.textContent = '';
+            return;
+        }
+
+        selectedFileName.textContent = selectedFileLabel + ': ' + fileInput.files[0].name;
+    });
+});
+</script>

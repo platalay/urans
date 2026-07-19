@@ -3,28 +3,39 @@
 return [
 
     'menu_registry' => 'Vessel Registry',
-    'menu_import_registry' => 'Import Registry',
+    'menu_import_registry' => 'Import Vessel Data',
     'menu_batch_history' => 'Batch History',
     'menu_vessel_master' => 'Vessel Master',
     'menu_statistics' => 'Statistics / Data Quality',
 
-    'upload_registry_title' => 'Upload Vessel Registry',
-    'upload_registry_description' => 'Select a CSV file to import vessel registry data into the system',
+    'upload_registry_title' => 'Import Vessel Data',
+    'upload_registry_description' => 'Upload an XLSX file to import vessel data through the ETL pipeline',
     'upload_csv_file' => 'Upload CSV File',
     'csv_file' => 'CSV File',
     'csv_column_format_note' => 'Expected columns: id, vessel_name, owner_name, license_no, flag_country, vessel_type, registry_id, length_m, width_m, gross_tonnage_gt',
+    'upload_xlsx_file' => 'Import Vessel Data (XLSX)',
+    'xlsx_file' => 'XLSX File',
+    'accepted_format_note' => 'Accepted format: .xlsx',
+    'selected_file_label' => 'Selected file',
+    'xlsx_column_format_note' => 'Required headers: id, vessel_name, owner_name, license_no, flag_country, vessel_type, registry_id, length_m, width_m, gross_tonnage_gt',
     'upload' => 'Upload',
     'invalid_csrf' => 'Invalid request. Please try again.',
     'invalid_csv_file' => 'Please select a valid CSV file.',
     'csv_only_allowed' => 'Only .csv files are allowed.',
     'csv_open_failed' => 'Unable to open the CSV file.',
+    'invalid_xlsx_file' => 'Please select a valid XLSX file.',
+    'xlsx_only_allowed' => 'Only .xlsx files are allowed. .xls, .csv, and other formats are not accepted.',
+    'xlsx_parse_failed' => 'Unable to read the XLSX file.',
+    'xlsx_no_data_rows' => 'The XLSX file does not contain any data rows to import.',
+    'missing_required_headers' => 'Missing required headers: %s',
     'import_failed' => 'Unable to import the vessel registry data.',
     'upload_success' => 'The vessel registry file was uploaded successfully.',
+    'upload_success_with_merge_summary' => 'Import completed. Vessel Master upsert: inserted %d, updated %d, unchanged %d, skipped %d.',
     'duplicate_file_title' => 'Duplicate file detected',
     'duplicate_file_message' => 'This file has already been imported.',
     'duplicate_file_detail' => 'The same file was imported in batch #%s on %s.',
     'view_existing_batch' => 'View existing batch',
-    'manual_add_not_supported' => 'Vessel records can currently be added through batch import only.',
+    'manual_add_not_supported' => 'Manual vessel creation is unavailable. Please import vessel data using an XLSX file.',
 
     'batch_history' => 'Batch History',
     'batch_history_description' => 'Review vessel registry import batches and their outcomes',
@@ -58,6 +69,7 @@ return [
     'total_rows' => 'Total Rows',
     'success_rows' => 'Success / OK',
     'warning_rows' => 'Warnings',
+    'unchanged_rows' => 'Unchanged',
     'error_rows' => 'Errors',
     'summary_note' => 'Summary Note',
     'unknown_user' => 'Unknown User',
@@ -120,4 +132,19 @@ return [
     'dqf_006_message' => 'DQF-006: length_m is less than width_m',
     'dqf_w001_message' => 'DQF-W001: gross_tonnage_gt is missing',
 
+
+    // en/vessel.php
+    'import_rejected_notification'
+        => 'Vessel registry import rejected: %s',
+
+    'import_completed_notification'
+        => 'Vessel registry Batch #%d completed: %d inserted, %d updated, %d unchanged, %d skipped.',
+
+    'import_failed_notification'
+        => 'Vessel registry import from %s failed. Please review the Audit Log.',
+
+    // en/vessel.php
+    'import_rejected_title'  => 'Vessel Import Rejected',
+    'import_completed_title' => 'Vessel Import Completed',
+    'import_failed_title'    => 'Vessel Import Failed',    
 ];

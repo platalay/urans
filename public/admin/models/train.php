@@ -709,7 +709,7 @@ $(document).ready(function () {
             if (result.isConfirmed) {
                 Swal.fire({
                     title: trainingMessages.deployedTitle,
-                    text: trainingMessages.deployedText,
+                    html: trainingMessages.deployedText,
                     icon: 'success'
                 });
             }

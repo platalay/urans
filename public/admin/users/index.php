@@ -129,10 +129,18 @@ $(document).ready(function () {
 
             const $form = $(this);
             const username = $form.find('.delete-user-btn').data('username');
+            const htmlEscape = function (value) {
+                return String(value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/\"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            };
 
             Swal.fire({
                 title: "<?= h(t('users', 'delete_user_title')); ?>",
-                html: "<?= h(t('users', 'delete_user_text')); ?>".replace('%s', '<strong>' + username + '</strong>'),
+                html: <?= json_encode(t('users', 'delete_user_text')); ?>.replace('%s', htmlEscape(username)),
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',

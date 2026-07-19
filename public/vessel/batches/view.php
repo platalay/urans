@@ -170,7 +170,7 @@ include(SHARED_PATH . '/topbar.php');
                 <?= h(t('common', 'back')); ?>
             </a>
 
-            <a href="<?= url_for('/vessel/upload_registry.php'); ?>" class="btn btn-success btn-sm shadow-sm">
+            <a href="<?= url_for('/vessel/import.php'); ?>" class="btn btn-success btn-sm shadow-sm">
                 <i class="fas fa-file-upload fa-sm mr-1"></i>
                 <?= h(t('vessel', 'menu_import_registry')); ?>
             </a>

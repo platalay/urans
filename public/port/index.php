@@ -179,7 +179,7 @@ include(SHARED_PATH . '/footer_script.php');
 Swal.fire({
     icon: 'success',
     title: '<?php echo h(t('port', 'success_title')); ?>',
-    text: '<?php echo h($_SESSION['success_message']); ?>',
+    html: '<?php echo h($_SESSION['success_message']); ?>',
     confirmButtonText: '<?php echo h(t('port', 'success_confirm')); ?>'
 });
 </script>
@@ -220,7 +220,7 @@ $('.btn-delete-port').on('click', function (e) {
     Swal.fire({
 
         title: '<?php echo h(t('port', 'delete_confirm_title')); ?>',
-        text: '<?php echo h(t('port', 'delete_confirm_text')); ?>',
+        html: '<?php echo h(t('port', 'delete_confirm_text')); ?>',
         icon: 'warning',
 
         showCancelButton: true,
