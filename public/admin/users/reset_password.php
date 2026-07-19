@@ -19,22 +19,22 @@ if (!$user) {
 
 if (is_post_request()) {
     if (!csrf_verify()) {
-        $errors[] = 'Invalid CSRF token.';
+        $errors[] = t('users', 'invalid_csrf');
     }
 
     $new_password = $_POST['new_password'] ?? '';
     $confirm_password = $_POST['confirm_password'] ?? '';
 
     if ($new_password === '') {
-        $errors[] = 'New password is required.';
+        $errors[] = t('users', 'new_password_required');
     }
 
     if ($confirm_password === '') {
-        $errors[] = 'Confirm password is required.';
+        $errors[] = t('users', 'confirm_password_required');
     }
 
     if ($new_password !== '' && $confirm_password !== '' && $new_password !== $confirm_password) {
-        $errors[] = 'Passwords do not match.';
+        $errors[] = t('users', 'password_mismatch');
     }
 
     if (empty($errors)) {
@@ -46,15 +46,15 @@ if (is_post_request()) {
                 Audit::log('USER_PASSWORD_RESET', 'users', (int) $id, 'User password reset');
                 redirect_to(url_for('/admin/users/index.php'));
             } else {
-                $errors[] = 'Failed to reset password.';
+                $errors[] = t('users', 'failed_reset_password');
             }
         } catch (Exception $e) {
-            $errors[] = 'Error resetting password: ' . $e->getMessage();
+            $errors[] = sprintf(t('users', 'error_reset_password'), $e->getMessage());
         }
     }
 }
 
-$page_title = 'Reset Password';
+$page_title = t('users', 'reset_password');
 $show_top_search = false;
 
 include(SHARED_PATH . '/header.php');
@@ -65,9 +65,9 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Reset Password</h1>
+        <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('users', 'reset_password')); ?></h1>
         <a href="<?php echo url_for('/admin/users/index.php'); ?>" class="btn btn-secondary btn-sm">
-            Back to Users
+            <?php echo h(t('users', 'back_to_users')); ?>
         </a>
     </div>
 
@@ -83,12 +83,12 @@ include(SHARED_PATH . '/topbar.php');
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Reset Password for User</h6>
+            <h6 class="m-0 font-weight-bold text-primary"><?php echo h(t('users', 'reset_password_for_user')); ?></h6>
         </div>
         <div class="card-body">
             <p class="mb-4">
-                <strong>Username:</strong> <?php echo h($user['username']); ?><br>
-                <strong>Full Name:</strong> <?php echo h($user['full_name']); ?>
+                <strong><?php echo h(t('users', 'label_username')); ?></strong> <?php echo h($user['username']); ?><br>
+                <strong><?php echo h(t('users', 'label_full_name')); ?></strong> <?php echo h($user['full_name']); ?>
             </p>
 
             <form action="<?php echo url_for('/admin/users/reset_password.php?id=' . h($id)); ?>" method="post">
@@ -96,21 +96,21 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-row">
                     <div class="form-group col-md-6">
-                        <label>New Password</label>
+                        <label><?php echo h(t('users', 'new_password')); ?></label>
                         <input type="password"
                                name="new_password"
                                class="form-control">
                     </div>
                     <div class="form-group col-md-6">
-                        <label>Confirm Password</label>
+                        <label><?php echo h(t('users', 'confirm_password')); ?></label>
                         <input type="password"
                                name="confirm_password"
                                class="form-control">
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary">Reset Password</button>
-                <a href="<?php echo url_for('/admin/users/index.php'); ?>" class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary"><?php echo h(t('users', 'reset_password_button')); ?></button>
+                <a href="<?php echo url_for('/admin/users/index.php'); ?>" class="btn btn-secondary"><?php echo h(t('users', 'cancel')); ?></a>
             </form>
         </div>
     </div>

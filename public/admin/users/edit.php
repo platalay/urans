@@ -30,7 +30,7 @@ $form_values = [
 
 if (is_post_request()) {
     if (!csrf_verify()) {
-        $errors[] = 'Invalid CSRF token.';
+        $errors[] = t('users', 'invalid_csrf');
     }
 
     $form_values = [
@@ -43,17 +43,17 @@ if (is_post_request()) {
     ];
 
     if ($form_values['username'] === '') {
-        $errors[] = 'Username is required.';
+        $errors[] = t('users', 'username_required');
     }
 
     if ($form_values['role'] === '') {
-        $errors[] = 'Role is required.';
+        $errors[] = t('users', 'role_required');
     }
 
     if ($form_values['email'] !== '' && strtolower($form_values['email']) !== strtolower($user['email'] ?? '')) {
         $existing_user = User::find_by_email($form_values['email']);
         if ($existing_user && (int) $existing_user->id !== (int) $id) {
-            $errors[] = 'Email already exists.';
+            $errors[] = t('users', 'email_exists');
         }
     }
 
@@ -77,15 +77,15 @@ if (is_post_request()) {
                 ]);
                 redirect_to(url_for('/admin/users/index.php'));
             } else {
-                $errors[] = 'Failed to update user.';
+                $errors[] = t('users', 'failed_update');
             }
         } catch (Exception $e) {
-            $errors[] = 'Error updating user: ' . $e->getMessage();
+            $errors[] = sprintf(t('users', 'error_update'), $e->getMessage());
         }
     }
 }
 
-$page_title = 'Edit User';
+$page_title = t('users', 'edit_user');
 $show_top_search = false;
 
 include(SHARED_PATH . '/header.php');
@@ -96,9 +96,9 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Edit User</h1>
+        <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('users', 'edit_user')); ?></h1>
         <a href="<?php echo url_for('/admin/users/index.php'); ?>" class="btn btn-secondary btn-sm">
-            Back to Users
+            <?php echo h(t('users', 'back_to_users')); ?>
         </a>
     </div>
 
@@ -114,7 +114,7 @@ include(SHARED_PATH . '/topbar.php');
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Update User</h6>
+            <h6 class="m-0 font-weight-bold text-primary"><?php echo h(t('users', 'update_user')); ?></h6>
         </div>
         <div class="card-body">
             <form action="<?php echo url_for('/admin/users/edit.php?id=' . h($id)); ?>" method="post">
@@ -123,7 +123,7 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-row">
                     <div class="form-group col-md-6">
-                        <label>Username</label>
+                        <label><?php echo h(t('users', 'username')); ?></label>
                         <input type="text"
                                name="username"
                                class="form-control"
@@ -131,7 +131,7 @@ include(SHARED_PATH . '/topbar.php');
                                required>
                     </div>
                     <div class="form-group col-md-6">
-                        <label>Full name</label>
+                        <label><?php echo h(t('users', 'full_name')); ?></label>
                         <input type="text"
                                name="full_name"
                                class="form-control"
@@ -141,31 +141,31 @@ include(SHARED_PATH . '/topbar.php');
 
                 <div class="form-row">
                     <div class="form-group col-md-6">
-                        <label>Email</label>
+                        <label><?php echo h(t('users', 'email')); ?></label>
                         <input type="email"
                                name="email"
                                class="form-control"
                                value="<?php echo h($form_values['email']); ?>">
                     </div>
                     <div class="form-group col-md-6">
-                        <label>Role</label>
+                        <label><?php echo h(t('users', 'role')); ?></label>
                         <select name="role" class="form-control">
-                            <option value="superuser" <?php echo (($form_values['role'] ?? '') === 'superuser') ? 'selected' : ''; ?>>Superuser</option>
-                            <option value="admin" <?php echo (($form_values['role'] ?? '') === 'admin') ? 'selected' : ''; ?>>Admin</option>
-                            <option value="inspector" <?php echo (($form_values['role'] ?? '') === 'inspector') ? 'selected' : ''; ?>>Inspector</option>
-                            <option value="liaison" <?php echo (($form_values['role'] ?? '') === 'liaison') ? 'selected' : ''; ?>>Liaison</option>
-                            <option value="neighboring" <?php echo (($form_values['role'] ?? '') === 'neighboring') ? 'selected' : ''; ?>>Neighboring User</option>
-                            <option value="international" <?php echo (($form_values['role'] ?? '') === 'international') ? 'selected' : ''; ?>>International Org.</option>
-                            <option value="executive" <?php echo (($form_values['role'] ?? '') === 'executive') ? 'selected' : ''; ?>>Executive Monitor</option>
+                            <option value="superuser" <?php echo (($form_values['role'] ?? '') === 'superuser') ? 'selected' : ''; ?>><?php echo h(t('users', 'role_superuser')); ?></option>
+                            <option value="admin" <?php echo (($form_values['role'] ?? '') === 'admin') ? 'selected' : ''; ?>><?php echo h(t('users', 'role_admin')); ?></option>
+                            <option value="inspector" <?php echo (($form_values['role'] ?? '') === 'inspector') ? 'selected' : ''; ?>><?php echo h(t('users', 'role_inspector')); ?></option>
+                            <option value="liaison" <?php echo (($form_values['role'] ?? '') === 'liaison') ? 'selected' : ''; ?>><?php echo h(t('users', 'role_liaison')); ?></option>
+                            <option value="neighboring" <?php echo (($form_values['role'] ?? '') === 'neighboring') ? 'selected' : ''; ?>><?php echo h(t('users', 'neighboring_user')); ?></option>
+                            <option value="international" <?php echo (($form_values['role'] ?? '') === 'international') ? 'selected' : ''; ?>><?php echo h(t('users', 'international_org')); ?></option>
+                            <option value="executive" <?php echo (($form_values['role'] ?? '') === 'executive') ? 'selected' : ''; ?>><?php echo h(t('users', 'executive_monitor')); ?></option>
                         </select>
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group col-md-6">
-                        <label>Country</label>
+                        <label><?php echo h(t('users', 'country')); ?></label>
                         <select name="country_id" class="form-control">
-                            <option value="">-- No country --</option>
+                            <option value=""><?php echo h(t('users', 'no_country')); ?></option>
 
                             <?php foreach ($countries as $country) { ?>
                                 <?php if ((int) $country['is_active'] !== 1) { continue; } ?>
@@ -178,16 +178,16 @@ include(SHARED_PATH . '/topbar.php');
                         </select>
                     </div>
                     <div class="form-group col-md-6">
-                        <label>Status</label>
+                        <label><?php echo h(t('users', 'status')); ?></label>
                         <select name="is_active" class="form-control">
-                            <option value="1" <?php echo (($form_values['is_active'] ?? '1') === '1') ? 'selected' : ''; ?>>Active</option>
-                            <option value="0" <?php echo (($form_values['is_active'] ?? '1') === '0') ? 'selected' : ''; ?>>Inactive</option>
+                            <option value="1" <?php echo (($form_values['is_active'] ?? '1') === '1') ? 'selected' : ''; ?>><?php echo h(t('users', 'active')); ?></option>
+                            <option value="0" <?php echo (($form_values['is_active'] ?? '1') === '0') ? 'selected' : ''; ?>><?php echo h(t('users', 'inactive')); ?></option>
                         </select>
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary">Update User</button>
-                <a href="<?php echo url_for('/admin/users/index.php'); ?>" class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary"><?php echo h(t('users', 'update_user_button')); ?></button>
+                <a href="<?php echo url_for('/admin/users/index.php'); ?>" class="btn btn-secondary"><?php echo h(t('users', 'cancel')); ?></a>
 
             </form>
         </div>

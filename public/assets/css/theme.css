@@ -1,0 +1,515 @@
+/* ==========================================================
+   URANS Theme System
+   Centralized theme variables for all roles
+   ========================================================== */
+
+:root {
+    /* Common */
+    --background: #F8F9FC;
+    --surface: #FFFFFF;
+    --surface-muted: #F3F5F8;
+    --border: #D9DEE5;
+
+    --text: #2E3344;
+    --text-muted: #6C757D;
+    --text-on-primary: #FFFFFF;
+
+    /* Semantic */
+    --success: #2E8B57;
+    --success-dark: #246E45;
+    --success-light: #EAF7F0;
+
+    --warning: #F4A300;
+    --warning-dark: #C78300;
+    --warning-light: #FFF4DD;
+    --text-on-warning: #2E3344;
+
+    --danger: #C0392B;
+    --danger-dark: #962D22;
+    --danger-light: #FBECEA;
+
+    --info: #3498DB;
+    --info-dark: #2878AD;
+    --info-light: #EAF4FC;
+
+    /* Default primary fallback */
+    --primary: #3581B8;
+    --primary-dark: #28648F;
+    --primary-light: #EAF3F9;
+}
+
+/* ==========================================================
+   ROLE THEMES
+   ========================================================== */
+
+.theme-superuser {
+    --primary: #2F4858;
+    --primary-dark: #233745;
+    --primary-light: #EAF0F3;
+}
+
+.theme-admin {
+    --primary: #3581B8;
+    --primary-dark: #28648F;
+    --primary-light: #EAF3F9;
+}
+
+.theme-inspector {
+    --primary: #5B8E7D;
+    --primary-dark: #456E61;
+    --primary-light: #EEF5F2;
+}
+
+.theme-liaison {
+    --primary: #639FAB;
+    --primary-dark: #4C7C85;
+    --primary-light: #EEF5F7;
+}
+
+.theme-neighboring {
+    --primary: #7A7265;
+    --primary-dark: #5E584E;
+    --primary-light: #F2F0EE;
+}
+
+.theme-international {
+    --primary: #6B5CA5;
+    --primary-dark: #534780;
+    --primary-light: #F0EEF6;
+}
+
+.theme-executive {
+    --primary: #5E6472;
+    --primary-dark: #484D58;
+    --primary-light: #EEF0F3;
+}
+
+/* ==========================================================
+   BASE
+   ========================================================== */
+
+html,
+body {
+    background: var(--background);
+    color: var(--text);
+}
+
+a {
+    color: var(--primary);
+}
+
+a:hover {
+    color: var(--primary-dark);
+}
+
+.text-gray-800,
+.text-gray-900 {
+    color: var(--text) !important;
+}
+
+.text-gray-500,
+.text-gray-600,
+.text-muted {
+    color: var(--text-muted) !important;
+}
+
+/* ==========================================================
+   LAYOUT
+   ========================================================== */
+
+.sidebar,
+.bg-gradient-primary {
+    background-color: var(--primary) !important;
+    background-image: linear-gradient(
+        180deg,
+        var(--primary) 10%,
+        var(--primary-dark) 100%
+    ) !important;
+    background-size: cover;
+}
+
+.sidebar .nav-item .nav-link,
+.sidebar .sidebar-brand {
+    color: var(--text-on-primary);
+}
+
+.sidebar .nav-item.active .nav-link,
+.sidebar .nav-item .nav-link:hover {
+    color: var(--text-on-primary);
+}
+
+.sidebar .nav-item.active {
+    background: rgba(255, 255, 255, 0.10);
+}
+
+.sidebar .collapse-inner .collapse-item.active,
+.sidebar .collapse-inner .collapse-item:hover {
+    color: var(--primary-dark);
+    background: var(--primary-light);
+}
+
+.topbar {
+    background: var(--surface);
+}
+
+#wrapper #content-wrapper {
+    background: var(--background);
+}
+
+/* ==========================================================
+   CARDS
+   ========================================================== */
+
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.card-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.border-left-primary {
+    border-left: 0.25rem solid var(--primary) !important;
+}
+
+.border-bottom-primary {
+    border-bottom: 0.25rem solid var(--primary) !important;
+}
+
+/* ==========================================================
+   PRIMARY UTILITIES
+   ========================================================== */
+
+.text-primary {
+    color: var(--primary) !important;
+}
+
+.bg-primary {
+    background-color: var(--primary) !important;
+    color: var(--text-on-primary) !important;
+}
+
+.border-primary {
+    border-color: var(--primary) !important;
+}
+
+.badge-primary {
+    background-color: var(--primary) !important;
+    color: var(--text-on-primary) !important;
+}
+
+/* ==========================================================
+   BUTTONS
+   ========================================================== */
+
+.btn-primary {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: var(--text-on-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary.focus {
+    background-color: var(--primary-dark);
+    border-color: var(--primary-dark);
+    color: var(--text-on-primary);
+}
+
+.btn-primary:disabled,
+.btn-primary.disabled {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    opacity: 0.65;
+}
+
+.btn-outline-primary {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+    color: var(--text-on-primary);
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.btn-success {
+    background-color: var(--success);
+    border-color: var(--success);
+}
+
+.btn-success:hover,
+.btn-success:focus {
+    background-color: var(--success-dark);
+    border-color: var(--success-dark);
+}
+
+.btn-warning {
+    background-color: var(--warning);
+    border-color: var(--warning);
+    color: var(--text-on-warning);
+}
+
+.btn-warning:hover,
+.btn-warning:focus {
+    background-color: var(--warning-dark);
+    border-color: var(--warning-dark);
+    color: var(--text-on-warning);
+}
+
+.btn-danger {
+    background-color: var(--danger);
+    border-color: var(--danger);
+}
+
+.btn-danger:hover,
+.btn-danger:focus {
+    background-color: var(--danger-dark);
+    border-color: var(--danger-dark);
+}
+
+.btn-info {
+    background-color: var(--info);
+    border-color: var(--info);
+}
+
+.btn-info:hover,
+.btn-info:focus {
+    background-color: var(--info-dark);
+    border-color: var(--info-dark);
+}
+
+/* ==========================================================
+   SEMANTIC UTILITIES
+   ========================================================== */
+
+.text-success { color: var(--success) !important; }
+.text-warning { color: var(--warning) !important; }
+.text-danger  { color: var(--danger) !important; }
+.text-info    { color: var(--info) !important; }
+
+.bg-success {
+    background-color: var(--success) !important;
+    color: #FFFFFF !important;
+}
+
+.bg-warning {
+    background-color: var(--warning) !important;
+    color: var(--text-on-warning) !important;
+}
+
+.bg-danger {
+    background-color: var(--danger) !important;
+    color: #FFFFFF !important;
+}
+
+.bg-info {
+    background-color: var(--info) !important;
+    color: #FFFFFF !important;
+}
+
+.border-left-success { border-left: 0.25rem solid var(--success) !important; }
+.border-left-warning { border-left: 0.25rem solid var(--warning) !important; }
+.border-left-danger  { border-left: 0.25rem solid var(--danger) !important; }
+.border-left-info    { border-left: 0.25rem solid var(--info) !important; }
+
+.border-success { border-color: var(--success) !important; }
+.border-warning { border-color: var(--warning) !important; }
+.border-danger  { border-color: var(--danger) !important; }
+.border-info    { border-color: var(--info) !important; }
+
+/* ==========================================================
+   BADGES
+   ========================================================== */
+
+.badge-success {
+    background-color: var(--success);
+    color: #FFFFFF;
+}
+
+.badge-warning {
+    background-color: var(--warning);
+    color: var(--text-on-warning);
+}
+
+.badge-danger {
+    background-color: var(--danger);
+    color: #FFFFFF;
+}
+
+.badge-info {
+    background-color: var(--info);
+    color: #FFFFFF;
+}
+
+/* ==========================================================
+   ALERTS
+   ========================================================== */
+
+.alert-primary {
+    color: var(--primary-dark);
+    background-color: var(--primary-light);
+    border-color: var(--primary);
+}
+
+.alert-success {
+    color: var(--success-dark);
+    background-color: var(--success-light);
+    border-color: var(--success);
+}
+
+.alert-warning {
+    color: #6A4700;
+    background-color: var(--warning-light);
+    border-color: var(--warning);
+}
+
+.alert-danger {
+    color: var(--danger-dark);
+    background-color: var(--danger-light);
+    border-color: var(--danger);
+}
+
+.alert-info {
+    color: var(--info-dark);
+    background-color: var(--info-light);
+    border-color: var(--info);
+}
+
+/* ==========================================================
+   FORMS
+   ========================================================== */
+
+.form-control {
+    color: var(--text);
+    background-color: var(--surface);
+    border-color: var(--border);
+}
+
+.form-control:focus {
+    color: var(--text);
+    background-color: var(--surface);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.custom-control-input:checked ~ .custom-control-label::before {
+    border-color: var(--primary);
+    background-color: var(--primary);
+}
+
+/* ==========================================================
+   TABLES
+   ========================================================== */
+
+.table {
+    color: var(--text);
+}
+
+.table thead th {
+    border-bottom-color: var(--border);
+}
+
+.table td,
+.table th {
+    border-top-color: var(--border);
+}
+
+.table-hover tbody tr:hover {
+    background-color: var(--primary-light);
+}
+
+/* ==========================================================
+   NAVIGATION / PAGINATION / DROPDOWN
+   ========================================================== */
+
+.dropdown-item.active,
+.dropdown-item:active {
+    color: var(--text-on-primary);
+    background-color: var(--primary);
+}
+
+.page-item.active .page-link {
+    color: var(--text-on-primary);
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.page-link {
+    color: var(--primary);
+}
+
+.page-link:hover {
+    color: var(--primary-dark);
+}
+
+/* ==========================================================
+   PROGRESS / SPINNER
+   ========================================================== */
+
+.progress-bar {
+    background-color: var(--primary);
+}
+
+.spinner-border.text-primary,
+.spinner-grow.text-primary {
+    color: var(--primary) !important;
+}
+
+/* ==========================================================
+   MODAL
+   ========================================================== */
+
+.modal-content {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--border);
+}
+
+/* ==========================================================
+   SWEETALERT2
+   ========================================================== */
+
+.swal2-styled.swal2-confirm {
+    background-color: var(--primary) !important;
+}
+
+.swal2-styled.swal2-confirm:hover {
+    background-color: var(--primary-dark) !important;
+}
+
+/* ==========================================================
+   ACCESSIBILITY
+   ========================================================== */
+
+:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+/* ==========================================================
+   LOGIN PAGE
+   ========================================================== */
+
+body.login-page {
+    min-height: 100vh;
+    margin: 0;
+    background: linear-gradient(
+        180deg,
+        var(--primary),
+        var(--primary-dark)
+    );
+}
+
+body.login-page .login-wrapper {
+    min-height: 100vh;
+}

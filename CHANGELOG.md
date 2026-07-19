@@ -2,6 +2,48 @@
 
 All notable changes to this project will be documented in this file.
 
+## v0.6.2 — Workflow Completion & Data Import Foundation
+
+**Goal**
+
+Complete operational workflows and establish standardized import architecture.
+
+### Completed
+
+- Notification Workflow
+- Preliminary Weight Workflow
+- Notification Port Workflow
+- Risk Assessment Workflow
+- View Pages
+- Validation & Business Rules
+- Redirect & User Flow
+- Workflow Status
+- Data Quality Improvements
+
+### PPS Foundation
+
+- PPS Import
+- PPS Batch History
+- PPS Batch Detail
+- PPS Statistics
+- PPS Data Quality
+
+### Vessel Foundation
+
+- Vessel ETL Import
+- Batch History
+- Batch Detail
+- Snapshot
+- Data Quality
+- Vessel Master Merge
+- Duplicate File Detection (SHA-256)
+
+### Localization
+
+- Language Foundation
+- Vessel Language Audit
+- Role-based Language Audit (In Progress)
+
 ## [v0.6.1] - 2026-07-05
 
 ### Added

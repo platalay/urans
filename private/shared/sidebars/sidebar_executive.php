@@ -2,7 +2,7 @@
 <div id="wrapper">
 
 <!-- Sidebar -->
-<ul class="navbar-nav bg-gradient-<?php echo role_theme(); ?> sidebar sidebar-dark accordion"
+<ul class="navbar-nav sidebar sidebar-dark accordion"
     id="accordionSidebar">
 
   <!-- Sidebar Brand -->

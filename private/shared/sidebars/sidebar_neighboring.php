@@ -31,33 +31,6 @@
     </a>
   </li>
 
-  <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    Vessel Data
-  </div>
-
-  <li class="nav-item <?php echo is_active(['/vessel/vessel_master.php']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
-      <i class="fas fa-fw fa-ship"></i>
-      <span>Vessel Master</span>
-    </a>
-  </li>
-
-  <li class="nav-item <?php echo is_active(['/vessel/upload_registry.ph']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/vessel/upload_registry.php'); ?>">
-      <i class="fas fa-fw fa-plus-circle"></i>
-      <span>Add Vessel file</span>
-    </a>
-  </li>
-
-  <li class="nav-item <?php echo is_active(['/vessel/add.php']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/vessel/add.php'); ?>">
-      <i class="fas fa-fw fa-plus-circle"></i>
-      <span>Add a Vessel</span>
-    </a>
-  </li>
-
   <hr class="sidebar-divider d-none d-md-block">
 
   <div class="text-center d-none d-md-inline">

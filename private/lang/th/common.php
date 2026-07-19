@@ -14,5 +14,10 @@ return [
   'profile' => 'ข้อมูลส่วนตัว',
   'language' => 'ภาษา',
   'notifications' => 'แจ้งเตือน',
+  'actions' => 'จัดการ',
+  'view' => 'ดูรายละเอียด',
+  'back' => 'กลับ',
+  'close' => 'ปิด',
+  'unauthorized' => 'ไม่ได้รับอนุญาต',
 
 ];

@@ -12,7 +12,7 @@ $system_notification_id = $_POST['id'] ?? null;
 if (!$system_notification_id) {
     echo json_encode([
         'success' => false,
-        'message' => 'Missing notification id'
+        'message' => t('topbar', 'missing_notification_id')
     ]);
     exit;
 }

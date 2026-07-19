@@ -11,7 +11,7 @@ $user_id =  $session->get_user_id() ?? null;
 if (!$user_id) {
     echo json_encode([
         'success' => false,
-        'message' => 'Unauthorized'
+        'message' => t('common', 'unauthorized')
     ]);
     exit;
 }

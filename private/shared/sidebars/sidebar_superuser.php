@@ -2,7 +2,7 @@
 <div id="wrapper">
 
 <!-- Sidebar -->
-<ul class="navbar-nav bg-gradient-<?php echo role_theme(); ?> sidebar sidebar-dark accordion"
+<ul class="navbar-nav sidebar sidebar-dark accordion"
     id="accordionSidebar">
 
   <!-- Sidebar Brand -->
@@ -12,7 +12,7 @@
     <div class="sidebar-brand-icon">
 
       <img src="<?php echo url_for('/assets/imgs/logos/png/white/logo-white.png'); ?>"
-           alt="URANS Logo"
+         alt="<?php echo h(t('sidebar', 'brand_logo_alt')); ?>"
            style="width:48px;height:48px;object-fit:contain;">
 
     </div>
@@ -22,7 +22,7 @@
       URANS <br>
 
       <small style="font-size:0.75rem;letter-spacing:1px;">
-        SUPERUSER
+        <?php echo h(t('sidebar', 'brand_role_superuser')); ?>
       </small>
 
     </div>
@@ -50,8 +50,123 @@
     <li class="nav-item">
       <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
         <i class="fas fa-clipboard-list"></i>
-        <span>Audit Logs</span>
+        <span><?= h(t('sidebar', 'menu_audit_logs')); ?></span>
       </a>
+    </li>
+
+    <!-- PPS -->
+    <li class="nav-item <?php echo is_active([
+        '/pps/import.php',
+        '/pps/batches/index.php',
+        '/pps/statistics/index.php'
+    ]); ?>">
+
+      <a class="nav-link collapsed"
+         href="#"
+         data-toggle="collapse"
+         data-target="#collapsePPS"
+         aria-expanded="true"
+         aria-controls="collapsePPS">
+
+        <i class="fas fa-fw fa-file-excel"></i>
+        <span><?= h(t('sidebar', 'menu_pps_data')); ?></span>
+
+      </a>
+
+      <div id="collapsePPS"
+           class="collapse <?php echo is_active([
+               '/pps/import.php',
+               '/pps/batches/index.php',
+               '/pps/statistics/index.php'
+           ], true); ?>">
+
+        <div class="bg-white py-2 collapse-inner rounded">
+
+          <h6 class="collapse-header">
+            <?= h(t('sidebar', 'menu_pps_data')); ?>
+          </h6>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/pps/import.php'); ?>">
+            <?= h(t('pps', 'import_title')); ?>
+          </a>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/pps/batches/index.php'); ?>">
+            <?= h(t('pps', 'batch_history')); ?>
+          </a>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/pps/statistics/index.php'); ?>">
+            <?= h(t('pps', 'statistics_title')); ?>
+          </a>
+
+        </div>
+      </div>
+
+    </li>
+
+    <!-- Vessel Registry -->
+    <li class="nav-item <?php echo is_active([
+      '/vessel/import.php',
+        '/vessel/upload_registry.php',
+        '/vessel/batch_history.php',
+        '/vessel/batches',
+        '/vessel/vessel_master.php',
+        '/vessel/statistics'
+    ]); ?>">
+
+      <a class="nav-link collapsed"
+         href="#"
+         data-toggle="collapse"
+         data-target="#collapseVesselRegistry"
+         aria-expanded="true"
+         aria-controls="collapseVesselRegistry">
+
+        <i class="fas fa-fw fa-ship"></i>
+        <span><?= h(t('vessel', 'menu_registry')); ?></span>
+
+      </a>
+
+      <div id="collapseVesselRegistry"
+           class="collapse <?php echo is_active([
+             '/vessel/import.php',
+               '/vessel/upload_registry.php',
+               '/vessel/batch_history.php',
+               '/vessel/batches',
+               '/vessel/vessel_master.php',
+               '/vessel/statistics'
+           ], true); ?>">
+
+        <div class="bg-white py-2 collapse-inner rounded">
+
+          <h6 class="collapse-header">
+            <?= h(t('vessel', 'menu_registry')); ?>
+          </h6>
+
+          <a class="collapse-item"
+         href="<?php echo url_for('/vessel/import.php'); ?>">
+            <?= h(t('vessel', 'menu_import_registry')); ?>
+          </a>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/batches/index.php'); ?>">
+            <?= h(t('vessel', 'menu_batch_history')); ?>
+          </a>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
+            <?= h(t('vessel', 'menu_vessel_master')); ?>
+          </a>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/vessel/statistics/index.php'); ?>">
+            <?= h(t('vessel', 'menu_statistics')); ?>
+          </a>
+
+        </div>
+      </div>
+
     </li>
   <!-- User Management --><!-- 
   <li class="nav-item <?php echo is_active(['/superuser/users']); ?>">

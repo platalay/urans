@@ -10,7 +10,7 @@ if (!is_post_request()) {
 }
 
 if (!csrf_verify()) {
-    set_flash_message('Invalid CSRF token.');
+    set_flash_message(t('profile', 'invalid_csrf'));
     redirect_to(url_for('/profile/index.php'));
 }
 
@@ -18,7 +18,7 @@ $user_id = (int) $session->get_user_id();
 $user = User::find_by_id($user_id);
 
 if (!$user) {
-    set_flash_message('Unable to find your profile.');
+    set_flash_message(t('profile', 'profile_not_found'));
     redirect_to(url_for('/profile/index.php'));
 }
 
@@ -28,27 +28,27 @@ $confirm_password = $_POST['confirm_password'] ?? '';
 $errors = [];
 
 if (is_blank($current_password)) {
-    $errors[] = 'Current password is required.';
+    $errors[] = t('profile', 'current_password_required');
 }
 
 if (is_blank($new_password)) {
-    $errors[] = 'New password is required.';
+    $errors[] = t('profile', 'new_password_required');
 }
 
 if (is_blank($confirm_password)) {
-    $errors[] = 'Confirm password is required.';
+    $errors[] = t('profile', 'confirm_password_required');
 }
 
 if ($new_password !== '' && $confirm_password !== '' && $new_password !== $confirm_password) {
-    $errors[] = 'New password and confirm password do not match.';
+    $errors[] = t('profile', 'password_mismatch');
 }
 
 if ($new_password !== '' && strlen($new_password) < 8) {
-    $errors[] = 'New password must be at least 8 characters.';
+    $errors[] = t('profile', 'password_min_length');
 }
 
 if ($current_password !== '' && !password_verify($current_password, $user['password_hash'] ?? '')) {
-    $errors[] = 'Current password is incorrect.';
+    $errors[] = t('profile', 'current_password_incorrect');
 }
 
 if (!empty($errors)) {
@@ -73,15 +73,15 @@ try {
         $display_name = $session->full_name ?: $session->username;
         NotificationService::dispatch('PASSWORD_CHANGE', [
             'actor_id' => $session->get_user_id(),
-            'message'  => $display_name . ' เปลี่ยนรหัสผ่านของตนเอง'
+            'message'  => sprintf(t('profile', 'notification_password_change'), $display_name)
         ]);
 
-        set_flash_message('Password changed successfully.');
+        set_flash_message(t('profile', 'password_changed_success'));
     } else {
-        set_flash_message('Failed to change password.');
+        set_flash_message(t('profile', 'password_changed_failed'));
     }
 } catch (Exception $e) {
-    set_flash_message('Error changing password: ' . $e->getMessage());
+    set_flash_message(sprintf(t('profile', 'password_changed_error'), $e->getMessage()));
 }
 
 redirect_to(url_for('/profile/index.php'));

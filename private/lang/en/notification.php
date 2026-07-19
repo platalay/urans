@@ -49,4 +49,14 @@ return [
 
     'no_cc'                     => 'No CC information.',
     'no_species'                => 'No species information.',
+
+    //delete notification
+    'confirm_delete_title'   => 'Delete this record?',
+    'confirm_delete_text'    => 'This action cannot be undone.',
+    'confirm_delete_confirm' => 'Yes, delete it',
+    'confirm_delete_cancel'  => 'Cancel',
+
+    'notification_created_message' => 'Notification created: %s',
+    'notification_updated_message' => 'Notification updated: %s',
+    'notification_deleted_message' => 'Notification deleted: %s',
 ];

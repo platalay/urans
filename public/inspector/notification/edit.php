@@ -234,13 +234,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $database->commit();
+            
+            $notification_label = (string)$id;
 
+            if (!empty($vessel_name)) {
+                $notification_label = $vessel_name;
+            } elseif (!empty($license_no)) {
+                $notification_label = $license_no;
+            }
             audit_log(
                 'NOTIFICATION_UPDATE',
                 'notifications',
                 $id,
                 'Notification updated'
             );
+
+            NotificationService::dispatch('NOTIFICATION_UPDATE', [
+                'actor_id' => $session->get_user_id(),
+                'message'  => sprintf(
+                    t('notification', 'notification_updated_message'),
+                    $notification_label
+                )
+            ]);
 
             redirect_to(
                 url_for('/inspector/notification/risk_result.php?id=' . urlencode($id))

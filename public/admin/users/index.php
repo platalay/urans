@@ -6,7 +6,7 @@ require_roles(['admin', 'superuser']);
 
 $users = User::find_all();
 
-$page_title = 'Admin User Management';
+$page_title = t('users', 'page_title_admin');
 $show_top_search = false;
 $show_notifications = true;
 $extra_css = [
@@ -26,10 +26,10 @@ include(SHARED_PATH . '/topbar.php');
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">User Management</h1>
+        <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('users', 'page_title')); ?></h1>
         <a href="<?php echo url_for('/admin/users/new.php'); ?>" class="btn btn-primary btn-sm shadow-sm">
             <i class="fas fa-plus fa-sm text-white-50"></i>
-            Add New User
+            <?php echo h(t('users', 'add_new_user')); ?>
         </a>
     </div>
 
@@ -42,21 +42,21 @@ include(SHARED_PATH . '/topbar.php');
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Users</h6>
+            <h6 class="m-0 font-weight-bold text-primary"><?php echo h(t('users', 'users')); ?></h6>
         </div>
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-bordered table-hover" id="usersTable" width="100%" cellspacing="0">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Username</th>
-                            <th>Full Name</th>
-                            <th>Role</th>
-                            <th>Email</th>
-                            <th>Status</th>
-                            <th>Created At</th>
-                            <th>Actions</th>
+                            <th><?php echo h(t('users', 'id')); ?></th>
+                            <th><?php echo h(t('users', 'username')); ?></th>
+                            <th><?php echo h(t('users', 'full_name')); ?></th>
+                            <th><?php echo h(t('users', 'role')); ?></th>
+                            <th><?php echo h(t('users', 'email')); ?></th>
+                            <th><?php echo h(t('users', 'status')); ?></th>
+                            <th><?php echo h(t('users', 'created_at')); ?></th>
+                            <th><?php echo h(t('common', 'actions')); ?></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -67,7 +67,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <td><?php echo h($user['full_name']); ?></td>
                                 <td><?php echo h($user['role']); ?></td>
                                 <td><?php echo h($user['email']); ?></td>
-                                <td><?php echo ((int)$user['is_active'] === 1) ? 'Active' : 'Inactive'; ?></td>
+                                <td><?php echo ((int)$user['is_active'] === 1) ? h(t('users', 'active')) : h(t('users', 'inactive')); ?></td>
                                 <td><?php echo h($user['created_at']); ?></td>
                                 <td class="text-nowrap">
                                     <a class="btn btn-sm btn-warning"
@@ -110,16 +110,16 @@ $(document).ready(function () {
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
         language: {
-            search: "ค้นหา:",
-            lengthMenu: "แสดง _MENU_ รายการ",
-            info: "แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ",
-            infoEmpty: "ไม่มีข้อมูล",
-            zeroRecords: "ไม่พบข้อมูล",
+            search: "<?= t('datatable', 'search'); ?>",
+            lengthMenu: "<?= t('datatable', 'length_menu'); ?>",
+            info: "<?= t('datatable', 'info'); ?>",
+            infoEmpty: "<?= t('datatable', 'info_empty'); ?>",
+            zeroRecords: "<?= t('datatable', 'zero_records'); ?>",
             paginate: {
-                first: "หน้าแรก",
-                last: "หน้าสุดท้าย",
-                next: "ถัดไป",
-                previous: "ก่อนหน้า"
+                first: "<?= t('datatable', 'first'); ?>",
+                last: "<?= t('datatable', 'last'); ?>",
+                next: "<?= t('datatable', 'next'); ?>",
+                previous: "<?= t('datatable', 'previous'); ?>"
             }
         }
     });
@@ -131,14 +131,14 @@ $(document).ready(function () {
             const username = $form.find('.delete-user-btn').data('username');
 
             Swal.fire({
-                title: 'Delete User?',
-                html: 'Delete user <strong>' + username + '</strong>?<br><br>This action cannot be undone.',
+                title: "<?= h(t('users', 'delete_user_title')); ?>",
+                html: "<?= h(t('users', 'delete_user_text')); ?>".replace('%s', '<strong>' + username + '</strong>'),
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
                 cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Yes, delete it!',
-                cancelButtonText: 'Cancel'
+                confirmButtonText: "<?= h(t('users', 'delete_confirm')); ?>",
+                cancelButtonText: "<?= h(t('users', 'cancel')); ?>"
             }).then(function (result) {
                 if (result.isConfirmed) {
                     $form.off('submit').submit();

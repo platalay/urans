@@ -9,26 +9,26 @@ if (!is_post_request()) {
 }
 
 if (!csrf_verify()) {
-    set_flash_message('Invalid CSRF token.');
+    set_flash_message(t('users', 'invalid_csrf'));
     redirect_to(url_for('/admin/users/index.php'));
 }
 
 $id = $_POST['id'] ?? '';
 
 if ($id === '' || !is_numeric($id)) {
-    set_flash_message('Invalid user ID.');
+    set_flash_message(t('users', 'invalid_user_id'));
     redirect_to(url_for('/admin/users/index.php'));
 }
 
 $user = User::find_by_id((int) $id);
 
 if (!$user) {
-    set_flash_message('User not found.');
+    set_flash_message(t('users', 'user_not_found'));
     redirect_to(url_for('/admin/users/index.php'));
 }
 
 if ((int) $user['id'] === (int) $session->get_user_id()) {
-    set_flash_message('You cannot delete your own account.');
+    set_flash_message(t('users', 'cannot_delete_self'));
     redirect_to(url_for('/admin/users/index.php'));
 }
 
@@ -43,18 +43,18 @@ try {
             'actor_id' => $session->get_user_id(),
             'message'  => 'ลบผู้ใช้งาน: ' . $user_display_name
         ]);
-        set_flash_message('User deleted successfully.');
+        set_flash_message(t('users', 'user_deleted_success'));
     } else {
-        set_flash_message('Unable to delete user.');
+        set_flash_message(t('users', 'unable_delete_user'));
     }
 } catch (PDOException $e) {
     if (strpos($e->getMessage(), 'foreign key') !== false || strpos($e->getMessage(), '23000') !== false) {
-        set_flash_message('This user cannot be deleted because it is referenced by other records.');
+        set_flash_message(t('users', 'user_has_relations'));
     } else {
-        set_flash_message('Unable to delete user.');
+        set_flash_message(t('users', 'unable_delete_user'));
     }
 } catch (Exception $e) {
-    set_flash_message('Unable to delete user.');
+    set_flash_message(t('users', 'unable_delete_user'));
 }
 
 redirect_to(url_for('/admin/users/index.php'));

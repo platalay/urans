@@ -136,19 +136,165 @@ Transform fisheries inspection from experience-based decision making into a data
 - Audit Summary
 - Quick Actions
 
-## v0.7.0 — Analytics Dashboard
-- Risk Dashboard
-- Inspection Dashboard
-- Executive Dashboard
-- Charts & Analytics
+# URANS Roadmap
+
+## v0.6.2 — Workflow Completion
+
+**Goal**
+
+Complete all inspection workflows and ensure data quality before analytics and machine learning.
+
+### Planned
+
+- Notification Workflow
+- Preliminary Weight Workflow
+- Notification Port Workflow
+- Risk Assessment Workflow
+- View Pages
+- Validation & Business Rules
+- Redirect & User Flow
+- Workflow Status
+- Data Quality Improvements
+- Localization
+
+---
+
+## v0.7.0 — System Stabilization
+
+Goal
+
+Prepare the system for Machine Learning by improving quality, consistency, and maintainability.
+
+### Planned
+
+- Complete Language Audit
+- Audit Log Coverage
+- Notification Coverage
+- UI / UX Consistency
+- Regression Testing
+- Documentation
+- Code Cleanup
 
 ## v0.8.0 — Machine Learning Foundation
+
+**Goal**
+
+Prepare clean datasets and infrastructure for machine learning.
+
+### Planned
+
 - Feature Engineering
 - Training Dataset
 - Model Management
 - Prediction History
 - Model Selection
 
+---
+
+## v0.9.0 — Machine Learning Integration
+
+**Goal**
+
+Integrate machine learning models into operational workflows.
+
+### Planned
+
+- Risk Prediction Engine
+- Rule-based + ML Hybrid Decision
+- Explainable Prediction
+- Model Evaluation
+- Performance Monitoring
+- Model Retraining
+
+---
+
+## v1.0.0 — Production Release
+
+**Goal**
+
+Stable production-ready release for SEAFDEC member countries.
+
+### Planned
+
+- System Optimization
+- Performance Tuning
+- Security Review
+- Complete Documentation
+- User Manual
+- Administrator Manual
+- Deployment Package
+- Production Release
+
+## v0.7.0 — Analytics Dashboard
+
+**Goal**
+
+Transform operational data into meaningful information for each user role.
+
+### Planned
+
+- Recent Activities
+- User Statistics
+- Login Statistics
+- Notification Statistics
+- Audit Summary
+- Quick Actions
+- Risk Dashboard
+- Inspection Dashboard
+- Executive Dashboard
+- Charts & Analytics
+
+---
+
+## v0.8.0 — Machine Learning Foundation
+
+**Goal**
+
+Prepare clean datasets and infrastructure for machine learning.
+
+### Planned
+
+- Feature Engineering
+- Training Dataset
+- Model Management
+- Prediction History
+- Model Selection
+
+---
+
+## v0.9.0 — Machine Learning Integration
+
+**Goal**
+
+Integrate machine learning models into operational workflows.
+
+### Planned
+
+- Risk Prediction Engine
+- Rule-based + ML Hybrid Decision
+- Explainable Prediction
+- Model Evaluation
+- Performance Monitoring
+- Model Retraining
+
+---
+
+## v1.0.0 — Production Release
+
+**Goal**
+
+Stable production-ready release for SEAFDEC member countries.
+
+### Planned
+
+- System Optimization
+- Performance Tuning
+- Security Review
+- Complete Documentation
+- User Manual
+- Administrator Manual
+- Deployment Package
+- Production Release
 ---
 
 # Architecture Evolution
@@ -200,8 +346,8 @@ Plan
 | User Management | ✅ |
 | User Profile | ✅ |
 | Audit | ✅ |
-| Notification Center | 🚧 |
-| Language | ⏳ |
+| Notification Center | ✅ |
+| Language | ✅ |
 | Dashboard | ⏳ |
 | Analytics | ⏳ |
 | Machine Learning | ⏳ |

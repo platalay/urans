@@ -49,4 +49,14 @@ return [
 
     'no_cc'                     => 'ไม่มีข้อมูล CC',
     'no_species'                => 'ไม่มีข้อมูลชนิดสัตว์น้ำ',
+
+    //delete notification
+    'confirm_delete_title'   => 'ยืนยันการลบข้อมูล?',
+    'confirm_delete_text'    => 'เมื่อดำเนินการแล้วจะไม่สามารถกู้คืนข้อมูลได้',
+    'confirm_delete_confirm' => 'ใช่, ลบข้อมูล',
+    'confirm_delete_cancel'  => 'ยกเลิก',
+
+    'notification_created_message' => 'เพิ่มการแจ้งเข้าเทียบท่า: %s',
+    'notification_updated_message' => 'แก้ไขการแจ้งเข้าเทียบท่า: %s',
+    'notification_deleted_message' => 'ลบการแจ้งเข้าเทียบท่า: %s',
 ];

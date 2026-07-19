@@ -10,7 +10,7 @@ if (!is_post_request()) {
 }
 
 if (!csrf_verify()) {
-    set_flash_message('Invalid CSRF token.');
+    set_flash_message(t('profile', 'invalid_csrf'));
     redirect_to(url_for('/profile/index.php'));
 }
 
@@ -18,7 +18,7 @@ $user_id = (int) $session->get_user_id();
 $user = User::find_by_id($user_id);
 
 if (!$user) {
-    set_flash_message('Unable to find your profile.');
+    set_flash_message(t('profile', 'profile_not_found'));
     redirect_to(url_for('/profile/index.php'));
 }
 
@@ -27,17 +27,17 @@ $email = trim($_POST['email'] ?? '');
 $errors = [];
 
 if (is_blank($full_name)) {
-    $errors[] = 'Full Name is required.';
+    $errors[] = t('profile', 'full_name_required');
 }
 
 if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $errors[] = 'Email format is invalid.';
+    $errors[] = t('profile', 'invalid_email');
 }
 
 if ($email !== '' && !empty($errors) === false) {
     $existing_user = User::find_by_email_excluding_id($email, $user_id);
     if ($existing_user) {
-        $errors[] = 'Email already exists.';
+        $errors[] = t('profile', 'email_exists');
     }
 }
 
@@ -61,12 +61,12 @@ try {
             $session->get_user_id(),
             'User updated profile'
         );
-        set_flash_message('Your profile has been updated successfully.');
+        set_flash_message(t('profile', 'profile_updated_success'));
     } else {
-        set_flash_message('Failed to update your profile.');
+        set_flash_message(t('profile', 'profile_updated_failed'));
     }
 } catch (Exception $e) {
-    set_flash_message('Error updating profile: ' . $e->getMessage());
+    set_flash_message(sprintf(t('profile', 'profile_updated_error'), $e->getMessage()));
 }
 
 redirect_to(url_for('/profile/index.php'));

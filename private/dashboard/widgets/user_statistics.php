@@ -3,6 +3,6 @@
         <h6 class="m-0 font-weight-bold text-primary"><?php echo t('dashboard', 'user_statistics'); ?></h6>
     </div>
     <div class="card-body">
-        user_statistics content here.
+        <?php echo t('dashboard', 'no_data'); ?>
     </div>
 </div>

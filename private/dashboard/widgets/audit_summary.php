@@ -3,6 +3,6 @@
         <h6 class="m-0 font-weight-bold text-primary"><?php echo t('dashboard', 'audit_summary'); ?></h6>
     </div>
     <div class="card-body">
-        audit_summary content here.
+        <?php echo t('dashboard', 'no_data'); ?>
     </div>
 </div>

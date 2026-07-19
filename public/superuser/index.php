@@ -4,7 +4,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['superuser']);
 
-$page_title = 'Superuser Dashboard';
+$page_title = t('dashboard', 'title');
 $show_top_search = false;
 $show_notifications = true;
 $extra_css = [];

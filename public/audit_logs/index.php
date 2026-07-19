@@ -59,7 +59,7 @@ function audit_datetime_parts($value) {
   ];
 }
 
-$page_title = 'Audit Logs';
+$page_title = t('audit', 'title');
 
 $filters = [
   'q' => $_GET['q'] ?? '',
@@ -84,31 +84,31 @@ $modules = Auditlog::distinct_modules();
 
   <div class="d-sm-flex align-items-center justify-content-between mb-4">
     <h1 class="h3 mb-0 text-gray-800">
-      <i class="fas fa-clipboard-list"></i> Audit Logs
+      <i class="fas fa-clipboard-list"></i> <?= h(t('audit', 'title')); ?>
     </h1>
   </div>
 
   <div class="card shadow mb-4">
     <div class="card-header py-3 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center">
       <div>
-        <h6 class="m-0 font-weight-bold text-primary">Audit Logs</h6>
-        <small class="text-muted">System activity records</small>
+        <h6 class="m-0 font-weight-bold text-primary"><?= h(t('audit', 'title')); ?></h6>
+        <small class="text-muted"><?= h(t('audit', 'subtitle')); ?></small>
       </div>
     </div>
 
     <div class="card-body">
       <form method="get" class="row mb-3 align-items-end">
         <div class="col-xl-2 col-lg-4 col-md-6 col-sm-12 mb-3">
-          <label class="small text-muted mb-1">Search</label>
+           <label class="small text-muted mb-1"><?= h(t('audit', 'search')); ?></label>
           <input type="text" name="q" class="form-control form-control-sm"
-                 placeholder="ค้นหาข้อความ..."
+             placeholder="<?= h(t('audit', 'search_placeholder')); ?>"
                  value="<?= h($filters['q']); ?>">
         </div>
 
         <div class="col-xl-2 col-lg-4 col-md-6 col-sm-12 mb-3">
-          <label class="small text-muted mb-1">User</label>
-          <select name="user_id" class="form-control form-control-sm" aria-label="User filter">
-            <option value="">ผู้ใช้ทั้งหมด</option>
+          <label class="small text-muted mb-1"><?= h(t('audit', 'user')); ?></label>
+          <select name="user_id" class="form-control form-control-sm" aria-label="<?= h(t('audit', 'user')); ?>">
+            <option value=""><?= h(t('audit', 'all_users')); ?></option>
             <?php foreach ($users as $u): ?>
               <option value="<?= h($u['user_id'] ?? ''); ?>"
                 <?= ($filters['user_id'] == ($u['user_id'] ?? '')) ? 'selected' : ''; ?>>
@@ -119,9 +119,9 @@ $modules = Auditlog::distinct_modules();
         </div>
 
         <div class="col-xl-2 col-lg-4 col-md-6 col-sm-12 mb-3">
-          <label class="small text-muted mb-1">Action</label>
-          <select name="action" class="form-control form-control-sm" aria-label="Action filter">
-            <option value="">ทุก Action</option>
+          <label class="small text-muted mb-1"><?= h(t('audit', 'action')); ?></label>
+          <select name="action" class="form-control form-control-sm" aria-label="<?= h(t('audit', 'action')); ?>">
+            <option value=""><?= h(t('audit', 'all_actions')); ?></option>
             <?php foreach ($actions as $a): ?>
               <option value="<?= h($a['action'] ?? ''); ?>"
                 <?= ($filters['action'] == ($a['action'] ?? '')) ? 'selected' : ''; ?>>
@@ -132,9 +132,9 @@ $modules = Auditlog::distinct_modules();
         </div>
 
         <div class="col-xl-2 col-lg-4 col-md-6 col-sm-12 mb-3">
-          <label class="small text-muted mb-1">Module</label>
-          <select name="module" class="form-control form-control-sm" aria-label="Module filter">
-            <option value="">ทุก Module</option>
+          <label class="small text-muted mb-1"><?= h(t('audit', 'module')); ?></label>
+          <select name="module" class="form-control form-control-sm" aria-label="<?= h(t('audit', 'module')); ?>">
+            <option value=""><?= h(t('audit', 'all_modules')); ?></option>
             <?php foreach ($modules as $m): ?>
               <option value="<?= h($m['target_table'] ?? ''); ?>"
                 <?= ($filters['module'] == ($m['target_table'] ?? '')) ? 'selected' : ''; ?>>
@@ -145,23 +145,23 @@ $modules = Auditlog::distinct_modules();
         </div>
 
         <div class="col-xl-2 col-lg-4 col-md-6 col-sm-12 mb-3">
-          <label class="small text-muted mb-1">วันที่เริ่มต้น</label>
+          <label class="small text-muted mb-1"><?= h(t('audit', 'date_from')); ?></label>
           <input type="date" name="date_from" class="form-control form-control-sm"
                  value="<?= h($filters['date_from']); ?>">
         </div>
 
         <div class="col-xl-2 col-lg-4 col-md-6 col-sm-12 mb-3">
-          <label class="small text-muted mb-1">วันที่สิ้นสุด</label>
+          <label class="small text-muted mb-1"><?= h(t('audit', 'date_to')); ?></label>
           <input type="date" name="date_to" class="form-control form-control-sm"
                  value="<?= h($filters['date_to']); ?>">
         </div>
 
         <div class="col-12 mt-1 d-flex flex-wrap gap-2">
           <button class="btn btn-primary btn-sm">
-            <i class="fas fa-search"></i> ค้นหา
+            <i class="fas fa-search"></i> <?= h(t('audit', 'search_button')); ?>
           </button>
           <a href="index.php" class="btn btn-secondary btn-sm">
-            <i class="fas fa-undo"></i> Reset
+            <i class="fas fa-undo"></i> <?= h(t('audit', 'reset_button')); ?>
           </a>
         </div>
       </form>
@@ -170,40 +170,40 @@ $modules = Auditlog::distinct_modules();
         <table class="table table-bordered table-sm table-hover" id="auditLogsTable" width="100%" cellspacing="0">
           <thead>
             <tr>
-              <th style="width: 120px;">Date/Time</th>
-              <th style="width: 120px;">User</th>
-              <th style="width: 90px;">Role</th>
-              <th style="width: 90px;" class="text-center">Action</th>
-              <th style="width: 100px;">Module</th>
-              <th style="width: 80px;" class="text-center">Record ID</th>
-              <th style="min-width: 280px;">Description</th>
-              <th style="width: 90px;" class="text-center">IP</th>
-              <th style="width: 90px;" class="text-center">Detail</th>
+              <th style="width: 120px;"><?= h(t('audit', 'date_time')); ?></th>
+              <th style="width: 120px;"><?= h(t('audit', 'user')); ?></th>
+              <th style="width: 90px;"><?= h(t('audit', 'role')); ?></th>
+              <th style="width: 90px;" class="text-center"><?= h(t('audit', 'action')); ?></th>
+              <th style="width: 100px;"><?= h(t('audit', 'module')); ?></th>
+              <th style="width: 80px;" class="text-center"><?= h(t('audit', 'record_id')); ?></th>
+              <th style="min-width: 280px;"><?= h(t('audit', 'description')); ?></th>
+              <th style="width: 90px;" class="text-center"><?= h(t('audit', 'ip')); ?></th>
+              <th style="width: 90px;" class="text-center"><?= h(t('audit', 'detail')); ?></th>
             </tr>
           </thead>
           <tbody>
             <?php foreach ($audit_logs as $log): ?>
               <?php
                 $detail_fields = [
-                  'Date/Time' => audit_datetime_display($log['created_at'] ?? ''),
-                  'User' => $log['username'] ?? '',
-                  'Role' => $log['role'] ?? '',
-                  'Action' => $log['action'] ?? '',
-                  'Module' => $log['target_table'] ?? '',
-                  'Record ID' => $log['record_id'] ?? '',
-                  'Description' => $log['description'] ?? '',
-                  'IP Address' => $log['ip_address'] ?? ''
+                  t('audit', 'label_date_time') => audit_datetime_display($log['created_at'] ?? ''),
+                  t('audit', 'label_user') => $log['username'] ?? '',
+                  t('audit', 'label_role') => $log['role'] ?? '',
+                  t('audit', 'label_action') => $log['action'] ?? '',
+                  t('audit', 'label_module') => $log['target_table'] ?? '',
+                  t('audit', 'label_record_id') => $log['record_id'] ?? '',
+                  t('audit', 'label_description') => $log['description'] ?? '',
+                  t('audit', 'label_ip_address') => $log['ip_address'] ?? ''
                 ];
 
                 if (!empty($log['user_agent'] ?? '')) {
-                  $detail_fields['User Agent'] = $log['user_agent'];
+                  $detail_fields[t('audit', 'label_user_agent')] = $log['user_agent'];
                 }
                 if (!empty($log['old_value'] ?? '') || !empty($log['new_value'] ?? '')) {
                   if (!empty($log['old_value'] ?? '')) {
-                    $detail_fields['Old Value'] = $log['old_value'];
+                    $detail_fields[t('audit', 'label_old_value')] = $log['old_value'];
                   }
                   if (!empty($log['new_value'] ?? '')) {
-                    $detail_fields['New Value'] = $log['new_value'];
+                    $detail_fields[t('audit', 'label_new_value')] = $log['new_value'];
                   }
                 }
 
@@ -231,7 +231,7 @@ $modules = Auditlog::distinct_modules();
                 <td class="text-center">
                   <button type="button" class="btn btn-sm btn-outline-info detail-btn p-1 px-2"
                           data-log="<?= h($detail_payload); ?>"
-                          title="View details" aria-label="View details">
+                          title="<?= h(t('audit', 'view_details')); ?>" aria-label="<?= h(t('audit', 'view_details')); ?>">
                     <i class="fas fa-eye"></i>
                   </button>
                 </td>
@@ -273,6 +273,19 @@ $(document).ready(function() {
     order: [[0, 'desc']],
     searching: false,
     dom: 'lrtip',
+    language: {
+      search: "<?= t('datatable', 'search'); ?>",
+      lengthMenu: "<?= t('datatable', 'length_menu'); ?>",
+      info: "<?= t('datatable', 'info'); ?>",
+      infoEmpty: "<?= t('datatable', 'info_empty'); ?>",
+      zeroRecords: "<?= t('datatable', 'zero_records'); ?>",
+      paginate: {
+        first: "<?= t('datatable', 'first'); ?>",
+        last: "<?= t('datatable', 'last'); ?>",
+        next: "<?= t('datatable', 'next'); ?>",
+        previous: "<?= t('datatable', 'previous'); ?>"
+      }
+    },
     columnDefs: [
       { orderable: false, targets: [2, 4, 5, 6, 7, 8] },
       { orderable: true, targets: [0, 1, 3] }
@@ -289,7 +302,7 @@ $(document).ready(function() {
     });
 
     Swal.fire({
-      title: 'Audit Log Details',
+      title: "<?= h(t('audit', 'details_title')); ?>",
       html: rows.join(''),
       icon: 'info',
       width: 750,

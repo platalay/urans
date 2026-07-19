@@ -2,7 +2,7 @@
 <div id="wrapper">
 
 <!-- Sidebar -->
-<ul class="navbar-nav bg-gradient-<?php echo role_theme(); ?> sidebar sidebar-dark accordion"
+<ul class="navbar-nav sidebar sidebar-dark accordion"
     id="accordionSidebar">
 
   <!-- Sidebar Brand -->
@@ -30,7 +30,7 @@
   <li class="nav-item <?php echo is_active(['/inspector/index.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/inspector/index.php'); ?>">
       <i class="fas fa-fw fa-tachometer-alt"></i>
-      <span>Dashboard</span>
+      <span><?= h(t('sidebar', 'menu_dashboard')); ?></span>
     </a>
   </li>
 
@@ -40,27 +40,27 @@
     Inspection Workflow
   </div>
 
-  <!-- Notifications -->
+  <!-- Inspector Menu 1 -->
   <li class="nav-item <?php echo is_active(['/inspector/notification']); ?>">
     <a class="nav-link" href="<?php echo url_for('/inspector/notification/index.php'); ?>">
-      <i class="fas fa-fw fa-bell"></i>
-      <span>Notifications</span>
+      <i class="fas fa-fw fa-ship"></i>
+      <span><?= h(t('sidebar', 'menu_notifications')); ?></span>
     </a>
   </li>
 
-  <!-- Preliminary Weight -->
+  <!-- Inspector Menu 2 -->
   <li class="nav-item <?php echo is_active(['/inspector/preliminary_weight']); ?>">
     <a class="nav-link" href="<?php echo url_for('/inspector/preliminary_weight/index.php'); ?>">
-      <i class="fas fa-fw fa-weight"></i>
-      <span>Preliminary Weight</span>
+      <i class="fas fa-fw fa-weight-hanging"></i>
+      <span><?= h(t('sidebar', 'menu_preliminary_weight')); ?></span>
     </a>
   </li>
 
-  <!-- Notification Ports -->
+  <!-- Inspector Menu 3 -->
   <li class="nav-item <?php echo is_active(['/inspector/notification_port']); ?>">
     <a class="nav-link" href="<?php echo url_for('/inspector/notification_port/index.php'); ?>">
-      <i class="fas fa-fw fa-anchor"></i>
-      <span>Notification Ports</span>
+      <i class="fas fa-fw fa-warehouse"></i>
+      <span><?= h(t('sidebar', 'menu_notification_ports')); ?></span>
     </a>
   </li>
 
@@ -68,7 +68,7 @@
   <li class="nav-item <?php echo is_active(['/inspector/notification/risk_result.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/inspector/notification/index.php'); ?>">
       <i class="fas fa-fw fa-chart-line"></i>
-      <span>Risk Assessment</span>
+      <span><?= h(t('sidebar', 'menu_risk_assessment')); ?></span>
     </a>
   </li>
 
@@ -81,8 +81,8 @@
   <!-- Ports Reference -->
   <li class="nav-item <?php echo is_active(['/port']); ?>">
     <a class="nav-link" href="<?php echo url_for('/port/index.php'); ?>">
-      <i class="fas fa-fw fa-ship"></i>
-      <span>Ports</span>
+      <i class="fas fa-fw fa-anchor"></i>
+      <span><?= h(t('sidebar', 'menu_ports')); ?></span>
     </a>
   </li>
 

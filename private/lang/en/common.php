@@ -14,5 +14,10 @@ return [
   'profile' => 'Profile',
   'language' => 'Language',
   'notifications' => 'Notifications',
+  'actions' => 'Actions',
+  'view' => 'View Details',
+  'back' => 'Back',
+  'close' => 'Close',
+  'unauthorized' => 'Unauthorized',
 
 ];

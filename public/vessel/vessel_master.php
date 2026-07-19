@@ -2,9 +2,10 @@
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_role(['neighboring','admin','liaison','superuser','inspector']);
+require_login();
+require_roles(['superuser', 'admin']);
 
-$page_title = 'Vessel Master';
+$page_title = t('vessel', 'menu_vessel_master');
 $show_top_search = false;
 $show_notifications = true;
 
@@ -45,6 +46,29 @@ $stmt = $database->prepare($sql);
 $stmt->execute();
 $vessels = $stmt->fetchAll();
 
+function vessel_master_status_badge(string $status): string
+{
+    switch (strtoupper($status)) {
+        case 'ACTIVE':
+            return 'badge-success';
+
+        case 'INACTIVE':
+            return 'badge-secondary';
+
+        case 'RETIRED':
+            return 'badge-dark';
+
+        case 'NOT_IN_LATEST_FILE':
+        default:
+            return 'badge-warning';
+    }
+}
+
+function vessel_master_status_label(string $status): string
+{
+    return t('vessel', 'data_status_' . strtolower($status));
+}
+
 include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
 include(SHARED_PATH . '/topbar.php');
@@ -52,19 +76,27 @@ include(SHARED_PATH . '/topbar.php');
 
 <div class="container-fluid">
 
-    <h1 class="h3 mb-4 text-gray-800">
-        Vessel Master
-    </h1>
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <div>
+            <h1 class="h3 mb-1 text-gray-800">
+                <?= h(t('vessel', 'menu_vessel_master')); ?>
+            </h1>
+
+            <p class="mb-0 text-muted">
+                <?= h(t('vessel', 'vessel_master_description')); ?>
+            </p>
+        </div>
+    </div>
 
     <div class="card shadow mb-4">
 
         <div class="card-header py-3 d-flex justify-content-between align-items-center">
             <h6 class="m-0 font-weight-bold text-primary">
-                Vessel Master Data
+                <?= h(t('vessel', 'vessel_master_data')); ?>
             </h6>
 
-            <a href="<?php echo url_for('/vessel/batch_history.php'); ?>" class="btn btn-sm btn-secondary">
-                Batch History
+            <a href="<?php echo url_for('/vessel/batches/index.php'); ?>" class="btn btn-sm btn-secondary">
+                <?= h(t('vessel', 'menu_batch_history')); ?>
             </a>
         </div>
 
@@ -76,21 +108,21 @@ include(SHARED_PATH . '/topbar.php');
 
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>License No</th>
-                            <th>Vessel Name</th>
-                            <th>Owner</th>
-                            <th>Type</th>
-                            <th>Flag</th>
-                            <th>Registry ID</th>
-                            <th>Length</th>
-                            <th>Width</th>
-                            <th>GT</th>
-                            <th>Status</th>
-                            <th>First Batch</th>
-                            <th>Last Batch</th>
-                            <th>Last Seen</th>
-                            <th>Updated</th>
+                            <th><?= h(t('vessel', 'id')); ?></th>
+                            <th><?= h(t('vessel', 'license_no')); ?></th>
+                            <th><?= h(t('vessel', 'vessel_name')); ?></th>
+                            <th><?= h(t('vessel', 'owner_name')); ?></th>
+                            <th><?= h(t('vessel', 'vessel_type')); ?></th>
+                            <th><?= h(t('vessel', 'flag_country')); ?></th>
+                            <th><?= h(t('vessel', 'registry_id')); ?></th>
+                            <th><?= h(t('vessel', 'length_m')); ?></th>
+                            <th><?= h(t('vessel', 'width_m')); ?></th>
+                            <th><?= h(t('vessel', 'gross_tonnage_gt')); ?></th>
+                            <th><?= h(t('vessel', 'status')); ?></th>
+                            <th><?= h(t('vessel', 'first_seen_batch')); ?></th>
+                            <th><?= h(t('vessel', 'last_seen_batch')); ?></th>
+                            <th><?= h(t('vessel', 'last_seen_at')); ?></th>
+                            <th><?= h(t('vessel', 'updated_at')); ?></th>
                         </tr>
                     </thead>
 
@@ -109,13 +141,9 @@ include(SHARED_PATH . '/topbar.php');
                                 <td><?php echo h($vessel['gross_tonnage_gt']); ?></td>
 
                                 <td>
-                                    <?php if ($vessel['data_status'] === 'ACTIVE') { ?>
-                                        <span class="badge badge-success">ACTIVE</span>
-                                    <?php } elseif ($vessel['data_status'] === 'INACTIVE') { ?>
-                                        <span class="badge badge-secondary">INACTIVE</span>
-                                    <?php } else { ?>
-                                        <span class="badge badge-dark"><?php echo h($vessel['data_status']); ?></span>
-                                    <?php } ?>
+                                    <span class="badge <?= h(vessel_master_status_badge($vessel['data_status'] ?? 'NOT_IN_LATEST_FILE')); ?>">
+                                        <?= h(vessel_master_status_label($vessel['data_status'] ?? 'NOT_IN_LATEST_FILE')); ?>
+                                    </span>
                                 </td>
 
                                 <td><?php echo h($vessel['first_seen_batch_id']); ?></td>
@@ -148,16 +176,16 @@ $(document).ready(function () {
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
         language: {
-            search: "ค้นหา:",
-            lengthMenu: "แสดง _MENU_ รายการ",
-            info: "แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ",
-            infoEmpty: "ไม่มีข้อมูล",
-            zeroRecords: "ไม่พบข้อมูล",
+            search: "<?= t('datatable', 'search'); ?>",
+            lengthMenu: "<?= t('datatable', 'length_menu'); ?>",
+            info: "<?= t('datatable', 'info'); ?>",
+            infoEmpty: "<?= t('datatable', 'info_empty'); ?>",
+            zeroRecords: "<?= t('datatable', 'zero_records'); ?>",
             paginate: {
-                first: "หน้าแรก",
-                last: "หน้าสุดท้าย",
-                next: "ถัดไป",
-                previous: "ก่อนหน้า"
+                first: "<?= t('datatable', 'first'); ?>",
+                last: "<?= t('datatable', 'last'); ?>",
+                next: "<?= t('datatable', 'next'); ?>",
+                previous: "<?= t('datatable', 'previous'); ?>"
             }
         }
     });

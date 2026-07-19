@@ -10,9 +10,9 @@
 
           <span>
           <?php if (current_lang() === 'th') { ?>
-              ลิขสิทธิ์ &copy; URANS <?= date('Y'); ?>
+            <?= h(sprintf(t('footer', 'copyright'), date('Y'))); ?>
           <?php } else { ?>
-              Copyright &copy; URANS <?= date('Y'); ?>
+            <?= h(sprintf(t('footer', 'copyright'), date('Y'))); ?>
           <?php } ?>
       </span>
 
@@ -62,7 +62,7 @@
         <button class="close"
                 type="button"
                 data-dismiss="modal"
-                aria-label="Close">
+          aria-label="<?php echo t('common', 'close'); ?>">
 
           <span aria-hidden="true">&times;</span>
 

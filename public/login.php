@@ -20,9 +20,10 @@ $username = $login_data['username'];
 
   <link href="<?php echo url_for('/assets/fontawesome-free/css/all.min.css'); ?>" rel="stylesheet">
   <link href="<?php echo url_for('/assets/css/sb-admin-2.min.css'); ?>" rel="stylesheet">
+  <link href="<?php echo url_for('/assets/css/theme.css'); ?>" rel="stylesheet">
 </head>
 
-<body class="bg-gradient-primary">
+<body class="login-page theme-admin">
 
   <div class="container">
 

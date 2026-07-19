@@ -15,7 +15,8 @@ $extra_css = [
 
 $extra_js = [
     url_for('/assets/datatables/jquery.dataTables.min.js'),
-    url_for('/assets/datatables/dataTables.bootstrap4.min.js')
+    url_for('/assets/datatables/dataTables.bootstrap4.min.js'),
+    url_for('/assets/sweetalert2/sweetalert2.all.min.js')
 ];
 
 $highlight_id = $_GET['highlight'] ?? '';
@@ -75,6 +76,32 @@ include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
 include(SHARED_PATH . '/topbar.php');
 ?>
+
+<?php if (!empty($_SESSION['success'])): ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    Swal.fire({
+        icon: 'success',
+        title: 'Success',
+        text: '<?php echo h($_SESSION['success']); ?>'
+    });
+});
+</script>
+<?php unset($_SESSION['success']); ?>
+<?php endif; ?>
+
+<?php if (!empty($_SESSION['error'])): ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    Swal.fire({
+        icon: 'warning',
+        title: '<?php echo t('notification', 'delete_not_allowed_title'); ?>',
+        text: '<?php echo h($_SESSION['error']); ?>'
+    });
+});
+</script>
+<?php unset($_SESSION['error']); ?>
+<?php endif; ?>
 
 <div class="container-fluid">
 
@@ -235,32 +262,38 @@ include(SHARED_PATH . '/topbar.php');
                                         <?php } ?>
                                     </td>
 
-                                    <td>
-                                        <div class="d-flex flex-wrap">
+                                    <td class="text-nowrap">
+                                        <div class="d-flex flex-wrap align-items-center">
 
                                             <a href="<?php echo url_for('/inspector/notification/view.php?id=' . urlencode($row['id'])); ?>"
-                                               class="btn btn-sm btn-secondary mr-1 mb-1 py-0 px-2"
+                                               class="text-secondary me-2"
+                                               style="cursor:pointer;"
                                                title="<?php echo t('notification', 'view'); ?>">
-                                                <i class="fas fa-eye"></i>
+                                                <i class="fas fa-eye fa-fw"></i>
                                             </a>
 
                                             <a href="<?php echo url_for('/inspector/notification/edit.php?id=' . urlencode($row['id'])); ?>"
-                                               class="btn btn-sm btn-warning mr-1 mb-1 py-0 px-2"
+                                               class="text-warning me-2"
+                                               style="cursor:pointer;"
                                                title="<?php echo t('notification', 'edit'); ?>">
-                                                <i class="fas fa-edit"></i>
+                                                <i class="fas fa-edit fa-fw"></i>
                                             </a>
 
                                             <form method="post"
-                                                  action="<?php echo url_for('/inspector/notification/delete.php'); ?>"
-                                                  class="mr-1 mb-1 d-inline">
+                                                action="<?php echo url_for('/inspector/notification/delete.php'); ?>"
+                                                class="d-inline delete-form">
+
                                                 <?php echo csrf_field(); ?>
+
                                                 <input type="hidden" name="id" value="<?php echo h($row['id']); ?>">
-                                                <button type="submit"
-                                                        class="btn btn-sm btn-danger py-0 px-2"
-                                                        title="<?php echo t('notification', 'delete'); ?>"
-                                                        onclick="return confirm('<?php echo t('notification', 'confirm_delete'); ?>');">
-                                                    <i class="fas fa-trash"></i>
-                                                </button>
+
+                                                <a href="#"
+                                                   class="delete-link text-danger"
+                                                   style="cursor:pointer;"
+                                                   onclick="event.preventDefault(); $(this).closest('form').trigger('submit');"
+                                                   title="<?php echo t('notification', 'delete'); ?>">
+                                                    <i class="fas fa-trash-alt fa-fw"></i>
+                                                </a>
                                             </form>
 
                                         </div>
@@ -331,5 +364,29 @@ $(function () {
 
     }
 
+});
+
+
+$('.delete-form').on('submit', function (e) {
+    e.preventDefault();
+
+    const form = this;
+
+    Swal.fire({
+        title: "<?php echo t('notification', 'confirm_delete_title'); ?>",
+        text: "<?php echo t('notification', 'confirm_delete_text'); ?>",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "<?php echo t('notification', 'confirm_delete_confirm'); ?>",
+        cancelButtonText: "<?php echo t('notification', 'confirm_delete_cancel'); ?>",
+        confirmButtonColor: "#dc3545",
+        cancelButtonColor: "#6c757d",
+        reverseButtons: true,
+        focusCancel: true
+    }).then((result) => {
+        if (result.isConfirmed) {
+            form.submit();
+        }
+    });
 });
 </script>

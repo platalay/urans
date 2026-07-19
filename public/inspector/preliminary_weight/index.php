@@ -150,26 +150,34 @@ include(SHARED_PATH . '/topbar.php');
                                     <td><?php echo h($row['assessor_name']); ?></td>
                                     <td><?php echo h($row['remark']); ?></td>
 
-                                        <td>
+                                        <td class="text-nowrap">
 
-                                        <div class="d-flex flex-wrap">
+                                        <div class="d-flex flex-wrap align-items-center">
 
                                             <a href="<?php echo url_for('/inspector/notification/risk_result.php?id=' . urlencode($row['notification_id'])); ?>"
-                                            class="btn btn-sm btn-info mr-1 mb-1">
-                                                <i class="fas fa-chart-line"></i> Risk
+                                            class="text-primary me-2"
+                                            style="cursor:pointer;"
+                                            title="Risk Assessment">
+                                                <i class="fas fa-chart-line fa-fw"></i>
                                             </a>
 
                                             <a href="<?php echo url_for('/inspector/preliminary_weight/edit.php?id=' . urlencode($row['id'])); ?>"
-                                            class="btn btn-sm btn-warning mr-1 mb-1">
-                                                <i class="fas fa-edit"></i> Update
+                                            class="text-warning me-2"
+                                            style="cursor:pointer;"
+                                            title="Edit">
+                                                <i class="fas fa-edit fa-fw"></i>
                                             </a>
 
-                                            <form method="post" action="<?php echo url_for('/inspector/preliminary_weight/delete.php'); ?>" class="mr-1 mb-1 d-inline">
+                                            <form method="post" action="<?php echo url_for('/inspector/preliminary_weight/delete.php'); ?>" class="d-inline">
                                                 <?php echo csrf_field(); ?>
                                                 <input type="hidden" name="id" value="<?php echo h($row['id']); ?>">
-                                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('ยืนยันการลบข้อมูลนี้หรือไม่?');">
-                                                    <i class="fas fa-trash"></i> Delete
-                                                </button>
+                                                <a href="#"
+                                                   class="delete-link text-danger"
+                                                   style="cursor:pointer;"
+                                                   title="Delete"
+                                                   onclick="if(confirm('ยืนยันการลบข้อมูลนี้หรือไม่?')) { this.closest('form').submit(); } return false;">
+                                                    <i class="fas fa-trash-alt fa-fw"></i>
+                                                </a>
                                             </form>
 
                                         </div>

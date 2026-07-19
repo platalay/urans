@@ -7,18 +7,86 @@ require_role(['inspector']);
 $database = Database::connect();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify()) {
+    $_SESSION['message'] = 'Invalid request.';
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
 $id = $_POST['id'] ?? null;
+$id = (int) $id;
 
-if (!$id) {
+if ($id <= 0) {
+    $_SESSION['message'] = 'Invalid notification ID.';
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
 try {
 
     $database->beginTransaction();
+
+    /* Check Notification Exists */
+    $sql_check = "
+        SELECT *
+        FROM notifications
+        WHERE id = :id
+        LIMIT 1
+    ";
+
+    $stmt_check = $database->prepare($sql_check);
+    $stmt_check->execute([
+        ':id' => $id
+    ]);
+
+    $notification = $stmt_check->fetch(PDO::FETCH_ASSOC);
+
+    if (!$notification) {
+        $database->rollBack();
+        $_SESSION['message'] = 'Notification not found.';
+        redirect_to(url_for('/inspector/notification/index.php'));
+        exit;
+    }
+
+    $notification_label = (string) $id;
+
+    if (!empty($notification['vessel_name'])) {
+        $notification_label = $notification['vessel_name'];
+    } elseif (!empty($notification['license_number'])) {
+        $notification_label = $notification['license_number'];
+    } elseif (!empty($notification['vessel_license_no'])) {
+        $notification_label = $notification['vessel_license_no'];
+    }
+
+    /* Check Preliminary Weight */
+    $sql_weight = "
+        SELECT COUNT(*) 
+        FROM notification_preliminary_weight
+        WHERE notification_id = ?
+    ";
+
+    $stmt_weight = $database->prepare($sql_weight);
+    $stmt_weight->execute([$id]);
+
+    $weight_count = (int)$stmt_weight->fetchColumn();
+
+
+
+    /* Check Notification Port */
+    $sql_port = "
+        SELECT COUNT(*)
+        FROM notification_port
+        WHERE notification_id = ?
+    ";
+
+    $stmt_port = $database->prepare($sql_port);
+    $stmt_port->execute([$id]);
+
+    $port_count = (int)$stmt_port->fetchColumn();
+
+
+    if ($port_count > 0) {
+        $database->rollBack();
+        $_SESSION['message'] = 'Cannot delete: port data already exists.';
+        redirect_to(url_for('/inspector/notification/index.php'));
+    }
 
     /* Delete CC */
     $sql_cc = "
@@ -27,7 +95,6 @@ try {
     ";
 
     $stmt_cc = $database->prepare($sql_cc);
-
     $stmt_cc->execute([
         ':notification_id' => $id
     ]);
@@ -39,7 +106,6 @@ try {
     ";
 
     $stmt_species = $database->prepare($sql_species);
-
     $stmt_species->execute([
         ':notification_id' => $id
     ]);
@@ -52,10 +118,15 @@ try {
     ";
 
     $stmt_notification = $database->prepare($sql_notification);
-
     $stmt_notification->execute([
         ':id' => $id
     ]);
+
+    if ($stmt_notification->rowCount() !== 1) {
+        $database->rollBack();
+        $_SESSION['message'] = 'Delete failed: notification was not deleted.';
+        redirect_to(url_for('/inspector/notification/index.php'));
+    }
 
     $database->commit();
 
@@ -63,14 +134,27 @@ try {
         'NOTIFICATION_DELETE',
         'notifications',
         $id,
-        'Notification deleted'
+        'Notification deleted: ' . $notification_label
     );
+
+    NotificationService::dispatch('NOTIFICATION_DELETE', [
+        'actor_id' => $session->get_user_id(),
+        'message'  => sprintf(
+            t('notification', 'notification_deleted_message'),
+            $notification_label
+        )
+    ]);
+
+    $_SESSION['success'] = 'Notification deleted successfully.';
 
 } catch (Exception $e) {
 
     if ($database->inTransaction()) {
         $database->rollBack();
     }
+
+    error_log('Notification delete error: ' . $e->getMessage());
+    $_SESSION['message'] = 'Delete failed: ' . $e->getMessage();
 }
 
 redirect_to(url_for('/inspector/notification/index.php'));

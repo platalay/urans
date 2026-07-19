@@ -9,5 +9,8 @@ return [
   'thai_language' => 'ภาษาไทย',
   'english_language' => 'English',
   'no_notifications' => 'ยังไม่มีรายการแจ้งเตือน',
+  'notification' => 'การแจ้งเตือน',
+  'missing_notification_id' => 'ไม่พบรหัสการแจ้งเตือน',
+  'user' => 'ผู้ใช้',
 
 ];

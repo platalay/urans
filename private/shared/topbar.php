@@ -3,7 +3,7 @@
 $show_top_search = $show_top_search ?? false;
 $show_notifications = $show_notifications ?? true;
 
-$display_name = $session->full_name ?? $session->username ?? 'User';
+$display_name = $session->full_name ?? $session->username ?? t('topbar', 'user');
 $user_role = $session->role ?? '';
 
 $current_lang = $_SESSION['lang'] ?? 'th';
@@ -49,7 +49,7 @@ if (!empty($session->get_user_id())) {
                    type="text"
                    class="form-control bg-light border-0 small"
                    placeholder="<?php echo t('common', 'search'); ?>"
-                   aria-label="Search">
+                   aria-label="<?php echo t('common', 'search'); ?>">
 
             <div class="input-group-append">
 

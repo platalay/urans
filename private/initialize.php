@@ -51,7 +51,7 @@ require_once(DATABASE_PATH . '/ActiveRecord.php');
 require_once(HELPER_PATH . '/functions.php');
 require_once(HELPER_PATH . '/csrf.php');
 require_once(HELPER_PATH . '/validation.php');
-require_once(HELPER_PATH . '/ui.php');
+require_once(HELPER_PATH . '/role_theme_helper.php');
 require_once(HELPER_PATH . '/language.php');
 require_once(HELPER_PATH . '/auth.php');
 require_once(PRIVATE_PATH . '/helpers/audit_helper.php');

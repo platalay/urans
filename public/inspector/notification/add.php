@@ -152,6 +152,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $notification_id,
                 'Notification created'
             );
+            NotificationService::dispatch('NOTIFICATION_CREATE', [
+                'actor_id' => $session->get_user_id(),
+                'message'  => sprintf(
+                    t('notification', 'notification_created_message'),
+                    $notification_label
+                )
+            ]);
 
             redirect_to(
                 url_for('/inspector/notification/index.php?notification_id=' . urlencode($notification_id))
