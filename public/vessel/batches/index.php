@@ -41,6 +41,7 @@ $sql = "
         b.success_rows,
         b.warning_rows,
         b.error_rows,
+        b.summary_note,
         b.started_at,
         b.finished_at,
         b.imported_at,
@@ -144,6 +145,7 @@ include(SHARED_PATH . '/topbar.php');
                             <th><?= h(t('vessel', 'success_rows')); ?></th>
                             <th><?= h(t('vessel', 'warning_rows')); ?></th>
                             <th><?= h(t('vessel', 'error_rows')); ?></th>
+                            <th><?= h(t('vessel', 'summary_note')); ?></th>
                             <th><?= h(t('vessel', 'started_at')); ?></th>
                             <th><?= h(t('vessel', 'finished_at')); ?></th>
                             <th><?= h(t('common', 'actions')); ?></th>
@@ -167,6 +169,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <td class="text-right"><?= number_format((int) ($batch['success_rows'] ?? 0)); ?></td>
                                 <td class="text-right"><?= number_format((int) ($batch['warning_rows'] ?? 0)); ?></td>
                                 <td class="text-right"><?= number_format((int) ($batch['error_rows'] ?? 0)); ?></td>
+                                <td><?= h($batch['summary_note'] ?: '-'); ?></td>
                                 <td><?= h($batch['started_at'] ?: '-'); ?></td>
                                 <td><?= h($batch['finished_at'] ?: '-'); ?></td>
                                 <td class="text-nowrap text-center">

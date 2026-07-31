@@ -94,6 +94,19 @@
 
     </li>
 
+  <hr class="sidebar-divider">
+
+  <div class="sidebar-heading">
+    <?php echo h(t('sidebar', 'section_communication')); ?>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/data_correction_message/index.php'); ?>">
+      <i class="fas fa-fw fa-comment-dots"></i>
+      <span><?php echo t('sidebar', 'menu_data_correction_message'); ?></span>
+    </a>
+  </li>
+
   <hr class="sidebar-divider d-none d-md-block">
 
   <div class="text-center d-none d-md-inline">

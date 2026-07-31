@@ -43,9 +43,14 @@ function dashboard_count_today($table, $date_column = 'created_at')
         return 0;
     }
 
+    $extra_where = '';
+    if ($table === 'notifications') {
+        $extra_where = " AND COALESCE(UPPER(notification_status), 'ACTIVE') <> 'CANCELLED'";
+    }
+
     $sql = "SELECT COUNT(*) AS total
             FROM {$table}
-            WHERE DATE({$date_column}) = CURDATE()";
+            WHERE DATE({$date_column}) = CURDATE(){$extra_where}";
 
     $stmt = $database->query($sql);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -75,6 +80,7 @@ function dashboard_finished_notifications_today()
     $sql = "SELECT COUNT(DISTINCT n.id) AS total
             FROM notifications n
             WHERE DATE(n.notification_date) = CURDATE()
+                            AND COALESCE(UPPER(n.notification_status), 'ACTIVE') <> 'CANCELLED'
               AND EXISTS (
                   SELECT 1
                   FROM notification_preliminary_weight pw
@@ -105,6 +111,7 @@ function dashboard_risk_notifications_today($risk_status)
     $sql = "SELECT COUNT(*) AS total
             FROM notifications
             WHERE risk_status = ?
+                            AND COALESCE(UPPER(notification_status), 'ACTIVE') <> 'CANCELLED'
               AND DATE(notification_date) = CURDATE()";
 
     $stmt = $database->prepare($sql);

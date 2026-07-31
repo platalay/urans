@@ -64,7 +64,8 @@ $sql_notification = "
     SELECT
         id,
         vessel_name,
-        license_no
+        registry_no,
+        notification_status
     FROM notifications
     WHERE id = :id
     LIMIT 1
@@ -78,6 +79,13 @@ $notification = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$notification) {
     $_SESSION['message'] = t('notification_port', 'notification_not_found');
     redirect_to(url_for('/inspector/notification/index.php'));
+}
+
+$notification_status = strtoupper((string) ($notification['notification_status'] ?? 'ACTIVE'));
+
+if ($notification_status === 'COMPLETED') {
+    $_SESSION['error'] = t('notification_port', 'cannot_modify_completed_notification');
+    redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $notification_id)));
 }
 
 /* =========================
@@ -102,6 +110,22 @@ $ref_ports = $stmt->fetchAll(PDO::FETCH_ASSOC);
    Update
 ========================= */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    $sql_guard = "
+        SELECT notification_status
+        FROM notifications
+        WHERE id = :id
+        LIMIT 1
+    ";
+    $stmt_guard = $database->prepare($sql_guard);
+    $stmt_guard->bindValue(':id', $notification_id, PDO::PARAM_INT);
+    $stmt_guard->execute();
+    $guard_status = strtoupper((string) ($stmt_guard->fetchColumn() ?? ''));
+
+    if ($guard_status === 'COMPLETED') {
+        $_SESSION['error'] = t('notification_port', 'cannot_modify_completed_notification');
+        redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $notification_id)));
+    }
 
     if (!csrf_verify()) {
         $errors[] = t('notification_port', 'invalid_csrf');
@@ -239,8 +263,8 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="col-md-4">
-                    <strong><?php echo h(t('notification_port', 'license_no')); ?>:</strong><br>
-                    <?php echo h($notification['license_no']); ?>
+                    <strong>เลขทะเบียนเรือ:</strong><br>
+                    <?php echo h($notification['registry_no']); ?>
                 </div>
             </div>
         </div>

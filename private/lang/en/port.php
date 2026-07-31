@@ -5,6 +5,7 @@ return [
     'reference_title' => 'Port Reference',
     'add_title' => 'Add Port',
     'edit_title' => 'Update Port',
+    'view_title' => 'Port Details',
     'empty_state' => 'No port records found.',
     'port_name' => 'Port Name',
     'port_name_th' => 'Port Name (TH)',
@@ -27,4 +28,6 @@ return [
     'created_success' => 'Port created successfully.',
     'updated_success' => 'Port updated successfully.',
     'deleted_success' => 'Port deleted successfully.',
+    'created_at' => 'Created At',
+    'updated_at' => 'Updated At',
 ];

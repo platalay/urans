@@ -1,4 +1,5 @@
 <?php
+
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
@@ -7,6 +8,86 @@ require_role(['inspector']);
 $page_title = t('preliminary_weight', 'add_title');
 
 $database = Database::connect();
+
+function preliminary_has_users_active_column(PDO $database): bool
+{
+    static $has_column = null;
+
+    if ($has_column !== null) {
+        return $has_column;
+    }
+
+    $stmt = $database->query("SHOW COLUMNS FROM users LIKE 'is_active'");
+    $has_column = (bool) $stmt->fetch(PDO::FETCH_ASSOC);
+
+    return $has_column;
+}
+
+function preliminary_normalize_id_array($values): array
+{
+    if (!is_array($values)) {
+        return [];
+    }
+
+    $normalized = [];
+
+    foreach ($values as $value) {
+        $id = (int) $value;
+
+        if ($id > 0) {
+            $normalized[] = $id;
+        }
+    }
+
+    return array_values(array_unique($normalized));
+}
+
+function preliminary_fetch_valid_importer_ids(PDO $database, array $ids): array
+{
+    if (empty($ids)) {
+        return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+    $sql = "
+        SELECT id
+        FROM ref_person
+        WHERE id IN ({$placeholders})
+          AND person_type = 'OPERATOR'
+          AND is_active = 1
+    ";
+
+    $stmt = $database->prepare($sql);
+    $stmt->execute($ids);
+
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+function preliminary_fetch_valid_assessor_ids(PDO $database, array $ids, bool $has_users_active): array
+{
+    if (empty($ids)) {
+        return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+    $sql = "
+        SELECT id
+        FROM users
+        WHERE id IN ({$placeholders})
+          AND role = 'inspector'
+    ";
+
+    if ($has_users_active) {
+        $sql .= ' AND is_active = 1';
+    }
+
+    $stmt = $database->prepare($sql);
+    $stmt->execute($ids);
+
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
 
 $notification_id = $_GET['notification_id'] ?? '';
 
@@ -18,14 +99,10 @@ $sql_notification = "
     SELECT
         n.*,
         vm.gross_tonnage_gt
-
     FROM notifications n
-
     LEFT JOIN vessel_master vm
         ON vm.id = n.vessel_master_id
-
     WHERE n.id = :notification_id
-
     LIMIT 1
 ";
 
@@ -39,17 +116,17 @@ if (!$notification) {
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
+$notification_status = strtoupper((string) ($notification['notification_status'] ?? 'ACTIVE'));
+
+if ($notification_status === 'COMPLETED') {
+    $_SESSION['error'] = t('preliminary_weight', 'cannot_modify_completed_notification');
+    redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $notification_id)));
+}
+
 $sql_existing_weight = "
-    SELECT
-        pw.*,
-        importer.full_name AS importer_name,
-        assessor.full_name AS assessor_name
-    FROM notification_preliminary_weight pw
-    LEFT JOIN ref_person importer
-        ON importer.id = pw.importer_person_id
-    LEFT JOIN ref_person assessor
-        ON assessor.id = pw.assessor_person_id
-    WHERE pw.notification_id = :notification_id
+    SELECT id
+    FROM notification_preliminary_weight
+    WHERE notification_id = :notification_id
     LIMIT 1
 ";
 
@@ -65,158 +142,294 @@ if ($existing_weight) {
     );
 }
 
-$errors = [];
+$users_has_active = preliminary_has_users_active_column($database);
 
-$sql_person = "
+$sql_importers = "
     SELECT
         id,
-        person_type,
         full_name
-
     FROM ref_person
-
-    WHERE is_active = 1
-
+    WHERE person_type = 'OPERATOR'
+      AND is_active = 1
     ORDER BY full_name ASC
 ";
 
-$stmt_person = $database->prepare($sql_person);
-$stmt_person->execute();
+$stmt_importers = $database->prepare($sql_importers);
+$stmt_importers->execute();
 
-$persons = $stmt_person->fetchAll();
+$importer_options = $stmt_importers->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+$sql_assessors = "
+    SELECT
+        id,
+        full_name
+    FROM users
+    WHERE role = 'inspector'
+";
+
+if ($users_has_active) {
+    $sql_assessors .= ' AND is_active = 1';
+}
+
+$sql_assessors .= ' ORDER BY full_name ASC';
+
+$stmt_assessors = $database->prepare($sql_assessors);
+$stmt_assessors->execute();
+
+$assessor_options = $stmt_assessors->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+$importer_name_map = [];
+$assessor_name_map = [];
+
+foreach ($importer_options as $importer_option) {
+    $importer_name_map[(int) $importer_option['id']] = $importer_option['full_name'];
+}
+
+foreach ($assessor_options as $assessor_option) {
+    $assessor_name_map[(int) $assessor_option['id']] = $assessor_option['full_name'];
+}
+
+$errors = [];
+
+$assessment_date = date('Y-m-d');
+$cc_weight_kg = '';
+$estimated_weight_kg = '';
+$remark = '';
+$selected_importer_ids = [];
+$selected_assessor_ids = [];
+
+$current_user_id = (int) $session->get_user_id();
+
+if (isset($assessor_name_map[$current_user_id])) {
+    $selected_assessor_ids = [$current_user_id];
+}
 
 if (is_post_request()) {
-
     if (!csrf_verify()) {
         $errors[] = t('preliminary_weight', 'invalid_csrf');
     }
 
-    $assessment_date = $_POST['assessment_date'] ?? '';
+    $assessment_date = trim((string) ($_POST['assessment_date'] ?? ''));
+    $cc_weight_kg = trim((string) ($_POST['cc_weight_kg'] ?? ''));
+    $estimated_weight_kg = trim((string) ($_POST['estimated_weight_kg'] ?? ''));
+    $remark = trim((string) ($_POST['remark'] ?? ''));
 
-    $importer_person_id =
-        $_POST['importer_person_id'] ?? '';
+    $raw_importer_ids = $_POST['importer_person_ids'] ?? [];
+    $raw_assessor_ids = $_POST['assessor_user_ids'] ?? [];
 
-    $assessor_person_id =
-        $_POST['assessor_person_id'] ?? '';
+    if (!is_array($raw_importer_ids)) {
+        $errors[] = t('preliminary_weight', 'invalid_importer_selection');
+    }
 
-    $cc_weight_kg =
-        $_POST['cc_weight_kg'] ?? '';
+    if (!is_array($raw_assessor_ids)) {
+        $errors[] = t('preliminary_weight', 'invalid_assessor_selection');
+    }
 
-    $estimated_weight_kg =
-        $_POST['estimated_weight_kg'] ?? '';
+    $selected_importer_ids = preliminary_normalize_id_array($raw_importer_ids);
+    $selected_assessor_ids = preliminary_normalize_id_array($raw_assessor_ids);
 
-    $remark =
-        $_POST['remark'] ?? '';
+    if (empty($selected_importer_ids)) {
+        $errors[] = t('preliminary_weight', 'importer_required');
+    }
 
-    $excess_weight_kg = 0;
-    $excess_percent = 0;
+    if (empty($selected_assessor_ids)) {
+        $errors[] = t('preliminary_weight', 'assessor_required');
+    }
 
-    if (
-        is_numeric($cc_weight_kg) &&
-        is_numeric($estimated_weight_kg)
-    ) {
+    if ($assessment_date === '') {
+        $errors[] = t('preliminary_weight', 'assessment_date_required');
+    } else {
+        $parsed_date = DateTime::createFromFormat('Y-m-d', $assessment_date);
 
-        $excess_weight_kg =
-            $estimated_weight_kg - $cc_weight_kg;
-
-        if ($cc_weight_kg > 0) {
-
-            $excess_percent =
-                ($excess_weight_kg / $cc_weight_kg) * 100;
+        if (!$parsed_date || $parsed_date->format('Y-m-d') !== $assessment_date) {
+            $errors[] = t('preliminary_weight', 'assessment_date_invalid');
         }
     }
 
-    $sql_insert = "
-        INSERT INTO notification_preliminary_weight (
-            notification_id,
-            assessment_date,
-            importer_person_id,
-            assessor_person_id,
-            cc_weight_kg,
-            estimated_weight_kg,
-            excess_weight_kg,
-            excess_percent,
-            remark,
-            created_by,
-            created_ip
-        ) VALUES (
-            :notification_id,
-            :assessment_date,
-            :importer_person_id,
-            :assessor_person_id,
-            :cc_weight_kg,
-            :estimated_weight_kg,
-            :excess_weight_kg,
-            :excess_percent,
-            :remark,
-            :created_by,
-            :created_ip
-        )
-    ";
+    if ($cc_weight_kg === '' || !is_numeric($cc_weight_kg)) {
+        $errors[] = t('preliminary_weight', 'cc_weight_invalid');
+    }
 
-    $stmt_insert = $database->prepare($sql_insert);
+    if ($estimated_weight_kg === '' || !is_numeric($estimated_weight_kg)) {
+        $errors[] = t('preliminary_weight', 'estimated_weight_invalid');
+    }
 
-    $stmt_insert->bindValue(
-        ':notification_id',
-        $notification_id
+    $cc_weight_value = is_numeric($cc_weight_kg) ? (float) $cc_weight_kg : 0.0;
+    $estimated_weight_value = is_numeric($estimated_weight_kg) ? (float) $estimated_weight_kg : 0.0;
+
+    if ($cc_weight_value < 0) {
+        $errors[] = t('preliminary_weight', 'cc_weight_invalid');
+    }
+
+    if ($estimated_weight_value < 0) {
+        $errors[] = t('preliminary_weight', 'estimated_weight_invalid');
+    }
+
+    $valid_importer_ids = preliminary_fetch_valid_importer_ids($database, $selected_importer_ids);
+    $valid_assessor_ids = preliminary_fetch_valid_assessor_ids(
+        $database,
+        $selected_assessor_ids,
+        $users_has_active
     );
 
-    $stmt_insert->bindValue(
-        ':assessment_date',
-        $assessment_date
-    );
+    if (count($valid_importer_ids) !== count($selected_importer_ids)) {
+        $errors[] = t('preliminary_weight', 'invalid_importer_selection');
+    }
 
-    $stmt_insert->bindValue(
-        ':importer_person_id',
-        $importer_person_id
-    );
+    if (count($valid_assessor_ids) !== count($selected_assessor_ids)) {
+        $errors[] = t('preliminary_weight', 'invalid_assessor_selection');
+    }
 
-    $stmt_insert->bindValue(
-        ':assessor_person_id',
-        $assessor_person_id
-    );
+    $selected_importer_ids = $valid_importer_ids;
+    $selected_assessor_ids = $valid_assessor_ids;
 
-    $stmt_insert->bindValue(
-        ':cc_weight_kg',
-        $cc_weight_kg
-    );
+    if (empty($errors)) {
+        $excess_weight_kg = $estimated_weight_value - $cc_weight_value;
+        $excess_percent = 0;
 
-    $stmt_insert->bindValue(
-        ':estimated_weight_kg',
-        $estimated_weight_kg
-    );
+        if ($estimated_weight_value > 0) {
+            $excess_percent = ($excess_weight_kg / $estimated_weight_value) * 100;
+        }
 
-    $stmt_insert->bindValue(
-        ':excess_weight_kg',
-        $excess_weight_kg
-    );
+        try {
+            $database->beginTransaction();
 
-    $stmt_insert->bindValue(
-        ':excess_percent',
-        $excess_percent
-    );
+            $sql_guard = "
+                SELECT notification_status
+                FROM notifications
+                WHERE id = :notification_id
+                LIMIT 1
+            ";
+            $stmt_guard = $database->prepare($sql_guard);
+            $stmt_guard->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+            $stmt_guard->execute();
 
-    $stmt_insert->bindValue(
-        ':remark',
-        $remark
-    );
+            $guard_status = strtoupper((string) ($stmt_guard->fetchColumn() ?? ''));
+            if ($guard_status === 'COMPLETED') {
+                $database->rollBack();
+                $_SESSION['error'] = t('preliminary_weight', 'cannot_modify_completed_notification');
+                redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $notification_id)));
+                exit;
+            }
 
-    $stmt_insert->bindValue(
-        ':created_by',
-        $session->get_user_id()
-    );
+            $sql_insert = "
+                INSERT INTO notification_preliminary_weight (
+                    notification_id,
+                    assessment_date,
+                    cc_weight_kg,
+                    estimated_weight_kg,
+                    excess_weight_kg,
+                    excess_percent,
+                    remark,
+                    created_by,
+                    created_ip
+                ) VALUES (
+                    :notification_id,
+                    :assessment_date,
+                    :cc_weight_kg,
+                    :estimated_weight_kg,
+                    :excess_weight_kg,
+                    :excess_percent,
+                    :remark,
+                    :created_by,
+                    :created_ip
+                )
+            ";
 
-    $stmt_insert->bindValue(
-        ':created_ip',
-        $_SERVER['REMOTE_ADDR']
-    );
+            $stmt_insert = $database->prepare($sql_insert);
+            $stmt_insert->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+            $stmt_insert->bindValue(':assessment_date', $assessment_date, PDO::PARAM_STR);
+            $stmt_insert->bindValue(':cc_weight_kg', $cc_weight_value);
+            $stmt_insert->bindValue(':estimated_weight_kg', $estimated_weight_value);
+            $stmt_insert->bindValue(':excess_weight_kg', $excess_weight_kg);
+            $stmt_insert->bindValue(':excess_percent', $excess_percent);
+            $stmt_insert->bindValue(':remark', $remark, PDO::PARAM_STR);
+            $stmt_insert->bindValue(':created_by', $session->get_user_id(), PDO::PARAM_INT);
+            $stmt_insert->bindValue(':created_ip', $_SERVER['REMOTE_ADDR'] ?? '', PDO::PARAM_STR);
+            $stmt_insert->execute();
 
-    $stmt_insert->execute();
+            $preliminary_weight_id = (int) $database->lastInsertId();
 
-    redirect_to(
-        url_for('/inspector/preliminary_weight/index.php')
-    );
+            $sql_insert_importer = "
+                INSERT INTO notification_preliminary_weight_importers (
+                    notification_preliminary_weight_id,
+                    person_id,
+                    created_at
+                ) VALUES (
+                    :preliminary_weight_id,
+                    :person_id,
+                    NOW()
+                )
+            ";
+
+            $stmt_insert_importer = $database->prepare($sql_insert_importer);
+
+            foreach ($selected_importer_ids as $importer_id) {
+                $stmt_insert_importer->bindValue(':preliminary_weight_id', $preliminary_weight_id, PDO::PARAM_INT);
+                $stmt_insert_importer->bindValue(':person_id', $importer_id, PDO::PARAM_INT);
+                $stmt_insert_importer->execute();
+            }
+
+            $sql_insert_assessor = "
+                INSERT INTO notification_preliminary_weight_assessors (
+                    notification_preliminary_weight_id,
+                    user_id,
+                    created_at
+                ) VALUES (
+                    :preliminary_weight_id,
+                    :user_id,
+                    NOW()
+                )
+            ";
+
+            $stmt_insert_assessor = $database->prepare($sql_insert_assessor);
+
+            foreach ($selected_assessor_ids as $assessor_id) {
+                $stmt_insert_assessor->bindValue(':preliminary_weight_id', $preliminary_weight_id, PDO::PARAM_INT);
+                $stmt_insert_assessor->bindValue(':user_id', $assessor_id, PDO::PARAM_INT);
+                $stmt_insert_assessor->execute();
+            }
+
+            $database->commit();
+
+            redirect_to(
+                url_for('/inspector/preliminary_weight/index.php')
+            );
+        } catch (Throwable $exception) {
+            if ($database->inTransaction()) {
+                $database->rollBack();
+            }
+
+            $errors[] = $exception->getMessage();
+        }
+    }
 }
+
+$selected_importers_for_ui = [];
+$selected_assessors_for_ui = [];
+
+foreach ($selected_importer_ids as $selected_importer_id) {
+    if (isset($importer_name_map[$selected_importer_id])) {
+        $selected_importers_for_ui[] = [
+            'id' => $selected_importer_id,
+            'full_name' => $importer_name_map[$selected_importer_id],
+        ];
+    }
+}
+
+foreach ($selected_assessor_ids as $selected_assessor_id) {
+    if (isset($assessor_name_map[$selected_assessor_id])) {
+        $selected_assessors_for_ui[] = [
+            'id' => $selected_assessor_id,
+            'full_name' => $assessor_name_map[$selected_assessor_id],
+        ];
+    }
+}
+
+$importer_options_json = json_encode($importer_options, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$assessor_options_json = json_encode($assessor_options, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$selected_importers_json = json_encode($selected_importers_for_ui, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$selected_assessors_json = json_encode($selected_assessors_for_ui, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
@@ -241,6 +454,8 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="card-body">
 
+            <?php echo display_errors($errors); ?>
+
             <form action="" method="post">
 
                 <?php echo csrf_field(); ?>
@@ -264,11 +479,11 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="form-group">
-                    <label><?php echo h(t('preliminary_weight', 'license_no')); ?></label>
+                      <label>เลขทะเบียนเรือ</label>
 
                     <input type="text"
                            class="form-control"
-                           value="<?php echo h($notification['license_no']); ?>"
+                          value="<?php echo h($notification['registry_no']); ?>"
                            readonly>
                 </div>
 
@@ -278,34 +493,39 @@ include(SHARED_PATH . '/topbar.php');
                     <input type="date"
                            name="assessment_date"
                            class="form-control"
-                           value="<?php echo date('Y-m-d'); ?>">
+                           value="<?php echo h($assessment_date); ?>">
                 </div>
 
                 <div class="form-group">
 
                     <label><?php echo h(t('preliminary_weight', 'importer')); ?></label>
 
-                    <input type="text"
-                           id="importer_name"
-                           class="form-control"
-                           list="importer_list"
-                           placeholder="<?php echo h(t('preliminary_weight', 'search_importer')); ?>">
+                    <div class="input-group">
+                        <input type="text"
+                               id="importer_name"
+                               class="form-control"
+                               list="importer_list"
+                               placeholder="<?php echo h(t('preliminary_weight', 'search_importer')); ?>">
 
-                    <datalist id="importer_list">
+                        <datalist id="importer_list">
+                            <?php foreach ($importer_options as $importer_option) { ?>
+                                <option value="<?php echo h($importer_option['full_name']); ?>"></option>
+                            <?php } ?>
+                        </datalist>
 
-                        <?php foreach ($persons as $person) { ?>
+                        <div class="input-group-append">
+                            <button type="button" class="btn btn-outline-primary" id="add_importer_btn">
+                                <?php echo h(t('preliminary_weight', 'add_selected')); ?>
+                            </button>
+                        </div>
+                    </div>
 
-                            <option
-                                value="<?php echo h($person['full_name']); ?>">
-                            </option>
+                    <small class="form-text text-muted mb-2">
+                        <?php echo h(t('preliminary_weight', 'selected_importers')); ?>
+                    </small>
 
-                        <?php } ?>
-
-                    </datalist>
-
-                    <input type="hidden"
-                           name="importer_person_id"
-                           id="importer_person_id">
+                    <div id="selected_importers_badges" class="mb-2"></div>
+                    <div id="selected_importers_inputs"></div>
 
                 </div>
 
@@ -313,27 +533,32 @@ include(SHARED_PATH . '/topbar.php');
 
                     <label><?php echo h(t('preliminary_weight', 'assessor')); ?></label>
 
-                    <input type="text"
-                           id="assessor_name"
-                           class="form-control"
-                           list="assessor_list"
-                           placeholder="<?php echo h(t('preliminary_weight', 'search_assessor')); ?>">
+                    <div class="input-group">
+                        <input type="text"
+                               id="assessor_name"
+                               class="form-control"
+                               list="assessor_list"
+                               placeholder="<?php echo h(t('preliminary_weight', 'search_assessor')); ?>">
 
-                    <datalist id="assessor_list">
+                        <datalist id="assessor_list">
+                            <?php foreach ($assessor_options as $assessor_option) { ?>
+                                <option value="<?php echo h($assessor_option['full_name']); ?>"></option>
+                            <?php } ?>
+                        </datalist>
 
-                        <?php foreach ($persons as $person) { ?>
+                        <div class="input-group-append">
+                            <button type="button" class="btn btn-outline-primary" id="add_assessor_btn">
+                                <?php echo h(t('preliminary_weight', 'add_selected')); ?>
+                            </button>
+                        </div>
+                    </div>
 
-                            <option
-                                value="<?php echo h($person['full_name']); ?>">
-                            </option>
+                    <small class="form-text text-muted mb-2">
+                        <?php echo h(t('preliminary_weight', 'selected_assessors')); ?>
+                    </small>
 
-                        <?php } ?>
-
-                    </datalist>
-
-                    <input type="hidden"
-                           name="assessor_person_id"
-                           id="assessor_person_id">
+                    <div id="selected_assessors_badges" class="mb-2"></div>
+                    <div id="selected_assessors_inputs"></div>
 
                 </div>
 
@@ -343,8 +568,10 @@ include(SHARED_PATH . '/topbar.php');
 
                     <input type="number"
                            step="0.01"
+                           min="0"
                            name="cc_weight_kg"
-                           class="form-control">
+                           class="form-control"
+                           value="<?php echo h($cc_weight_kg); ?>">
 
                 </div>
 
@@ -354,8 +581,10 @@ include(SHARED_PATH . '/topbar.php');
 
                     <input type="number"
                            step="0.01"
+                           min="0"
                            name="estimated_weight_kg"
-                           class="form-control">
+                           class="form-control"
+                           value="<?php echo h($estimated_weight_kg); ?>">
 
                 </div>
 
@@ -365,7 +594,7 @@ include(SHARED_PATH . '/topbar.php');
 
                     <textarea name="remark"
                               class="form-control"
-                              rows="3"></textarea>
+                              rows="3"><?php echo h($remark); ?></textarea>
 
                 </div>
 
@@ -397,47 +626,141 @@ include(SHARED_PATH . '/footer_script.php');
 ?>
 
 <script>
+const importerOptions = <?php echo $importer_options_json ?: '[]'; ?>;
+const assessorOptions = <?php echo $assessor_options_json ?: '[]'; ?>;
 
-const persons =
-<?php echo json_encode($persons, JSON_UNESCAPED_UNICODE); ?>;
+const selectedImporters = <?php echo $selected_importers_json ?: '[]'; ?>;
+const selectedAssessors = <?php echo $selected_assessors_json ?: '[]'; ?>;
 
-function setupPersonAutoFill(
-    inputId,
-    hiddenId
-) {
+function initMultiSelector(config) {
+    const input = document.getElementById(config.inputId);
+    const addButton = document.getElementById(config.addButtonId);
+    const badgesContainer = document.getElementById(config.badgesContainerId);
+    const inputsContainer = document.getElementById(config.inputsContainerId);
 
-    $('#' + inputId).on('change', function () {
+    const byName = {};
+    const byId = {};
 
-        let value = $(this).val();
-
-        let found = persons.find(function (p) {
-
-            return p.full_name === value;
-
-        });
-
-        if (found) {
-
-            $('#' + hiddenId).val(found.id);
-
-        } else {
-
-            $('#' + hiddenId).val('');
-
-        }
-
+    config.options.forEach(function (item) {
+        byName[(item.full_name || '').trim()] = item;
+        byId[Number(item.id)] = item;
     });
 
+    let selectedIds = [];
+
+    (config.initialSelected || []).forEach(function (item) {
+        const id = Number(item.id);
+
+        if (id > 0 && byId[id]) {
+            selectedIds.push(id);
+        }
+    });
+
+    selectedIds = Array.from(new Set(selectedIds));
+
+    function render() {
+        badgesContainer.innerHTML = '';
+        inputsContainer.innerHTML = '';
+
+        if (selectedIds.length === 0) {
+            const empty = document.createElement('span');
+            empty.className = 'text-muted small';
+            empty.textContent = config.emptyText;
+            badgesContainer.appendChild(empty);
+            return;
+        }
+
+        selectedIds.forEach(function (id) {
+            const item = byId[id];
+
+            if (!item) {
+                return;
+            }
+
+            const badge = document.createElement('span');
+            badge.className = 'badge badge-info mr-2 mb-2';
+            badge.textContent = item.full_name + ' ';
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-sm btn-link text-white p-0 ml-1 align-baseline';
+            remove.setAttribute('aria-label', config.removeText);
+            remove.innerHTML = '&times;';
+            remove.addEventListener('click', function () {
+                selectedIds = selectedIds.filter(function (selectedId) {
+                    return selectedId !== id;
+                });
+                render();
+            });
+
+            badge.appendChild(remove);
+            badgesContainer.appendChild(badge);
+
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = config.inputName;
+            hidden.value = String(id);
+            inputsContainer.appendChild(hidden);
+        });
+    }
+
+    function addFromInput() {
+        const name = input.value.trim();
+
+        if (name === '') {
+            return;
+        }
+
+        const found = byName[name];
+
+        if (!found) {
+            input.value = '';
+            return;
+        }
+
+        const id = Number(found.id);
+
+        if (!selectedIds.includes(id)) {
+            selectedIds.push(id);
+        }
+
+        input.value = '';
+        render();
+    }
+
+    addButton.addEventListener('click', addFromInput);
+
+    input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            addFromInput();
+        }
+    });
+
+    render();
 }
 
-setupPersonAutoFill(
-    'importer_name',
-    'importer_person_id'
-);
+initMultiSelector({
+    inputId: 'importer_name',
+    addButtonId: 'add_importer_btn',
+    badgesContainerId: 'selected_importers_badges',
+    inputsContainerId: 'selected_importers_inputs',
+    options: importerOptions,
+    initialSelected: selectedImporters,
+    inputName: 'importer_person_ids[]',
+    emptyText: <?php echo json_encode(t('preliminary_weight', 'no_importers_selected'), JSON_UNESCAPED_UNICODE); ?>,
+    removeText: <?php echo json_encode(t('common', 'delete'), JSON_UNESCAPED_UNICODE); ?>
+});
 
-setupPersonAutoFill(
-    'assessor_name',
-    'assessor_person_id'
-);
-
+initMultiSelector({
+    inputId: 'assessor_name',
+    addButtonId: 'add_assessor_btn',
+    badgesContainerId: 'selected_assessors_badges',
+    inputsContainerId: 'selected_assessors_inputs',
+    options: assessorOptions,
+    initialSelected: selectedAssessors,
+    inputName: 'assessor_user_ids[]',
+    emptyText: <?php echo json_encode(t('preliminary_weight', 'no_assessors_selected'), JSON_UNESCAPED_UNICODE); ?>,
+    removeText: <?php echo json_encode(t('common', 'delete'), JSON_UNESCAPED_UNICODE); ?>
+});
 </script>

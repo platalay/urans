@@ -405,7 +405,7 @@ if (!empty($preliminary_weight)) {
 $seed_source =
     (string)$notification['id'] . '|' .
     (string)$notification['vessel_name'] . '|' .
-    (string)$notification['license_no'] . '|' .
+    (string)$notification['registry_no'] . '|' .
     (string)$notification['notification_date'];
 
 mt_srand(abs(crc32($seed_source)));
@@ -521,7 +521,7 @@ $feature_summary = [
     t('risk', 'feature_port_count') => $total_ports,
     t('risk', 'feature_weight_difference') => number_format($excess_percent, 2) . ' %',
     t('risk', 'feature_activity_type') => risk_result_activity_label((string) $notification['activity_type']),
-    t('risk', 'license_no') => $notification['license_no'],
+    'เลขทะเบียนเรือ / Registry No.' => $notification['registry_no'],
     t('risk', 'feature_prototype_ml_score') => $ml_score . ' / 100'
 ];
 
@@ -617,8 +617,8 @@ include(SHARED_PATH . '/topbar.php');
                     </tr>
 
                     <tr>
-                        <th><?php echo h(t('notification', 'license_no')); ?></th>
-                        <td><?php echo h($notification['license_no']); ?></td>
+                        <th>เลขทะเบียนเรือ / Registry No.</th>
+                        <td><?php echo h($notification['registry_no']); ?></td>
 
                         <th><?php echo h(t('notification', 'activity_type')); ?></th>
                         <td><?php echo h(risk_result_activity_label((string) $notification['activity_type'])); ?></td>

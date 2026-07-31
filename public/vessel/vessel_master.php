@@ -3,7 +3,10 @@ define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_login();
-require_roles(['superuser', 'admin', 'liaison', 'neighboring']);
+require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring']);
+
+$current_role = (string) ($session->role ?? '');
+$can_manage = in_array($current_role, ['superuser', 'admin'], true);
 
 $page_title = t('vessel', 'menu_vessel_master');
 $show_top_search = false;
@@ -15,7 +18,8 @@ $extra_css = [
 
 $extra_js = [
     url_for('/assets/datatables/jquery.dataTables.min.js'),
-    url_for('/assets/datatables/dataTables.bootstrap4.min.js')
+    url_for('/assets/datatables/dataTables.bootstrap4.min.js'),
+    url_for('/assets/sweetalert2/sweetalert2.all.min.js')
 ];
 
 $database = Database::connect();
@@ -39,6 +43,7 @@ $sql = "
         created_at,
         updated_at
     FROM vessel_master
+    WHERE deleted_at IS NULL
     ORDER BY id DESC
 ";
 
@@ -86,6 +91,13 @@ include(SHARED_PATH . '/topbar.php');
                 <?= h(t('vessel', 'vessel_master_description')); ?>
             </p>
         </div>
+
+        <?php if ($can_manage) { ?>
+            <a href="<?= url_for('/vessel/add.php'); ?>" class="btn btn-sm btn-primary shadow-sm">
+                <i class="fas fa-plus fa-sm text-white-50"></i>
+                <?= h(t('port', 'add_new')); ?>
+            </a>
+        <?php } ?>
     </div>
 
     <div class="card shadow mb-4">
@@ -123,6 +135,7 @@ include(SHARED_PATH . '/topbar.php');
                             <th><?= h(t('vessel', 'last_seen_batch')); ?></th>
                             <th><?= h(t('vessel', 'last_seen_at')); ?></th>
                             <th><?= h(t('vessel', 'updated_at')); ?></th>
+                            <th><?= h(t('common', 'actions')); ?></th>
                         </tr>
                     </thead>
 
@@ -150,6 +163,31 @@ include(SHARED_PATH . '/topbar.php');
                                 <td><?php echo h($vessel['last_seen_batch_id']); ?></td>
                                 <td><?php echo h($vessel['last_seen_at']); ?></td>
                                 <td><?php echo h($vessel['updated_at']); ?></td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="<?= h(t('common', 'actions')); ?>">
+                                        <a href="<?= url_for('/vessel/view.php?id=' . urlencode((string) $vessel['id'])); ?>"
+                                           class="btn btn-outline-info"
+                                           title="<?= h(t('common', 'view')); ?>">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+
+                                        <?php if ($can_manage) { ?>
+                                            <a href="<?= url_for('/vessel/edit.php?id=' . urlencode((string) $vessel['id'])); ?>"
+                                               class="btn btn-outline-warning"
+                                               title="<?= h(t('common', 'edit')); ?>">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+
+                                            <form method="post" action="<?= url_for('/vessel/delete.php'); ?>" class="d-inline">
+                                                <?= csrf_field(); ?>
+                                                <input type="hidden" name="id" value="<?= h((string) $vessel['id']); ?>">
+                                                <button type="button" class="btn btn-outline-danger btn-delete-vessel" title="<?= h(t('common', 'delete')); ?>">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        <?php } ?>
+                                    </div>
+                                </td>
                             </tr>
                         <?php } ?>
                     </tbody>
@@ -168,6 +206,18 @@ include(SHARED_PATH . '/topbar.php');
 include(SHARED_PATH . '/footer.php');
 include(SHARED_PATH . '/footer_script.php');
 ?>
+
+<?php if (!empty($_SESSION['success_message'])) { ?>
+<script>
+Swal.fire({
+    icon: 'success',
+    title: '<?= h(t('port', 'success_title')); ?>',
+    html: '<?= h($_SESSION['success_message']); ?>',
+    confirmButtonText: '<?= h(t('port', 'success_confirm')); ?>'
+});
+</script>
+<?php unset($_SESSION['success_message']); ?>
+<?php } ?>
 
 <script>
 $(document).ready(function () {
@@ -188,6 +238,27 @@ $(document).ready(function () {
                 previous: "<?= t('datatable', 'previous'); ?>"
             }
         }
+    });
+
+    $('.btn-delete-vessel').on('click', function (e) {
+        e.preventDefault();
+
+        const form = $(this).closest('form');
+
+        Swal.fire({
+            title: "<?= h(t('vessel', 'delete_confirm_title')); ?>",
+            html: "<?= h(t('vessel', 'delete_confirm_text')); ?>",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: "<?= h(t('vessel', 'delete_confirm_button')); ?>",
+            cancelButtonText: "<?= h(t('common', 'cancel')); ?>"
+        }).then((result) => {
+            if (result.isConfirmed) {
+                form.submit();
+            }
+        });
     });
 });
 </script>

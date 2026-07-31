@@ -69,33 +69,135 @@ $stmt_species->execute([
 
 $species_rows = $stmt_species->fetchAll();
 
-/* Workflow status */
-$sql_status = "
+/* Preliminary weight details for modal */
+$sql_weight_details = "
     SELECT
-        EXISTS (
-            SELECT 1
-            FROM notification_preliminary_weight pw
-            WHERE pw.notification_id = :weight_notification_id
-        ) AS has_weight,
-
-        EXISTS (
-            SELECT 1
-            FROM notification_port np
-            WHERE np.notification_id = :port_notification_id
-        ) AS has_port
+        npw.id,
+        npw.assessment_date,
+        npw.cc_weight_kg,
+        npw.estimated_weight_kg,
+        npw.excess_weight_kg,
+        npw.excess_percent,
+        npw.remark,
+        importers.importer_names,
+        assessors.assessor_names
+    FROM notification_preliminary_weight npw
+    LEFT JOIN (
+        SELECT
+            npi.notification_preliminary_weight_id,
+            GROUP_CONCAT(DISTINCT rp.full_name ORDER BY rp.full_name SEPARATOR '|||') AS importer_names
+        FROM notification_preliminary_weight_importers npi
+        INNER JOIN ref_person rp
+            ON rp.id = npi.person_id
+        GROUP BY npi.notification_preliminary_weight_id
+    ) importers
+        ON importers.notification_preliminary_weight_id = npw.id
+    LEFT JOIN (
+        SELECT
+            npa.notification_preliminary_weight_id,
+            GROUP_CONCAT(DISTINCT u.full_name ORDER BY u.full_name SEPARATOR '|||') AS assessor_names
+        FROM notification_preliminary_weight_assessors npa
+        INNER JOIN users u
+            ON u.id = npa.user_id
+        GROUP BY npa.notification_preliminary_weight_id
+    ) assessors
+        ON assessors.notification_preliminary_weight_id = npw.id
+    WHERE npw.notification_id = :notification_id
+    ORDER BY npw.id ASC
 ";
 
-$stmt_status = $database->prepare($sql_status);
-$stmt_status->execute([
-    ':weight_notification_id' => $id,
-    ':port_notification_id' => $id
+$stmt_weight_details = $database->prepare($sql_weight_details);
+$stmt_weight_details->execute([
+    ':notification_id' => $id
 ]);
 
-$status = $stmt_status->fetch();
+$weight_rows = $stmt_weight_details->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-$has_weight = (int)($status['has_weight'] ?? 0) === 1;
-$has_port = (int)($status['has_port'] ?? 0) === 1;
+/* Notification port details for modal */
+$sql_port_details = "
+    SELECT
+        np.id,
+        np.port_order,
+        np.arrival_date,
+        np.arrival_time,
+        np.unloading_date,
+        np.unloading_time,
+        np.remark,
+        rp.port_name_th,
+        rp.port_name_en,
+        rp.license_no AS port_license_no,
+        rp.province
+    FROM notification_port np
+    LEFT JOIN ref_port rp
+        ON rp.id = np.port_id
+    WHERE np.notification_id = :notification_id
+    ORDER BY np.port_order ASC, np.id ASC
+";
+
+$stmt_port_details = $database->prepare($sql_port_details);
+$stmt_port_details->execute([
+    ':notification_id' => $id
+]);
+
+$port_rows = $stmt_port_details->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+$sql_tc = "
+    SELECT
+        tc.id,
+        tc.notification_id,
+        tc.notification_port_id,
+        tc.control_date,
+        tc.control_start_time,
+        tc.control_end_time,
+        tc.control_status,
+        tc.unloading_status,
+        tc.actual_weight_kg,
+        tc.estimated_weight_kg,
+        COALESCE(ap.port_name_th, ap.port_name_en, tc.port_name_snapshot, tc.port_raw_text) AS actual_port_name,
+        importers.importer_names,
+        inspectors.inspector_names
+    FROM transhipment_controls tc
+    LEFT JOIN ref_port ap
+        ON ap.id = tc.port_id
+    LEFT JOIN (
+        SELECT
+            tci.transhipment_control_id,
+            GROUP_CONCAT(DISTINCT COALESCE(rp.full_name, tci.importer_name_snapshot) ORDER BY COALESCE(rp.full_name, tci.importer_name_snapshot) SEPARATOR ', ') AS importer_names
+        FROM transhipment_control_importers tci
+        LEFT JOIN ref_person rp
+            ON rp.id = tci.person_id
+        WHERE tci.is_active = 1
+        GROUP BY tci.transhipment_control_id
+    ) importers
+        ON importers.transhipment_control_id = tc.id
+    LEFT JOIN (
+        SELECT
+            tcs.transhipment_control_id,
+            GROUP_CONCAT(DISTINCT COALESCE(u.full_name, tcs.inspector_name_snapshot) ORDER BY COALESCE(u.full_name, tcs.inspector_name_snapshot) SEPARATOR ', ') AS inspector_names
+        FROM transhipment_control_inspectors tcs
+        LEFT JOIN users u
+            ON u.id = tcs.user_id
+        WHERE tcs.is_active = 1
+        GROUP BY tcs.transhipment_control_id
+    ) inspectors
+        ON inspectors.transhipment_control_id = tc.id
+    WHERE tc.notification_id = :notification_id
+    ORDER BY tc.id DESC
+";
+
+$stmt_tc = $database->prepare($sql_tc);
+$stmt_tc->execute([
+    ':notification_id' => $id
+]);
+
+$transhipment_controls = $stmt_tc->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+$has_weight = !empty($weight_rows);
+$has_port = !empty($port_rows);
 $is_complete = $has_weight && $has_port;
+
+$notification_status = strtoupper((string) ($notification['notification_status'] ?? 'ACTIVE'));
+$can_add_transhipment_control = in_array($notification_status, ['ACTIVE'], true);
 
 include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
@@ -103,6 +205,16 @@ include(SHARED_PATH . '/topbar.php');
 ?>
 
 <div class="container-fluid">
+
+    <?php if (!empty($_SESSION['success'])) { ?>
+        <div class="alert alert-success"><?php echo h((string) $_SESSION['success']); ?></div>
+        <?php unset($_SESSION['success']); ?>
+    <?php } ?>
+
+    <?php if (!empty($_SESSION['error'])) { ?>
+        <div class="alert alert-danger"><?php echo h((string) $_SESSION['error']); ?></div>
+        <?php unset($_SESSION['error']); ?>
+    <?php } ?>
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
 
@@ -138,10 +250,10 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="form-group col-md-3">
-                    <label><?php echo t('notification', 'license'); ?></label>
+                      <label>เลขทะเบียนเรือ / Registry No.</label>
                     <input type="text"
                            class="form-control"
-                           value="<?php echo h($notification['license_no']); ?>"
+                          value="<?php echo h($notification['registry_no']); ?>"
                            readonly>
                 </div>
 
@@ -286,12 +398,20 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="form-group col-md-3">
                     <label><?php echo t('notification', 'weight'); ?></label><br>
                     <?php if ($has_weight) { ?>
-                        <span class="badge badge-success">
+                        <span class="badge badge-success"
+                              style="cursor:pointer;"
+                              title="<?php echo h(t('notification', 'click_to_view_detail')); ?>"
+                              data-toggle="modal"
+                              data-target="#weightDetailModal">
                             <i class="fas fa-check-circle"></i>
                             <?php echo t('notification', 'done'); ?>
                         </span>
                     <?php } else { ?>
-                        <span class="badge badge-secondary">
+                        <span class="badge badge-secondary"
+                              style="cursor:pointer;"
+                              title="<?php echo h(t('notification', 'click_to_view_detail')); ?>"
+                              data-toggle="modal"
+                              data-target="#weightDetailModal">
                             <i class="fas fa-clock"></i>
                             <?php echo t('notification', 'pending'); ?>
                         </span>
@@ -301,12 +421,20 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="form-group col-md-3">
                     <label><?php echo t('notification', 'port'); ?></label><br>
                     <?php if ($has_port) { ?>
-                        <span class="badge badge-success">
+                        <span class="badge badge-success"
+                              style="cursor:pointer;"
+                              title="<?php echo h(t('notification', 'click_to_view_detail')); ?>"
+                              data-toggle="modal"
+                              data-target="#portDetailModal">
                             <i class="fas fa-check-circle"></i>
                             <?php echo t('notification', 'done'); ?>
                         </span>
                     <?php } else { ?>
-                        <span class="badge badge-secondary">
+                        <span class="badge badge-secondary"
+                              style="cursor:pointer;"
+                              title="<?php echo h(t('notification', 'click_to_view_detail')); ?>"
+                              data-toggle="modal"
+                              data-target="#portDetailModal">
                             <i class="fas fa-clock"></i>
                             <?php echo t('notification', 'pending'); ?>
                         </span>
@@ -380,6 +508,89 @@ include(SHARED_PATH . '/topbar.php');
 
     </div>
 
+    <div class="card shadow mb-4">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <?php echo h(t('transhipment_controls', 'section_title_in_notification')); ?>
+            </h6>
+
+            <?php if ($can_add_transhipment_control) { ?>
+                <a href="<?php echo url_for('/transhipment_controls/create.php?notification_id=' . urlencode((string) $id) . '&return_to=notification_view'); ?>"
+                   class="btn btn-primary btn-sm">
+                    <i class="fas fa-plus fa-sm text-white-50"></i>
+                    <?php echo h(t('transhipment_controls', 'add_transhipment_control')); ?>
+                </a>
+            <?php } ?>
+        </div>
+
+        <div class="card-body">
+            <?php if (!$can_add_transhipment_control) { ?>
+                <div class="alert alert-warning">
+                    <?php echo h(t('transhipment_controls', 'notification_not_allowed_add')); ?>
+                </div>
+            <?php } ?>
+
+            <?php if (empty($transhipment_controls)) { ?>
+                <div class="alert alert-secondary mb-0">
+                    <?php echo h(t('transhipment_controls', 'no_transhipment_controls')); ?>
+                </div>
+            <?php } else { ?>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover mb-0" width="100%" cellspacing="0">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th><?php echo h(t('transhipment_controls', 'actual_port')); ?></th>
+                                <th><?php echo h(t('transhipment_controls', 'control_date')); ?></th>
+                                <th><?php echo h(t('transhipment_controls', 'time')); ?></th>
+                                <th><?php echo h(t('transhipment_controls', 'importers')); ?></th>
+                                <th><?php echo h(t('transhipment_controls', 'inspectors')); ?></th>
+                                <th><?php echo h(t('transhipment_controls', 'status')); ?></th>
+                                <th style="width:130px;"><?php echo h(t('common', 'actions')); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($transhipment_controls as $tc_row) { ?>
+                                <?php
+                                $tc_time = trim((string) ($tc_row['control_start_time'] ?? ''));
+                                $tc_end = trim((string) ($tc_row['control_end_time'] ?? ''));
+                                if ($tc_time !== '' && $tc_end !== '') {
+                                    $tc_time .= ' - ' . $tc_end;
+                                }
+                                if ($tc_time === '') {
+                                    $tc_time = '-';
+                                }
+                                ?>
+                                <tr<?php echo ((int) ($tc_row['id'] ?? 0) === (int) ($_GET['tc_highlight'] ?? 0)) ? ' class="table-warning"' : ''; ?>>
+                                    <td><?php echo h((string) ($tc_row['id'] ?? '-')); ?></td>
+                                    <td><?php echo h((string) ($tc_row['actual_port_name'] ?? '-')); ?></td>
+                                    <td><?php echo h((string) ($tc_row['control_date'] ?? '-')); ?></td>
+                                    <td><?php echo h($tc_time); ?></td>
+                                    <td><?php echo h((string) ($tc_row['importer_names'] ?? '-')); ?></td>
+                                    <td><?php echo h((string) ($tc_row['inspector_names'] ?? '-')); ?></td>
+                                    <td><?php echo h((string) ($tc_row['control_status'] ?? '-')); ?></td>
+                                    <td class="text-nowrap">
+                                        <a href="<?php echo url_for('/transhipment_controls/view.php?id=' . urlencode((string) ($tc_row['id'] ?? 0))); ?>"
+                                           class="text-info mr-2"
+                                           title="<?php echo h(t('common', 'view')); ?>">
+                                            <i class="fas fa-eye fa-fw"></i>
+                                        </a>
+
+                                        <a href="<?php echo url_for('/transhipment_controls/edit.php?id=' . urlencode((string) ($tc_row['id'] ?? 0))); ?>"
+                                           class="text-warning"
+                                           title="<?php echo h(t('common', 'edit')); ?>">
+                                            <i class="fas fa-edit fa-fw"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            <?php } ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php } ?>
+        </div>
+    </div>
+
     <div class="mb-4">
 
         <a href="<?php echo url_for('/inspector/notification/index.php'); ?>"
@@ -394,6 +605,177 @@ include(SHARED_PATH . '/topbar.php');
 
     </div>
 
+</div>
+
+<div class="modal fade" id="weightDetailModal" tabindex="-1" role="dialog" aria-labelledby="weightDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="weightDetailModalLabel">
+                    <?php echo h(t('notification', 'weight')); ?>
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <?php if (empty($weight_rows)) { ?>
+                    <div class="alert alert-warning mb-0">
+                        <?php echo h(t('notification', 'no_weight_data')); ?>
+                    </div>
+                <?php } else { ?>
+                    <?php foreach ($weight_rows as $index => $weight_row) { ?>
+                        <?php
+                        $importer_names = [];
+                        $assessor_names = [];
+
+                        if (!empty($weight_row['importer_names'])) {
+                            $importer_names = array_filter(array_map('trim', explode('|||', (string) $weight_row['importer_names'])));
+                        }
+
+                        if (!empty($weight_row['assessor_names'])) {
+                            $assessor_names = array_filter(array_map('trim', explode('|||', (string) $weight_row['assessor_names'])));
+                        }
+                        ?>
+
+                        <?php if ($index > 0) { ?>
+                            <hr>
+                        <?php } ?>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <div class="small text-muted"><?php echo h(t('preliminary_weight', 'assessment_date')); ?></div>
+                                <div class="font-weight-bold"><?php echo h((string) ($weight_row['assessment_date'] ?? '-')); ?></div>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <div class="small text-muted"><?php echo h(t('preliminary_weight', 'excess_percent')); ?></div>
+                                <div class="font-weight-bold"><?php echo h(number_format((float) ($weight_row['excess_percent'] ?? 0), 2)); ?> %</div>
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <div class="small text-muted"><?php echo h(t('preliminary_weight', 'cc_weight_kg')); ?></div>
+                                <div class="font-weight-bold"><?php echo h(number_format((float) ($weight_row['cc_weight_kg'] ?? 0), 2)); ?></div>
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <div class="small text-muted"><?php echo h(t('preliminary_weight', 'estimated_weight_kg')); ?></div>
+                                <div class="font-weight-bold"><?php echo h(number_format((float) ($weight_row['estimated_weight_kg'] ?? 0), 2)); ?></div>
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <div class="small text-muted"><?php echo h(t('preliminary_weight', 'excess_weight_kg')); ?></div>
+                                <div class="font-weight-bold"><?php echo h(number_format((float) ($weight_row['excess_weight_kg'] ?? 0), 2)); ?></div>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <div class="small text-muted mb-2"><?php echo h(t('preliminary_weight', 'importer')); ?></div>
+                                <?php if (empty($importer_names)) { ?>
+                                    <span class="text-muted">-</span>
+                                <?php } else { ?>
+                                    <?php foreach ($importer_names as $importer_name) { ?>
+                                        <span class="badge badge-info mr-1 mb-1"><?php echo h($importer_name); ?></span>
+                                    <?php } ?>
+                                <?php } ?>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <div class="small text-muted mb-2"><?php echo h(t('preliminary_weight', 'assessor')); ?></div>
+                                <?php if (empty($assessor_names)) { ?>
+                                    <span class="text-muted">-</span>
+                                <?php } else { ?>
+                                    <?php foreach ($assessor_names as $assessor_name) { ?>
+                                        <span class="badge badge-secondary mr-1 mb-1"><?php echo h($assessor_name); ?></span>
+                                    <?php } ?>
+                                <?php } ?>
+                            </div>
+
+                            <div class="col-md-12 mb-2">
+                                <div class="small text-muted"><?php echo h(t('preliminary_weight', 'remark')); ?></div>
+                                <div><?php echo h((string) ($weight_row['remark'] ?? '-')); ?></div>
+                            </div>
+                        </div>
+                    <?php } ?>
+                <?php } ?>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><?php echo h(t('common', 'close')); ?></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="portDetailModal" tabindex="-1" role="dialog" aria-labelledby="portDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="portDetailModalLabel">
+                    <?php echo h(t('notification', 'port')); ?>
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <?php if (empty($port_rows)) { ?>
+                    <div class="alert alert-warning mb-0">
+                        <?php echo h(t('notification', 'no_port_data')); ?>
+                    </div>
+                <?php } else { ?>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover mb-0" width="100%" cellspacing="0">
+                            <thead>
+                                <tr>
+                                    <th><?php echo h(t('notification_port', 'order')); ?></th>
+                                    <th><?php echo h(t('notification_port', 'port')); ?></th>
+                                    <th><?php echo h(t('notification_port', 'province')); ?></th>
+                                    <th><?php echo h(t('notification_port', 'arrival_date')); ?></th>
+                                    <th><?php echo h(t('notification_port', 'arrival_time')); ?></th>
+                                    <th><?php echo h(t('notification_port', 'unloading_date')); ?></th>
+                                    <th><?php echo h(t('notification_port', 'unloading_time')); ?></th>
+                                    <th><?php echo h(t('notification_port', 'remark')); ?></th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                <?php foreach ($port_rows as $row) { ?>
+                                    <tr>
+                                        <td><?php echo h($row['port_order']); ?></td>
+                                        <td>
+                                            <?php echo h((string) ($row['port_name_th'] ?? '-')); ?>
+
+                                            <?php if (!empty($row['port_name_en'])) { ?>
+                                                <br>
+                                                <small class="text-muted"><?php echo h($row['port_name_en']); ?></small>
+                                            <?php } ?>
+
+                                            <?php if (!empty($row['port_license_no'])) { ?>
+                                                <br>
+                                                <small class="text-muted"><?php echo h($row['port_license_no']); ?></small>
+                                            <?php } ?>
+                                        </td>
+                                        <td><?php echo h((string) ($row['province'] ?? '-')); ?></td>
+                                        <td><?php echo h((string) ($row['arrival_date'] ?? '-')); ?></td>
+                                        <td><?php echo h((string) ($row['arrival_time'] ?? '-')); ?></td>
+                                        <td><?php echo h((string) ($row['unloading_date'] ?? '-')); ?></td>
+                                        <td><?php echo h((string) ($row['unloading_time'] ?? '-')); ?></td>
+                                        <td><?php echo h((string) ($row['remark'] ?? '-')); ?></td>
+                                    </tr>
+                                <?php } ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php } ?>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><?php echo h(t('common', 'close')); ?></button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <?php

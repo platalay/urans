@@ -3930,7 +3930,7 @@
 				oSettings.json = json;
 				callback( json );
 			},
-			"dataType": "../json",
+			"dataType": "json",
 			"cache": false,
 			"type": oSettings.sServerMethod,
 			"error": function (xhr, error, thrown) {
@@ -11037,7 +11037,7 @@
 		 *        "stateLoadCallback": function (settings, callback) {
 		 *          $.ajax( {
 		 *            "url": "/state_load",
-		 *            "dataType": "../json",
+		 *            "dataType": "json",
 		 *            "success": function (json) {
 		 *              callback( json );
 		 *            }
@@ -11142,7 +11142,7 @@
 		 *          $.ajax( {
 		 *            "url": "/state_save",
 		 *            "data": data,
-		 *            "dataType": "../json",
+		 *            "dataType": "json",
 		 *            "method": "POST"
 		 *            "success": function () {}
 		 *          } );
@@ -13637,7 +13637,7 @@
 		 *  @type object
 		 *  @default undefined
 		 */
-		"../json": undefined,
+		"json": undefined,
 	
 		/**
 		 * Data submitted as part of the last Ajax request

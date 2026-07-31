@@ -17,6 +17,24 @@ if (!$id || !$notification_id) {
     redirect_to(url_for('/inspector/notification_port/add.php?notification_id=' . urlencode($notification_id)));
 }
 
+$sql_guard = "
+    SELECT notification_status
+    FROM notifications
+    WHERE id = :id
+    LIMIT 1
+";
+
+$stmt_guard = $database->prepare($sql_guard);
+$stmt_guard->bindValue(':id', $notification_id, PDO::PARAM_INT);
+$stmt_guard->execute();
+
+$notification_status = strtoupper((string) ($stmt_guard->fetchColumn() ?? 'ACTIVE'));
+
+if ($notification_status === 'COMPLETED') {
+    $_SESSION['error'] = t('notification_port', 'cannot_modify_completed_notification');
+    redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $notification_id)));
+}
+
 try {
 
     $sql = "

@@ -4,8 +4,6 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_roles(['admin', 'superuser']);
 
-$users = User::find_all();
-
 $page_title = t('users', 'page_title_admin');
 $show_top_search = false;
 $show_notifications = true;
@@ -33,12 +31,33 @@ include(SHARED_PATH . '/topbar.php');
         </a>
     </div>
 
-    <?php $flash_message = get_flash_message(); ?>
-    <?php if (!empty($flash_message)) { ?>
-        <div class="alert alert-success">
-            <?php echo h($flash_message); ?>
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary"><?php echo h(t('users', 'filter')); ?></h6>
         </div>
-    <?php } ?>
+        <div class="card-body">
+            <form id="usersFilterForm" class="mb-0" onsubmit="return false;">
+                <div class="form-row">
+                    <div class="form-group col-md-3">
+                        <label for="filterStatus"><?php echo h(t('users', 'status')); ?></label>
+                        <select id="filterStatus" class="form-control form-control-sm">
+                            <option value=""><?php echo h(t('users', 'all_status')); ?></option>
+                            <option value="1"><?php echo h(t('users', 'active')); ?></option>
+                            <option value="0"><?php echo h(t('users', 'inactive')); ?></option>
+                        </select>
+                    </div>
+                    <div class="form-group col-md-3 d-flex align-items-end">
+                        <button type="button" id="btnFilter" class="btn btn-primary btn-sm mr-2 w-50"><?php echo h(t('users', 'filter')); ?></button>
+                        <button type="button" id="btnReset" class="btn btn-light btn-sm border w-50"><?php echo h(t('users', 'reset')); ?></button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <form id="usersCsrfHolder" class="d-none">
+        <?php echo csrf_field(); ?>
+    </form>
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
@@ -59,38 +78,6 @@ include(SHARED_PATH . '/topbar.php');
                             <th><?php echo h(t('common', 'actions')); ?></th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <?php foreach ($users as $user) { ?>
-                            <tr>
-                                <td><?php echo h($user['id']); ?></td>
-                                <td><?php echo h($user['username']); ?></td>
-                                <td><?php echo h($user['full_name']); ?></td>
-                                <td><?php echo h($user['role']); ?></td>
-                                <td><?php echo h($user['email']); ?></td>
-                                <td><?php echo ((int)$user['is_active'] === 1) ? h(t('users', 'active')) : h(t('users', 'inactive')); ?></td>
-                                <td><?php echo h($user['created_at']); ?></td>
-                                <td class="text-nowrap">
-                                    <a class="btn btn-sm btn-warning"
-                                    href="<?php echo url_for('/admin/users/edit.php?id=' . h($user['id'])); ?>">
-                                        <i class="fas fa-edit"></i>
-                                    </a>
-
-                                    <a class="btn btn-sm btn-info"
-                                    href="<?php echo url_for('/admin/users/reset_password.php?id=' . h($user['id'])); ?>">
-                                        <i class="fas fa-key"></i>
-                                    </a>
-
-                                    <form action="<?php echo url_for('/admin/users/delete.php'); ?>" method="post" class="d-inline delete-user-form">
-                                        <?php echo csrf_field(); ?>
-                                        <input type="hidden" name="id" value="<?php echo h($user['id']); ?>">
-                                        <button type="submit" class="btn btn-sm btn-danger delete-user-btn" data-username="<?php echo h($user['username']); ?>">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        <?php } ?>
-                    </tbody>
                 </table>
             </div>
         </div>
@@ -105,10 +92,41 @@ include(SHARED_PATH . '/footer_script.php');
 
 <script>
 $(document).ready(function () {
-    $('#usersTable').DataTable({
+    const $csrfInput = $('#usersCsrfHolder').find('input[type="hidden"]');
+    const csrfName = $csrfInput.attr('name');
+    const csrfValue = $csrfInput.val();
+
+    const table = $.fn.dataTable.isDataTable('#usersTable')
+        ? $('#usersTable').DataTable()
+        : $('#usersTable').DataTable({
+        processing: true,
+        serverSide: true,
         order: [[0, 'asc']],
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
+        ajax: {
+            url: "<?php echo url_for('/admin/users/datatables.php'); ?>",
+            type: 'POST',
+            data: function (d) {
+                d.is_active = $('#filterStatus').val();
+            },
+            error: function () {
+                Swal.fire({
+                    icon: 'error',
+                    title: <?php echo json_encode(t('users', 'unable_load_users')); ?>
+                });
+            }
+        },
+        columns: [
+            { data: 'id' },
+            { data: 'username' },
+            { data: 'full_name' },
+            { data: 'role' },
+            { data: 'email' },
+            { data: 'status', orderable: true, searchable: false },
+            { data: 'created_at' },
+            { data: 'actions', orderable: false, searchable: false }
+        ],
         language: {
             search: "<?= t('datatable', 'search'); ?>",
             lengthMenu: "<?= t('datatable', 'length_menu'); ?>",
@@ -124,34 +142,103 @@ $(document).ready(function () {
         }
     });
 
-    $('.delete-user-form').on('submit', function (e) {
-            e.preventDefault();
+    $('#btnFilter').on('click', function () {
+        table.ajax.reload(null, false);
+    });
 
-            const $form = $(this);
-            const username = $form.find('.delete-user-btn').data('username');
-            const htmlEscape = function (value) {
-                return String(value)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/\"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
+    $('#btnReset').on('click', function () {
+        $('#filterStatus').val('');
+        table.ajax.reload(null, false);
+    });
+
+    $(document).on('click', '.js-toggle-user-status', function (e) {
+        e.preventDefault();
+
+        const $button = $(this);
+        const id = parseInt($button.data('id'), 10) || 0;
+        const username = String($button.data('username') || '');
+        const action = String($button.data('action') || '');
+
+        if (id <= 0 || (action !== 'deactivate' && action !== 'reactivate')) {
+            return;
+        }
+
+        const htmlEscape = function (value) {
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/\"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        };
+
+        const isDeactivate = action === 'deactivate';
+
+        Swal.fire({
+            title: isDeactivate
+                ? "<?= h(t('users', 'deactivate_user_title')); ?>"
+                : "<?= h(t('users', 'reactivate_user_title')); ?>",
+            html: (isDeactivate
+                ? <?= json_encode(t('users', 'deactivate_user_text')); ?>
+                : <?= json_encode(t('users', 'reactivate_user_text')); ?>).replace('%s', htmlEscape(username)),
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: isDeactivate ? '#d33' : '#28a745',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: isDeactivate
+                ? "<?= h(t('users', 'deactivate_confirm')); ?>"
+                : "<?= h(t('users', 'reactivate_confirm')); ?>",
+            cancelButtonText: "<?= h(t('users', 'cancel')); ?>"
+        }).then(function (result) {
+            if (!result.isConfirmed) {
+                return;
+            }
+
+            const payload = {
+                id: id,
+                action: action
             };
+            payload[csrfName] = csrfValue;
 
-            Swal.fire({
-                title: "<?= h(t('users', 'delete_user_title')); ?>",
-                html: <?= json_encode(t('users', 'delete_user_text')); ?>.replace('%s', htmlEscape(username)),
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: "<?= h(t('users', 'delete_confirm')); ?>",
-                cancelButtonText: "<?= h(t('users', 'cancel')); ?>"
-            }).then(function (result) {
-                if (result.isConfirmed) {
-                    $form.off('submit').submit();
+            $.ajax({
+                url: "<?php echo url_for('/admin/users/delete.php'); ?>",
+                method: 'POST',
+                dataType: 'json',
+                data: payload,
+                success: function (response) {
+                    if (response && response.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: response.message,
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+
+                        table.ajax.reload(null, false);
+                        return;
+                    }
+
+                    Swal.fire({
+                        icon: 'warning',
+                        title: (response && response.message)
+                            ? response.message
+                            : <?= json_encode(t('users', 'unable_change_status')); ?>
+                    });
+                },
+                error: function (xhr) {
+                    let message = <?= json_encode(t('users', 'unable_change_status')); ?>;
+
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        message = xhr.responseJSON.message;
+                    }
+
+                    Swal.fire({
+                        icon: 'error',
+                        title: message
+                    });
                 }
             });
         });
+    });
 });
 </script>

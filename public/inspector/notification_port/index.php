@@ -35,7 +35,8 @@ $sql = "
         np.remark,
 
         n.vessel_name,
-        n.license_no,
+        n.registry_no,
+        n.notification_status,
 
         rp.port_name_th,
         rp.port_name_en,
@@ -106,7 +107,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <th>Notification</th>
                                 <th><?php echo h(t('notification_port', 'order')); ?></th>
                                 <th><?php echo h(t('notification_port', 'vessel_name')); ?></th>
-                                <th><?php echo h(t('notification_port', 'license_no')); ?></th>
+                                <th>เลขทะเบียนเรือ</th>
                                 <th><?php echo h(t('notification_port', 'port')); ?></th>
                                 <th><?php echo h(t('notification_port', 'province')); ?></th>
                                 <th><?php echo h(t('notification_port', 'arrival_date')); ?></th>
@@ -125,7 +126,7 @@ include(SHARED_PATH . '/topbar.php');
                                     <td><?php echo h($row['notification_id']); ?></td>
                                     <td><?php echo h($row['port_order']); ?></td>
                                     <td><?php echo h($row['vessel_name']); ?></td>
-                                    <td><?php echo h($row['license_no']); ?></td>
+                                    <td><?php echo h($row['registry_no']); ?></td>
 
                                     <td>
                                         <?php echo h($row['port_name_th']); ?>
@@ -154,6 +155,8 @@ include(SHARED_PATH . '/topbar.php');
 
                                      <td class="text-nowrap">
 
+                                        <?php $is_notification_completed = strtoupper((string) ($row['notification_status'] ?? 'ACTIVE')) === 'COMPLETED'; ?>
+
                                         <div class="d-flex flex-wrap align-items-center">
 
                                             <a href="<?php echo url_for('/inspector/notification/risk_result.php?id=' . urlencode($row['notification_id'])); ?>"
@@ -163,24 +166,28 @@ include(SHARED_PATH . '/topbar.php');
                                                 <i class="fas fa-chart-line fa-fw"></i>
                                             </a>
 
-                                            <a href="<?php echo url_for('/inspector/notification_port/edit.php?id=' . urlencode($row['id'])); ?>"
-                                            class="text-warning me-2"
-                                            style="cursor:pointer;"
-                                            title="<?php echo h(t('common', 'edit')); ?>">
-                                                <i class="fas fa-edit fa-fw"></i>
-                                            </a>
-
-                                            <form method="post" action="<?php echo url_for('/inspector/notification_port/delete.php'); ?>" class="d-inline delete-port-form">
-                                                <?php echo csrf_field(); ?>
-                                                <input type="hidden" name="id" value="<?php echo h($row['id']); ?>">
-                                                <input type="hidden" name="notification_id" value="<?php echo h($row['notification_id']); ?>">
-                                                <a href="#"
-                                                   class="delete-link text-danger"
-                                                   style="cursor:pointer;"
-                                                   title="<?php echo h(t('common', 'delete')); ?>">
-                                                    <i class="fas fa-trash-alt fa-fw"></i>
+                                            <?php if ($is_notification_completed) { ?>
+                                                <span class="text-muted small"><?php echo h(t('common', 'view')); ?></span>
+                                            <?php } else { ?>
+                                                <a href="<?php echo url_for('/inspector/notification_port/edit.php?id=' . urlencode($row['id'])); ?>"
+                                                class="text-warning me-2"
+                                                style="cursor:pointer;"
+                                                title="<?php echo h(t('common', 'edit')); ?>">
+                                                    <i class="fas fa-edit fa-fw"></i>
                                                 </a>
-                                            </form>
+
+                                                <form method="post" action="<?php echo url_for('/inspector/notification_port/delete.php'); ?>" class="d-inline delete-port-form">
+                                                    <?php echo csrf_field(); ?>
+                                                    <input type="hidden" name="id" value="<?php echo h($row['id']); ?>">
+                                                    <input type="hidden" name="notification_id" value="<?php echo h($row['notification_id']); ?>">
+                                                    <a href="#"
+                                                       class="delete-link text-danger"
+                                                       style="cursor:pointer;"
+                                                       title="<?php echo h(t('common', 'delete')); ?>">
+                                                        <i class="fas fa-trash-alt fa-fw"></i>
+                                                    </a>
+                                                </form>
+                                            <?php } ?>
 
                                         </div>
 

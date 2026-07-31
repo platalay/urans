@@ -1,0 +1,385 @@
+<?php
+
+ini_set('display_errors', '0');
+ini_set('html_errors', '0');
+ob_start();
+
+define('ROOT_PATH', dirname(dirname(__DIR__)));
+require_once ROOT_PATH . '/private/initialize.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+function dcm_respond(array $payload, int $status_code = 200): void
+{
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    http_response_code($status_code);
+    header('Content-Type: application/json; charset=utf-8');
+
+    $json = json_encode(
+        $payload,
+        JSON_UNESCAPED_UNICODE
+        | JSON_UNESCAPED_SLASHES
+        | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+
+    if ($json === false) {
+        error_log('[DCM_PROCESS_JSON] ' . json_last_error_msg());
+        $json = '{"success":false,"message":"Unexpected JSON error."}';
+    }
+
+    echo $json;
+    exit;
+}
+
+function dcm_error(string $log_message, string $user_message, int $status_code = 400, ?Throwable $exception = null): void
+{
+    if ($exception !== null) {
+        error_log($log_message . ' | ' . $exception->getMessage());
+    } else {
+        error_log($log_message);
+    }
+
+    dcm_respond([
+        'success' => false,
+        'message' => $user_message,
+    ], $status_code);
+}
+
+function normalize_text($value): string
+{
+    $value = trim((string) $value);
+    $value = preg_replace('/\s+/u', ' ', $value);
+
+    return $value ?? '';
+}
+
+function normalize_nullable_text($value): ?string
+{
+    $normalized = normalize_text($value);
+
+    return $normalized === '' ? null : $normalized;
+}
+
+function dcm_validate_id($value): int
+{
+    $id = filter_var($value, FILTER_VALIDATE_INT);
+
+    if ($id === false || $id === null || $id <= 0) {
+        return 0;
+    }
+
+    return (int) $id;
+}
+
+function dcm_allowed_status(string $status): bool
+{
+    return in_array($status, ['NEW', 'IN_PROGRESS', 'RESOLVED', 'REJECTED'], true);
+}
+
+function dcm_load_by_id(PDO $database, int $id): ?array
+{
+    $stmt = $database->prepare(
+        'SELECT
+            m.id,
+            m.subject,
+            m.data_type,
+            m.reference_value,
+            m.current_data_detail,
+            m.requested_data_detail,
+            m.note,
+            m.status,
+            m.admin_reply,
+            m.sender_user_id,
+            m.responded_by,
+            m.responded_at,
+            m.created_at,
+            m.updated_at,
+            COALESCE(sender.full_name, sender.username) AS sender_name,
+            COALESCE(responder.full_name, responder.username) AS responded_by_name
+         FROM data_correction_messages m
+         INNER JOIN users sender ON sender.id = m.sender_user_id
+         LEFT JOIN users responder ON responder.id = m.responded_by
+         WHERE m.id = :id
+         LIMIT 1'
+    );
+
+    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+    $stmt->execute();
+
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    return $row ?: null;
+}
+
+function dcm_safe_array(?array $row): array
+{
+    if ($row === null) {
+        return [];
+    }
+
+    return [
+        'id' => (int) ($row['id'] ?? 0),
+        'subject' => (string) ($row['subject'] ?? ''),
+        'data_type' => $row['data_type'] !== null ? (string) $row['data_type'] : null,
+        'reference_value' => $row['reference_value'] !== null ? (string) $row['reference_value'] : null,
+        'current_data_detail' => (string) ($row['current_data_detail'] ?? ''),
+        'requested_data_detail' => (string) ($row['requested_data_detail'] ?? ''),
+        'note' => $row['note'] !== null ? (string) $row['note'] : null,
+        'status' => (string) ($row['status'] ?? 'NEW'),
+        'admin_reply' => $row['admin_reply'] !== null ? (string) $row['admin_reply'] : null,
+        'sender_user_id' => (int) ($row['sender_user_id'] ?? 0),
+        'sender_name' => (string) ($row['sender_name'] ?? ''),
+        'responded_by' => $row['responded_by'] !== null ? (int) $row['responded_by'] : null,
+        'responded_by_name' => $row['responded_by_name'] !== null ? (string) $row['responded_by_name'] : null,
+        'responded_at' => $row['responded_at'] !== null ? (string) $row['responded_at'] : null,
+        'created_at' => (string) ($row['created_at'] ?? ''),
+        'updated_at' => $row['updated_at'] !== null ? (string) $row['updated_at'] : null,
+    ];
+}
+
+if (!is_post_request()) {
+    dcm_respond([
+        'success' => false,
+        'message' => t('data_correction_message', 'invalid_request'),
+    ], 405);
+}
+
+if (!isset($session) || !$session->is_logged_in() || !in_array((string) ($session->role ?? ''), ['inspector', 'liaison', 'neighboring', 'international', 'executive', 'admin', 'superuser'], true)) {
+    dcm_respond([
+        'success' => false,
+        'message' => t('common', 'unauthorized'),
+    ], 401);
+}
+
+if (!csrf_verify()) {
+    dcm_respond([
+        'success' => false,
+        'message' => t('data_correction_message', 'invalid_csrf'),
+    ], 419);
+}
+
+$action = strtolower(trim((string) ($_POST['action'] ?? '')));
+$current_role = (string) ($session->role ?? '');
+$current_user_id = (int) ($session->get_user_id() ?? 0);
+
+$database = Database::connect();
+
+try {
+    if ($action === 'create') {
+        if (!in_array($current_role, ['inspector', 'liaison', 'neighboring', 'international', 'executive'], true)) {
+            dcm_respond([
+                'success' => false,
+                'message' => t('common', 'unauthorized'),
+            ], 403);
+        }
+
+        $subject = normalize_text($_POST['subject'] ?? '');
+        $data_type = normalize_text($_POST['data_type'] ?? '');
+        $reference_value = normalize_nullable_text($_POST['reference_value'] ?? null);
+        $current_data_detail = normalize_text($_POST['current_data_detail'] ?? '');
+        $requested_data_detail = normalize_text($_POST['requested_data_detail'] ?? '');
+        $note = normalize_nullable_text($_POST['note'] ?? null);
+
+        if ($subject === '') {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'subject_required')], 422);
+        }
+
+        if ($data_type === '') {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'data_type_required')], 422);
+        }
+
+        if ($current_data_detail === '') {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'current_data_detail_required')], 422);
+        }
+
+        if ($requested_data_detail === '') {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'requested_data_detail_required')], 422);
+        }
+
+        $sql_insert = '
+            INSERT INTO data_correction_messages (
+                subject,
+                data_type,
+                reference_value,
+                current_data_detail,
+                requested_data_detail,
+                note,
+                status,
+                admin_reply,
+                sender_user_id,
+                responded_by,
+                responded_at,
+                created_at,
+                updated_at
+            ) VALUES (
+                :subject,
+                :data_type,
+                :reference_value,
+                :current_data_detail,
+                :requested_data_detail,
+                :note,
+                :status,
+                NULL,
+                :sender_user_id,
+                NULL,
+                NULL,
+                NOW(),
+                NOW()
+            )
+        ';
+
+        $stmt_insert = $database->prepare($sql_insert);
+        $stmt_insert->bindValue(':subject', $subject, PDO::PARAM_STR);
+        $stmt_insert->bindValue(':data_type', $data_type, PDO::PARAM_STR);
+        $stmt_insert->bindValue(':reference_value', $reference_value, $reference_value === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt_insert->bindValue(':current_data_detail', $current_data_detail, PDO::PARAM_STR);
+        $stmt_insert->bindValue(':requested_data_detail', $requested_data_detail, PDO::PARAM_STR);
+        $stmt_insert->bindValue(':note', $note, $note === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt_insert->bindValue(':status', 'NEW', PDO::PARAM_STR);
+        $stmt_insert->bindValue(':sender_user_id', $current_user_id, PDO::PARAM_INT);
+
+        if (!$stmt_insert->execute()) {
+            dcm_error('DCM create failed', t('data_correction_message', 'save_failed'), 500);
+        }
+
+        $new_id = (int) $database->lastInsertId();
+        $new_row = dcm_load_by_id($database, $new_id);
+
+        Audit::log(
+            'DATA_CORRECTION_CREATE',
+            'data_correction_messages',
+            $new_id,
+            'Created data correction message | values=' . json_encode(dcm_safe_array($new_row), JSON_UNESCAPED_UNICODE)
+        );
+
+        NotificationService::dispatch('DATA_CORRECTION_CREATE', [
+            'actor_id' => $current_user_id,
+            'title' => t('data_correction_message', 'notification_new_title'),
+            'message' => sprintf(t('data_correction_message', 'notification_new_message'), $subject),
+        ]);
+
+        dcm_respond([
+            'success' => true,
+            'message' => t('data_correction_message', 'create_success'),
+            'id' => $new_id,
+        ]);
+    }
+
+    if ($action === 'fetch') {
+        $id = dcm_validate_id($_POST['id'] ?? null);
+
+        if ($id <= 0) {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'invalid_id')], 422);
+        }
+
+        $row = dcm_load_by_id($database, $id);
+
+        if ($row === null) {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'record_not_found')], 404);
+        }
+
+        if (!in_array($current_role, ['admin', 'superuser'], true) && (int) ($row['sender_user_id'] ?? 0) !== $current_user_id) {
+            dcm_respond(['success' => false, 'message' => t('common', 'unauthorized')], 403);
+        }
+
+        dcm_respond([
+            'success' => true,
+            'data' => dcm_safe_array($row),
+        ]);
+    }
+
+    if ($action === 'admin_update') {
+        if (!in_array($current_role, ['admin', 'superuser'], true)) {
+            dcm_respond(['success' => false, 'message' => t('common', 'unauthorized')], 403);
+        }
+
+        $id = dcm_validate_id($_POST['id'] ?? null);
+
+        if ($id <= 0) {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'invalid_id')], 422);
+        }
+
+        $status = strtoupper(trim((string) ($_POST['status'] ?? '')));
+        $admin_reply = normalize_nullable_text($_POST['admin_reply'] ?? null);
+
+        if (!dcm_allowed_status($status)) {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'invalid_status')], 422);
+        }
+
+        $existing = dcm_load_by_id($database, $id);
+
+        if ($existing === null) {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'record_not_found')], 404);
+        }
+
+        $sql_update = '
+            UPDATE data_correction_messages
+            SET
+                status = :status,
+                admin_reply = :admin_reply,
+                responded_by = :responded_by,
+                responded_at = NOW(),
+                updated_at = NOW()
+            WHERE id = :id
+        ';
+
+        $stmt_update = $database->prepare($sql_update);
+        $stmt_update->bindValue(':status', $status, PDO::PARAM_STR);
+        $stmt_update->bindValue(':admin_reply', $admin_reply, $admin_reply === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt_update->bindValue(':responded_by', $current_user_id, PDO::PARAM_INT);
+        $stmt_update->bindValue(':id', $id, PDO::PARAM_INT);
+
+        if (!$stmt_update->execute()) {
+            dcm_error('DCM update failed: id=' . $id, t('data_correction_message', 'update_failed'), 500);
+        }
+
+        $after = dcm_load_by_id($database, $id);
+
+        Audit::log(
+            'DATA_CORRECTION_STATUS_UPDATE',
+            'data_correction_messages',
+            $id,
+            'Updated data correction message | before=' . json_encode(dcm_safe_array($existing), JSON_UNESCAPED_UNICODE)
+            . ' | after=' . json_encode(dcm_safe_array($after), JSON_UNESCAPED_UNICODE)
+        );
+
+        $previous_status = (string) ($existing['status'] ?? '');
+        $previous_reply = normalize_nullable_text($existing['admin_reply'] ?? null);
+        $sender_user_id = (int) ($existing['sender_user_id'] ?? 0);
+        $subject_text = (string) ($after['subject'] ?? '');
+
+        if ($admin_reply !== $previous_reply && $admin_reply !== null) {
+            NotificationService::dispatch('DATA_CORRECTION_REPLY', [
+                'actor_id' => $current_user_id,
+                'recipients' => [$sender_user_id],
+                'title' => t('data_correction_message', 'notification_update_title'),
+                'message' => sprintf(t('data_correction_message', 'notification_update_message'), $subject_text, $status),
+            ]);
+        }
+
+        if ($status !== $previous_status) {
+            NotificationService::dispatch('DATA_CORRECTION_STATUS_CHANGE', [
+                'actor_id' => $current_user_id,
+                'recipients' => [$sender_user_id],
+                'title' => t('data_correction_message', 'notification_update_title'),
+                'message' => sprintf(t('data_correction_message', 'notification_update_message'), $subject_text, $status),
+            ]);
+        }
+
+        dcm_respond([
+            'success' => true,
+            'message' => t('data_correction_message', 'update_success'),
+            'id' => $id,
+        ]);
+    }
+
+    dcm_respond([
+        'success' => false,
+        'message' => t('data_correction_message', 'invalid_request'),
+    ], 422);
+} catch (Throwable $exception) {
+    dcm_error('DCM process exception', t('data_correction_message', 'invalid_request'), 500, $exception);
+}

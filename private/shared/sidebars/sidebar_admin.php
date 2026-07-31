@@ -152,6 +152,63 @@
   </li>
 
 
+  <hr class="sidebar-divider">
+
+  <div class="sidebar-heading">
+    <?php echo h(t('sidebar', 'section_communication')); ?>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
+
+    <a class="nav-link"
+       href="<?php echo url_for('/data_correction_message/index.php'); ?>">
+
+      <i class="fas fa-fw fa-comment-dots"></i>
+
+      <span><?php echo t('sidebar', 'menu_data_correction_message'); ?></span>
+
+    </a>
+
+  </li>
+
+  <li class="nav-item <?php echo is_active(['/transhipment_controls']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/transhipment_controls/index.php'); ?>">
+      <i class="fas fa-fw fa-exchange-alt"></i>
+      <span><?php echo t('sidebar', 'menu_transhipment_controls'); ?></span>
+    </a>
+  </li>
+
+  <hr class="sidebar-divider">
+
+  <div class="sidebar-heading"><?= h(t('sidebar', 'section_master_data')); ?></div>
+
+  <li class="nav-item <?php echo is_active(['/ref_person']); ?>">
+
+    <a class="nav-link"
+       href="<?php echo url_for('/ref_person/index.php'); ?>">
+
+      <i class="fas fa-fw fa-id-card"></i>
+
+      <span><?php echo t('sidebar', 'menu_ref_person'); ?></span>
+
+    </a>
+
+  </li>
+
+  <li class="nav-item <?php echo is_active(['/ref_port']); ?>">
+
+    <a class="nav-link"
+       href="<?php echo url_for('/ref_port/index.php'); ?>">
+
+      <i class="fas fa-fw fa-anchor"></i>
+
+      <span><?php echo t('sidebar', 'menu_ref_port'); ?></span>
+
+    </a>
+
+  </li>
+
+
   <!-- Audit Logs -->
     <li class="nav-item">
       <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
@@ -164,7 +221,12 @@
   <li class="nav-item <?php echo is_active([
       '/pps/import.php',
       '/pps/batches/index.php',
-      '/pps/statistics/index.php'
+      '/pps/statistics/index.php',
+      '/pps/data/port_calls.php',
+      '/pps/data/port_call_view.php',
+      '/pps/data/catch_items.php',
+      '/pps_vessel_mapping/index.php',
+      '/pps_vessel_mapping/edit.php'
   ]); ?>">
 
     <a class="nav-link collapsed"
@@ -183,7 +245,12 @@
          class="collapse <?php echo is_active([
              '/pps/import.php',
              '/pps/batches/index.php',
-             '/pps/statistics/index.php'
+         '/pps/statistics/index.php',
+         '/pps/data/port_calls.php',
+         '/pps/data/port_call_view.php',
+         '/pps/data/catch_items.php',
+         '/pps_vessel_mapping/index.php',
+         '/pps_vessel_mapping/edit.php'
          ], true); ?>">
 
       <div class="bg-white py-2 collapse-inner rounded">
@@ -205,6 +272,21 @@
         <a class="collapse-item"
            href="<?php echo url_for('/pps/statistics/index.php'); ?>">
           <?= h(t('pps', 'statistics_title')); ?>
+        </a>
+
+          <a class="collapse-item"
+            href="<?php echo url_for('/pps/data/port_calls.php'); ?>">
+            <?= h(t('pps', 'pps_port_calls')); ?>
+          </a>
+
+          <a class="collapse-item"
+            href="<?php echo url_for('/pps/data/catch_items.php'); ?>">
+            <?= h(t('pps', 'pps_catch_items')); ?>
+          </a>
+
+        <a class="collapse-item"
+           href="<?php echo url_for('/pps_vessel_mapping/index.php'); ?>">
+            <?= h(t('pps', 'pps_vessel_mapping')); ?>
         </a>
 
       </div>

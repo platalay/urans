@@ -1,6 +1,44 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [v0.6.3] - 2026-07-30
+
+### Added
+
+#### Transhipment Control Module
+- Transhipment Control management
+- Multiple importer support
+- Multiple inspector support
+- Planned port and actual port tracking
+- Port snapshot support
+- Legacy raw port preservation
+- Transhipment workflow pages
+
+#### Database
+- Added `transhipment_controls`
+- Added `transhipment_control_importers`
+- Added `transhipment_control_inspectors`
+
+#### Legacy Data Migration
+- Migrated historical transhipment control records
+- Migrated historical importer records
+- Migrated historical inspector records
+- Preserved legacy port text for audit and traceability
+
+### Changed
+
+- Standardized transhipment workflow using normalized relational tables
+- Separated importers and inspectors into reusable child tables
+- Improved historical data compatibility while preserving legacy information
+- Completed operational workflows for officer data entry
+
+### Technical
+
+- Supported one-to-many relationships between transhipment controls and importers
+- Supported one-to-many relationships between transhipment controls and inspectors
+- Introduced port snapshot architecture for historical consistency
+- Established foundation for future transhipment risk analysis
+
 
 ## v0.6.2 — Workflow Completion & Data Import Foundation
 

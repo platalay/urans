@@ -23,8 +23,9 @@ $overview = [
 ];
 
 $quality = [
-    'missing_license_no' => 0,
-    'duplicate_license_no' => 0,
+    'total_vessel_licenses' => 0,
+    'registry_conflict' => 0,
+    'name_ambiguous' => 0,
     'missing_or_invalid_gt' => 0,
     'active_dqf_flags' => 0,
 ];
@@ -54,6 +55,9 @@ try {
     $stmt = $database->query("SELECT COUNT(*) FROM vessel_snapshot");
     $overview['total_snapshots'] = (int) $stmt->fetchColumn();
 
+    $stmt = $database->query("SELECT COUNT(*) FROM vessel_licenses WHERE is_active = 1");
+    $quality['total_vessel_licenses'] = (int) $stmt->fetchColumn();
+
     $stmt = $database->query("SELECT COUNT(*) FROM etl_import_batches");
     $overview['total_batches'] = (int) $stmt->fetchColumn();
 
@@ -72,22 +76,16 @@ try {
     $stmt = $database->query(
         "SELECT COUNT(*)
          FROM vessel_snapshot
-         WHERE license_no IS NULL OR TRIM(license_no) = ''"
+         WHERE conflict_type = 'REGISTRY_CONFLICT'"
     );
-    $quality['missing_license_no'] = (int) $stmt->fetchColumn();
+    $quality['registry_conflict'] = (int) $stmt->fetchColumn();
 
     $stmt = $database->query(
         "SELECT COUNT(*)
-         FROM (
-             SELECT TRIM(license_no)
-             FROM vessel_snapshot
-             WHERE license_no IS NOT NULL
-               AND TRIM(license_no) <> ''
-             GROUP BY TRIM(license_no)
-             HAVING COUNT(*) > 1
-         ) x"
+         FROM vessel_snapshot
+         WHERE conflict_type = 'NAME_AMBIGUOUS'"
     );
-    $quality['duplicate_license_no'] = (int) $stmt->fetchColumn();
+    $quality['name_ambiguous'] = (int) $stmt->fetchColumn();
 
     $stmt = $database->query(
         "SELECT COUNT(*)
@@ -204,12 +202,16 @@ include(SHARED_PATH . '/topbar.php');
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td><?= h(t('vessel', 'missing_license_no')); ?></td>
-                                    <td class="text-right"><?= number_format((int) $quality['missing_license_no']); ?></td>
+                                    <td><?= h(t('vessel', 'total_vessel_licenses')); ?></td>
+                                    <td class="text-right"><?= number_format((int) $quality['total_vessel_licenses']); ?></td>
                                 </tr>
                                 <tr>
-                                    <td><?= h(t('vessel', 'duplicate_license_no')); ?></td>
-                                    <td class="text-right"><?= number_format((int) $quality['duplicate_license_no']); ?></td>
+                                    <td><?= h(t('vessel', 'registry_conflict')); ?></td>
+                                    <td class="text-right"><?= number_format((int) $quality['registry_conflict']); ?></td>
+                                </tr>
+                                <tr>
+                                    <td><?= h(t('vessel', 'name_ambiguous')); ?></td>
+                                    <td class="text-right"><?= number_format((int) $quality['name_ambiguous']); ?></td>
                                 </tr>
                                 <tr>
                                     <td><?= h(t('vessel', 'missing_or_invalid_gt')); ?></td>

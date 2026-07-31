@@ -11,6 +11,7 @@ $show_notifications = true;
 $database = Database::connect();
 
 $errors = [];
+$vessel_validation_error = 'ชื่อเรือและเลขทะเบียนไม่ตรงกับข้อมูลในระบบ กรุณาเลือกเรือจากรายการค้นหาใหม่';
 
 $id = $_GET['id'] ?? null;
 
@@ -37,9 +38,44 @@ if (!$notification) {
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
+$notification_status = strtoupper((string) ($notification['notification_status'] ?? 'ACTIVE'));
+
+if ($notification_status === 'COMPLETED') {
+    $_SESSION['error'] = t('notification', 'cannot_modify_completed_notification');
+    redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $id)));
+}
+
+if ($notification_status === 'CANCELLED') {
+    $_SESSION['error'] = t('notification', 'cannot_modify_cancelled_notification');
+    redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $id)));
+}
+
+$display_licenses = [];
+
+if (!empty($notification['vessel_master_id'])) {
+    $sql_licenses = "
+        SELECT license_no
+        FROM vessel_licenses
+        WHERE vessel_id = :vessel_id
+        ORDER BY id ASC
+    ";
+    $stmt_licenses = $database->prepare($sql_licenses);
+    $stmt_licenses->execute([
+        ':vessel_id' => (int) $notification['vessel_master_id']
+    ]);
+
+    $license_rows = $stmt_licenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    foreach ($license_rows as $license_row) {
+        $license_no = trim((string) ($license_row['license_no'] ?? ''));
+        if ($license_no !== '') {
+            $display_licenses[] = $license_no;
+        }
+    }
+}
+
 /* Load vessel master */
 $sql_vessels = "
-    SELECT id, vessel_name, license_no
+    SELECT id, vessel_name, registry_id
     FROM vessel_master
     ORDER BY vessel_name ASC
 ";
@@ -105,13 +141,33 @@ foreach ($existing_species_rows as $row) {
 /* Submit update */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    $sql_status_guard = "
+        SELECT notification_status
+        FROM notifications
+        WHERE id = :id
+        LIMIT 1
+    ";
+    $stmt_status_guard = $database->prepare($sql_status_guard);
+    $stmt_status_guard->execute([':id' => $id]);
+    $live_status = strtoupper((string) ($stmt_status_guard->fetchColumn() ?? 'ACTIVE'));
+
+    if ($live_status === 'COMPLETED') {
+        $_SESSION['error'] = t('notification', 'cannot_modify_completed_notification');
+        redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $id)));
+    }
+
+    if ($live_status === 'CANCELLED') {
+        $_SESSION['error'] = t('notification', 'cannot_modify_cancelled_notification');
+        redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $id)));
+    }
+
     if (!csrf_verify()) {
         $errors[] = t('notification', 'invalid_csrf');
     }
 
     $vessel_master_id  = $_POST['vessel_master_id'] ?? null;
     $vessel_name       = trim($_POST['vessel_name'] ?? '');
-    $license_no        = trim($_POST['license_no'] ?? '');
+    $registry_no       = trim($_POST['registry_no'] ?? '');
     $activity_type     = $_POST['activity_type'] ?? 'TRANSSHIPMENT';
     $notification_date = $_POST['notification_date'] ?? null;
     $notification_time = $_POST['notification_time'] ?? null;
@@ -120,16 +176,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cc_numbers = $_POST['cc_no'] ?? [];
     $species_ids = $_POST['species_id'] ?? [];
 
-    if ($vessel_name === '') {
-        $errors[] = t('notification', 'vessel_name_required');
-    }
-
     if ($notification_date === '') {
         $notification_date = null;
     }
 
     if ($notification_time === '') {
         $notification_time = null;
+    }
+
+    $validated_vessel = null;
+
+    if (empty($errors)) {
+        $vessel_master_id_int = filter_var($vessel_master_id, FILTER_VALIDATE_INT);
+
+        if ($vessel_master_id_int === false || $vessel_master_id_int === null || $vessel_master_id_int <= 0) {
+            $errors[] = $vessel_validation_error;
+        } else {
+            $sql_validate_vessel = "
+                SELECT id, vessel_name, registry_id
+                FROM vessel_master
+                WHERE id = :id
+                LIMIT 1
+            ";
+            $stmt_validate_vessel = $database->prepare($sql_validate_vessel);
+            $stmt_validate_vessel->execute([
+                ':id' => (int) $vessel_master_id_int
+            ]);
+
+            $validated_vessel = $stmt_validate_vessel->fetch(PDO::FETCH_ASSOC) ?: null;
+
+            if (!$validated_vessel) {
+                $errors[] = $vessel_validation_error;
+            } else {
+                $db_vessel_name = trim((string) ($validated_vessel['vessel_name'] ?? ''));
+                $db_registry_id = trim((string) ($validated_vessel['registry_id'] ?? ''));
+
+                if (trim($vessel_name) !== $db_vessel_name || trim($registry_no) !== $db_registry_id) {
+                    $errors[] = $vessel_validation_error;
+                }
+            }
+        }
+    }
+
+    $display_licenses = [];
+    if (!empty($vessel_master_id)) {
+        $sql_licenses = "
+            SELECT license_no
+            FROM vessel_licenses
+            WHERE vessel_id = :vessel_id
+            ORDER BY id ASC
+        ";
+        $stmt_licenses = $database->prepare($sql_licenses);
+        $stmt_licenses->execute([
+            ':vessel_id' => (int) $vessel_master_id
+        ]);
+        $license_rows = $stmt_licenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        foreach ($license_rows as $license_row) {
+            $license_no = trim((string) ($license_row['license_no'] ?? ''));
+            if ($license_no !== '') {
+                $display_licenses[] = $license_no;
+            }
+        }
     }
 
     if (empty($errors)) {
@@ -144,7 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 SET
                     vessel_master_id = :vessel_master_id,
                     vessel_name = :vessel_name,
-                    license_no = :license_no,
+                    registry_no = :registry_no,
                     activity_type = :activity_type,
                     notification_date = :notification_date,
                     notification_time = :notification_time,
@@ -157,9 +264,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt_update = $database->prepare($sql_update);
 
             $stmt_update->execute([
-                ':vessel_master_id'  => !empty($vessel_master_id) ? $vessel_master_id : null,
-                ':vessel_name'       => $vessel_name,
-                ':license_no'        => $license_no !== '' ? $license_no : null,
+                ':vessel_master_id'  => (int) $validated_vessel['id'],
+                ':vessel_name'       => trim((string) ($validated_vessel['vessel_name'] ?? '')),
+                ':registry_no'       => trim((string) ($validated_vessel['registry_id'] ?? '')) !== ''
+                    ? trim((string) $validated_vessel['registry_id'])
+                    : null,
                 ':activity_type'     => $activity_type,
                 ':notification_date' => $notification_date,
                 ':notification_time' => $notification_time,
@@ -239,8 +348,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!empty($vessel_name)) {
                 $notification_label = $vessel_name;
-            } elseif (!empty($license_no)) {
-                $notification_label = $license_no;
+            } elseif (!empty($registry_no)) {
+                $notification_label = $registry_no;
             }
             audit_log(
                 'NOTIFICATION_UPDATE',
@@ -274,7 +383,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     /* Keep POST value on error */
     $notification['vessel_master_id']  = $vessel_master_id;
     $notification['vessel_name']       = $vessel_name;
-    $notification['license_no']        = $license_no;
+    $notification['registry_no']       = $registry_no;
     $notification['activity_type']     = $activity_type;
     $notification['notification_date'] = $notification_date;
     $notification['notification_time'] = $notification_time;
@@ -367,13 +476,17 @@ include(SHARED_PATH . '/topbar.php');
 
                     <div class="form-group col-md-3">
 
-                        <label><?php echo t('notification', 'license_no'); ?></label>
+                           <label>เลขทะเบียนเรือ / Registry No.</label>
 
                         <input type="text"
-                               name="license_no"
-                               id="license_no"
+                               name="registry_no"
+                               id="registry_no"
+                               list="registryList"
                                class="form-control"
-                               value="<?php echo h($notification['license_no']); ?>">
+                               autocomplete="off"
+                               value="<?php echo h($notification['registry_no']); ?>">
+
+                           <datalist id="registryList"></datalist>
 
                     </div>
 
@@ -402,6 +515,20 @@ include(SHARED_PATH . '/topbar.php');
 
                     </div>
 
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group col-md-12">
+                        <label>เลขใบอนุญาต / License No.</label>
+                        <div class="form-control bg-light" style="min-height: 44px; height: auto;" id="license_display_box">
+                            <div id="license_display_empty" class="text-muted"><?php echo empty($display_licenses) ? 'ไม่พบข้อมูลใบอนุญาต' : ''; ?></div>
+                            <ul id="license_display_list" class="mb-0 pl-3">
+                                <?php foreach ($display_licenses as $license_no) { ?>
+                                    <li><?php echo h($license_no); ?></li>
+                                <?php } ?>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-row">
@@ -547,22 +674,253 @@ include(SHARED_PATH . '/footer_script.php');
 
 <script>
 const vessels = <?php echo json_encode($vessels, JSON_UNESCAPED_UNICODE); ?>;
+const vesselLookupUrl = <?php echo json_encode(url_for('/inspector/notification/vessel_lookup.php')); ?>;
+const mismatchMessage = <?php echo json_encode($vessel_validation_error); ?>;
 
-document.getElementById('vessel_name').addEventListener('change', function () {
+const vesselNameInput = document.getElementById('vessel_name');
+const registryInput = document.getElementById('registry_no');
+const vesselMasterIdInput = document.getElementById('vessel_master_id');
+const vesselList = document.getElementById('vesselList');
+const registryList = document.getElementById('registryList');
+const licenseDisplayList = document.getElementById('license_display_list');
+const licenseDisplayEmpty = document.getElementById('license_display_empty');
 
-    const vesselName = this.value.trim();
+let isProgrammaticUpdate = false;
+let nameSearchTimer = null;
+let registrySearchTimer = null;
+const knownVessels = Array.isArray(vessels) ? vessels.slice() : [];
 
-    const found = vessels.find(function (v) {
-        return v.vessel_name === vesselName;
-    });
+function clearNodeChildren(node) {
+    while (node.firstChild) {
+        node.removeChild(node.firstChild);
+    }
+}
 
-    if (found) {
-        document.getElementById('vessel_master_id').value = found.id;
-        document.getElementById('license_no').value = found.license_no ?? '';
-    } else {
-        document.getElementById('vessel_master_id').value = '';
-        document.getElementById('license_no').value = '';
+function clearSelection() {
+    vesselMasterIdInput.value = '';
+    renderLicenses([]);
+}
+
+function renderLicenses(licenses) {
+    clearNodeChildren(licenseDisplayList);
+
+    if (!Array.isArray(licenses) || licenses.length === 0) {
+        licenseDisplayEmpty.textContent = 'ไม่พบข้อมูลใบอนุญาต';
+        return;
     }
 
+    licenseDisplayEmpty.textContent = '';
+
+    licenses.forEach(function (licenseNo) {
+        const item = document.createElement('li');
+        item.textContent = licenseNo;
+        licenseDisplayList.appendChild(item);
+    });
+}
+
+function loadLicenses(vesselId) {
+    if (!vesselId) {
+        renderLicenses([]);
+        return;
+    }
+
+    fetch(vesselLookupUrl + '?action=licenses&vessel_master_id=' + encodeURIComponent(String(vesselId)), {
+        credentials: 'same-origin'
+    })
+        .then(function (response) {
+            return response.json();
+        })
+        .then(function (payload) {
+            const licenses = payload && payload.success && payload.data && Array.isArray(payload.data.licenses)
+                ? payload.data.licenses
+                : [];
+            renderLicenses(licenses);
+        })
+        .catch(function () {
+            renderLicenses([]);
+        });
+}
+
+function upsertKnownVessels(items) {
+    if (!Array.isArray(items)) {
+        return;
+    }
+
+    items.forEach(function (item) {
+        const id = String(item.id || '');
+
+        if (id === '') {
+            return;
+        }
+
+        const idx = knownVessels.findIndex(function (existing) {
+            return String(existing.id) === id;
+        });
+
+        if (idx === -1) {
+            knownVessels.push(item);
+        } else {
+            knownVessels[idx] = item;
+        }
+    });
+}
+
+function fillNameDatalist(items) {
+    clearNodeChildren(vesselList);
+
+    items.forEach(function (item) {
+        if (!item.vessel_name) {
+            return;
+        }
+
+        const option = document.createElement('option');
+        option.value = item.vessel_name;
+        vesselList.appendChild(option);
+    });
+}
+
+function fillRegistryDatalist(items) {
+    clearNodeChildren(registryList);
+
+    items.forEach(function (item) {
+        if (!item.registry_id) {
+            return;
+        }
+
+        const option = document.createElement('option');
+        option.value = item.registry_id;
+        registryList.appendChild(option);
+    });
+}
+
+function searchVessels(searchType, query, onDone) {
+    const q = String(query || '').trim();
+
+    if (q === '') {
+        onDone([]);
+        return;
+    }
+
+    const url = vesselLookupUrl
+        + '?search_type=' + encodeURIComponent(searchType)
+        + '&q=' + encodeURIComponent(q);
+
+    fetch(url, {
+        credentials: 'same-origin'
+    })
+        .then(function (response) {
+            return response.json();
+        })
+        .then(function (payload) {
+            const items = payload && payload.success && Array.isArray(payload.data)
+                ? payload.data
+                : [];
+
+            upsertKnownVessels(items);
+            onDone(items);
+        })
+        .catch(function () {
+            onDone([]);
+        });
+}
+
+function applySelectedVessel(vessel) {
+    if (!vessel) {
+        clearSelection();
+        return;
+    }
+
+    isProgrammaticUpdate = true;
+    vesselMasterIdInput.value = String(vessel.id || '');
+    vesselNameInput.value = vessel.vessel_name || '';
+    registryInput.value = vessel.registry_id || '';
+    isProgrammaticUpdate = false;
+
+    loadLicenses(vessel.id);
+}
+
+function findVesselByName(name) {
+    return knownVessels.find(function (item) {
+        return String(item.vessel_name || '') === String(name || '');
+    }) || null;
+}
+
+function findVesselByRegistry(registry) {
+    return knownVessels.find(function (item) {
+        return String(item.registry_id || '') === String(registry || '');
+    }) || null;
+}
+
+vesselNameInput.addEventListener('input', function () {
+    if (isProgrammaticUpdate) {
+        return;
+    }
+
+    clearSelection();
+
+    if (nameSearchTimer) {
+        clearTimeout(nameSearchTimer);
+    }
+
+    const currentValue = vesselNameInput.value;
+    nameSearchTimer = setTimeout(function () {
+        searchVessels('name', currentValue, fillNameDatalist);
+    }, 200);
 });
+
+registryInput.addEventListener('input', function () {
+    if (isProgrammaticUpdate) {
+        return;
+    }
+
+    clearSelection();
+
+    if (registrySearchTimer) {
+        clearTimeout(registrySearchTimer);
+    }
+
+    const currentValue = registryInput.value;
+    registrySearchTimer = setTimeout(function () {
+        searchVessels('registry', currentValue, fillRegistryDatalist);
+    }, 200);
+});
+
+vesselNameInput.addEventListener('change', function () {
+
+    const found = findVesselByName(vesselNameInput.value.trim());
+
+    if (found) {
+        applySelectedVessel(found);
+    } else {
+        vesselMasterIdInput.value = '';
+        registryInput.value = '';
+        renderLicenses([]);
+    }
+});
+
+registryInput.addEventListener('change', function () {
+
+    const found = findVesselByRegistry(registryInput.value.trim());
+
+    if (found) {
+        applySelectedVessel(found);
+    } else {
+        vesselMasterIdInput.value = '';
+        vesselNameInput.value = '';
+        renderLicenses([]);
+    }
+});
+
+document.querySelector('form[method="post"]').addEventListener('submit', function (event) {
+    if (String(vesselMasterIdInput.value || '').trim() === '') {
+        event.preventDefault();
+        alert(mismatchMessage);
+    }
+});
+
+if (String(vesselMasterIdInput.value || '').trim() !== '') {
+    loadLicenses(vesselMasterIdInput.value);
+} else {
+    renderLicenses([]);
+}
 </script>

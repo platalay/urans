@@ -2,7 +2,10 @@
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_role(['inspector','superuser','admin']);
+require_role(['inspector','liaison','superuser','admin']);
+
+$current_role = (string) ($session->role ?? '');
+$can_manage = in_array($current_role, ['superuser', 'admin'], true);
 
 $page_title = t('port', 'list_title');
 $show_top_search = false;
@@ -60,12 +63,15 @@ include(SHARED_PATH . '/topbar.php');
                 <?php echo h(t('port', 'reference_title')); ?>
             </h6>
 
-            <div>
-                <a href="<?php echo url_for('/port/add.php'); ?>"
-                   class="btn btn-sm btn-primary">
-                    <?php echo h(t('port', 'add_new')); ?>
-                </a>
-            </div>
+            <?php if ($can_manage) { ?>
+                <div>
+                    <a href="<?php echo url_for('/port/add.php'); ?>"
+                       class="btn btn-sm btn-primary shadow-sm">
+                        <i class="fas fa-plus fa-sm text-white-50"></i>
+                        <?php echo h(t('port', 'add_new')); ?>
+                    </a>
+                </div>
+            <?php } ?>
         </div>
 
         <div class="card-body">
@@ -134,25 +140,30 @@ include(SHARED_PATH . '/topbar.php');
                                     </td>
 
                                     <td>
+                                        <div class="btn-group btn-group-sm" role="group" aria-label="<?php echo h(t('common', 'actions')); ?>">
+                                            <a href="<?php echo url_for('/port/view.php?id=' . urlencode((string) $port['id'])); ?>"
+                                               class="btn btn-outline-info"
+                                               title="<?php echo h(t('common', 'view')); ?>">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
 
-                                    <div class="d-flex flex-wrap">
+                                            <?php if ($can_manage) { ?>
+                                                <a href="<?php echo url_for('/port/edit.php?id=' . urlencode((string) $port['id'])); ?>"
+                                                   class="btn btn-outline-warning"
+                                                   title="<?php echo h(t('common', 'edit')); ?>">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>
 
-                                        <a href="<?php echo url_for('/port/edit.php?id=' . urlencode($port['id'])); ?>"
-                                        class="btn btn-sm btn-warning mr-1 mb-1">
-                                            <i class="fas fa-edit"></i> <?php echo h(t('common', 'edit')); ?>
-                                        </a>
-
-                                        <form method="post" action="<?php echo url_for('/port/delete.php'); ?>" class="mr-1 mb-1 d-inline">
-                                            <?php echo csrf_field(); ?>
-                                            <input type="hidden" name="id" value="<?php echo h($port['id']); ?>">
-                                            <button type="button" class="btn btn-sm btn-danger btn-delete-port">
-                                                <i class="fas fa-trash"></i> <?php echo h(t('common', 'delete')); ?>
-                                            </button>
-                                        </form>
-
-                                    </div>
-
-                                </td>
+                                                <form method="post" action="<?php echo url_for('/port/delete.php'); ?>" class="d-inline">
+                                                    <?php echo csrf_field(); ?>
+                                                    <input type="hidden" name="id" value="<?php echo h($port['id']); ?>">
+                                                    <button type="button" class="btn btn-outline-danger btn-delete-port" title="<?php echo h(t('common', 'delete')); ?>">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </form>
+                                            <?php } ?>
+                                        </div>
+                                    </td>
                                 </tr>
                             <?php } ?>
                         </tbody>

@@ -65,127 +65,133 @@ function vessel_import_reject(
 
 function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
 {
-    $change_condition = "
-        TRIM(COALESCE(src.vessel_name, '')) <> TRIM(COALESCE(vm.vessel_name, ''))
-        OR TRIM(COALESCE(src.owner_name, '')) <> TRIM(COALESCE(vm.owner_name, ''))
-        OR TRIM(COALESCE(src.vessel_type, '')) <> TRIM(COALESCE(vm.vessel_type, ''))
-        OR TRIM(COALESCE(src.flag_country, '')) <> TRIM(COALESCE(vm.flag_country, ''))
-        OR TRIM(COALESCE(src.registry_id, '')) <> TRIM(COALESCE(vm.registry_id, ''))
-        OR NOT (src.length_m <=> vm.length_m)
-        OR NOT (src.width_m <=> vm.width_m)
-        OR NOT (src.gross_tonnage_gt <=> vm.gross_tonnage_gt)
-    ";
+    $result = [
+        'vessel_inserted' => 0,
+        'vessel_updated' => 0,
+        'vessel_matched' => 0,
+        'vessel_conflict' => 0,
+        'vessel_skipped' => 0,
+        'errors' => 0,
+        'license_inserted' => 0,
+        'license_existing_updated' => 0,
+        'license_not_processed' => 0,
+        'license_no_license' => 0,
+        'registry_conflict' => 0,
+        'name_ambiguous' => 0,
+        'license_master_conflict' => 0,
+    ];
 
-    $merge_source_subquery = "
+    $stmt_error_rows = $database->prepare(
+        "
+        UPDATE vessel_snapshot
+        SET
+            vessel_action = 'ERROR',
+            license_action = 'NOT_PROCESSED',
+            conflict_type = NULL
+        WHERE batch_id = :batch_id
+          AND row_status = 'ERROR'
+        "
+    );
+    error_log('MERGE-ERROR-ROWS-EXECUTE');
+    $stmt_error_rows->execute([':batch_id' => $batch_id]);
+
+    $sql_rows = "
         SELECT
-            vs.license_no,
-            vs.vessel_name,
-            vs.owner_name,
-            vs.vessel_type,
-            vs.flag_country,
-            vs.registry_id,
-            vs.length_m,
-            vs.width_m,
-            vs.gross_tonnage_gt,
-            vs.batch_id
-        FROM vessel_snapshot vs
-        INNER JOIN (
-            SELECT
-                license_no,
-                MAX(row_no) AS latest_row_no
-            FROM vessel_snapshot
-                        WHERE batch_id = :batch_id_latest
-              AND row_status IN ('OK', 'WARNING')
-              AND license_no IS NOT NULL
-              AND license_no <> ''
-            GROUP BY license_no
-        ) latest
-            ON latest.license_no = vs.license_no
-           AND latest.latest_row_no = vs.row_no
-                WHERE vs.batch_id = :batch_id_filter
-          AND vs.row_status IN ('OK', 'WARNING')
-          AND vs.license_no IS NOT NULL
-          AND vs.license_no <> ''
-    ";
-
-    $sql_source_count = "
-        SELECT COUNT(*)
+            id,
+            row_no,
+            license_no,
+            vessel_name,
+            owner_name,
+            vessel_type,
+            flag_country,
+            registry_id,
+            length_m,
+            width_m,
+            gross_tonnage_gt,
+            row_status,
+            error_message,
+            raw_payload_json
         FROM vessel_snapshot
         WHERE batch_id = :batch_id
           AND row_status IN ('OK', 'WARNING')
-          AND license_no IS NOT NULL
-          AND license_no <> ''
+        ORDER BY row_no ASC
     ";
-    $stmt_source_count = $database->prepare($sql_source_count);
-    $stmt_source_count->execute([':batch_id' => $batch_id]);
-    $source_rows = (int) $stmt_source_count->fetchColumn();
+    $stmt_rows = $database->prepare($sql_rows);
+    error_log('MERGE-ROWS-EXECUTE');
+    $stmt_rows->execute([':batch_id' => $batch_id]);
+    $rows = $stmt_rows->fetchAll(PDO::FETCH_ASSOC);
 
-    $sql_merge_counts = "
+    $stmt_find_registry = $database->prepare(
+        "
+        SELECT id
+        FROM vessel_master
+        WHERE deleted_at IS NULL
+          AND TRIM(COALESCE(registry_id, '')) = :registry_id
+        ORDER BY id ASC
+        "
+    );
+
+    $stmt_find_name = $database->prepare(
+        "
+        SELECT id
+        FROM vessel_master
+        WHERE deleted_at IS NULL
+          AND TRIM(COALESCE(vessel_name, '')) = :vessel_name
+        ORDER BY id ASC
+        "
+    );
+
+    $stmt_find_license_master = $database->prepare(
+        "
+        SELECT id
+        FROM vessel_master
+        WHERE deleted_at IS NULL
+          AND TRIM(COALESCE(license_no, '')) = :license_no
+        ORDER BY id ASC
+        "
+    );
+
+    $stmt_get_master = $database->prepare(
+        "
         SELECT
-            COUNT(*) AS latest_rows,
-            SUM(vm.id IS NULL) AS inserted_rows,
-            SUM(vm.id IS NOT NULL AND ({$change_condition})) AS updated_rows,
-            SUM(vm.id IS NOT NULL AND NOT ({$change_condition})) AS unchanged_rows
-        FROM (
-            {$merge_source_subquery}
-        ) src
-        LEFT JOIN vessel_master vm
-            ON vm.license_no = src.license_no
-    ";
-    $stmt_merge_counts = $database->prepare($sql_merge_counts);
-    $stmt_merge_counts->execute([
-        ':batch_id_latest' => $batch_id,
-        ':batch_id_filter' => $batch_id,
-    ]);
-    $merge_counts = $stmt_merge_counts->fetch(PDO::FETCH_ASSOC) ?: [];
+            id,
+            vessel_name,
+            owner_name,
+            vessel_type,
+            flag_country,
+            registry_id,
+            length_m,
+            width_m,
+            gross_tonnage_gt
+        FROM vessel_master
+        WHERE id = :vessel_id
+          AND deleted_at IS NULL
+        LIMIT 1
+        "
+    );
 
-    $latest_rows = (int) ($merge_counts['latest_rows'] ?? 0);
-    $inserted_rows = (int) ($merge_counts['inserted_rows'] ?? 0);
-    $updated_rows = (int) ($merge_counts['updated_rows'] ?? 0);
-    $unchanged_rows = (int) ($merge_counts['unchanged_rows'] ?? 0);
-    $skipped_rows = max(0, $source_rows - $latest_rows);
-
-    $sql_update_master = "
-        UPDATE vessel_master vm
-        INNER JOIN (
-            {$merge_source_subquery}
-        ) src
-            ON src.license_no = vm.license_no
+    $stmt_update_master = $database->prepare(
+        "
+        UPDATE vessel_master
         SET
-            vm.vessel_name = src.vessel_name,
-            vm.owner_name = src.owner_name,
-            vm.vessel_type = src.vessel_type,
-            vm.flag_country = src.flag_country,
-            vm.registry_id = src.registry_id,
-            vm.length_m = src.length_m,
-            vm.width_m = src.width_m,
-            vm.gross_tonnage_gt = src.gross_tonnage_gt,
-            vm.last_seen_batch_id = src.batch_id,
-            vm.last_seen_at = NOW(),
-            vm.updated_at = NOW()
-        WHERE
-            TRIM(COALESCE(src.vessel_name, ''))
-                <> TRIM(COALESCE(vm.vessel_name, ''))
-            OR TRIM(COALESCE(src.owner_name, ''))
-                <> TRIM(COALESCE(vm.owner_name, ''))
-            OR TRIM(COALESCE(src.vessel_type, ''))
-                <> TRIM(COALESCE(vm.vessel_type, ''))
-            OR TRIM(COALESCE(src.flag_country, ''))
-                <> TRIM(COALESCE(vm.flag_country, ''))
-            OR TRIM(COALESCE(src.registry_id, ''))
-                <> TRIM(COALESCE(vm.registry_id, ''))
-            OR NOT (src.length_m <=> vm.length_m)
-            OR NOT (src.width_m <=> vm.width_m)
-            OR NOT (src.gross_tonnage_gt <=> vm.gross_tonnage_gt)
-    ";
+            vessel_name = :vessel_name,
+            owner_name = :owner_name,
+            vessel_type = :vessel_type,
+            flag_country = :flag_country,
+            registry_id = :registry_id,
+            length_m = :length_m,
+            width_m = :width_m,
+            gross_tonnage_gt = :gross_tonnage_gt,
+            last_seen_batch_id = :batch_id,
+            last_seen_at = NOW(),
+            updated_at = NOW()
+        WHERE id = :vessel_id
+        LIMIT 1
+        "
+    );
 
-    $stmt_update_master = $database->prepare($sql_update_master);
-    $stmt_update_master->execute([
-        ':batch_id_latest' => $batch_id,
-        ':batch_id_filter' => $batch_id,
-    ]);
-
-    $sql_insert_master = "
+    $stmt_insert_master = $database->prepare(
+        "
         INSERT INTO vessel_master (
             license_no,
             vessel_name,
@@ -203,49 +209,354 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             last_seen_at,
             created_at,
             updated_at
-        )
-        SELECT
-            src.license_no,
-            src.vessel_name,
-            src.owner_name,
-            src.vessel_type,
-            src.flag_country,
-            src.registry_id,
-            src.length_m,
-            src.width_m,
-            src.gross_tonnage_gt,
+        ) VALUES (
+            :license_no,
+            :vessel_name,
+            :owner_name,
+            :vessel_type,
+            :flag_country,
+            :registry_id,
+            :length_m,
+            :width_m,
+            :gross_tonnage_gt,
             'MYANMAR_REGISTRY',
             'ACTIVE',
-            src.batch_id,
-            src.batch_id,
+            :first_seen_batch_id,
+            :last_seen_batch_id,
             NOW(),
             NOW(),
             NOW()
-        FROM (
-            {$merge_source_subquery}
-        ) src
-        LEFT JOIN vessel_master vm
-            ON vm.license_no = src.license_no
-        WHERE vm.id IS NULL
-    ";
+        )
+        "
+    );
 
-    $stmt_insert_master = $database->prepare($sql_insert_master);
-    $stmt_insert_master->execute([
-        ':batch_id_latest' => $batch_id,
-        ':batch_id_filter' => $batch_id,
-    ]);
+    $stmt_find_license = $database->prepare(
+        "
+        SELECT id, is_active
+        FROM vessel_licenses
+        WHERE vessel_id = :vessel_id
+          AND TRIM(COALESCE(license_no, '')) = :license_no
+        ORDER BY id ASC
+        LIMIT 1
+        "
+    );
+
+    $stmt_update_license = $database->prepare(
+        "
+        UPDATE vessel_licenses
+        SET
+            source_system = :source_system,
+            last_seen_batch_id = :last_seen_batch_id,
+            last_seen_at = NOW(),
+            is_active = 1,
+            updated_at = NOW()
+        WHERE id = :id
+        LIMIT 1
+        "
+    );
+
+    $stmt_insert_license = $database->prepare(
+        "
+        INSERT INTO vessel_licenses (
+            vessel_id,
+            license_no,
+            source_system,
+            first_seen_batch_id,
+            last_seen_batch_id,
+            first_seen_at,
+            last_seen_at,
+            is_active,
+            created_at,
+            updated_at
+        ) VALUES (
+            :vessel_id,
+            :license_no,
+            :source_system,
+            :first_seen_batch_id,
+            :last_seen_batch_id,
+            NOW(),
+            NOW(),
+            1,
+            NOW(),
+            NOW()
+        )
+        "
+    );
+
+    $stmt_update_snapshot = $database->prepare(
+        "
+        UPDATE vessel_snapshot
+        SET
+            vessel_id = :vessel_id,
+            vessel_action = :vessel_action,
+            license_action = :license_action,
+            conflict_type = :conflict_type,
+            row_status = :row_status,
+            error_message = :error_message,
+            raw_payload_json = :raw_payload_json
+        WHERE id = :snapshot_id
+        LIMIT 1
+        "
+    );
+
+    foreach ($rows as $row) {
+        $snapshot_id = (int) ($row['id'] ?? 0);
+        $license_no = trim((string) ($row['license_no'] ?? ''));
+        $vessel_name = trim((string) ($row['vessel_name'] ?? ''));
+        $owner_name = trim((string) ($row['owner_name'] ?? ''));
+        $vessel_type = trim((string) ($row['vessel_type'] ?? ''));
+        $flag_country = trim((string) ($row['flag_country'] ?? ''));
+        $registry_id = trim((string) ($row['registry_id'] ?? ''));
+        $length_m = $row['length_m'];
+        $width_m = $row['width_m'];
+        $gross_tonnage_gt = $row['gross_tonnage_gt'];
+
+        $resolved_vessel_id = null;
+        $vessel_action = 'SKIPPED';
+        $license_action = 'NOT_PROCESSED';
+        $conflict_type = null;
+        $row_status = (string) ($row['row_status'] ?? 'OK');
+        $error_message = $row['error_message'] !== null ? (string) $row['error_message'] : null;
+
+        $payload = [];
+        if (!empty($row['raw_payload_json'])) {
+            $decoded = json_decode((string) $row['raw_payload_json'], true);
+            if (is_array($decoded)) {
+                $payload = $decoded;
+            }
+        }
+
+        if ($vessel_name === '') {
+            $vessel_action = 'ERROR';
+            $license_action = 'NOT_PROCESSED';
+            $row_status = 'ERROR';
+            $error_message = 'DQF-002: vessel_name ว่าง';
+            $result['errors']++;
+        } else {
+            $master_row = null;
+
+            if ($registry_id !== '') {
+                error_log('MERGE-FIND-REGISTRY-EXECUTE');
+                $stmt_find_registry->execute([':registry_id' => $registry_id]);
+                $registry_matches = $stmt_find_registry->fetchAll(PDO::FETCH_ASSOC);
+                $registry_count = count($registry_matches);
+
+                if ($registry_count === 1) {
+                    $resolved_vessel_id = (int) $registry_matches[0]['id'];
+                } elseif ($registry_count > 1) {
+                    $ids = array_map(
+                        static function ($match): string {
+                            return (string) ((int) ($match['id'] ?? 0));
+                        },
+                        $registry_matches
+                    );
+                    $vessel_action = 'CONFLICT';
+                    $license_action = 'NOT_PROCESSED';
+                    $conflict_type = 'REGISTRY_CONFLICT';
+                    $row_status = 'ERROR';
+                    $error_message = 'REGISTRY_CONFLICT: registry_id=' . $registry_id . ' matched vessel_id=[' . implode(',', $ids) . ']';
+                    $result['vessel_conflict']++;
+                    $result['registry_conflict']++;
+                    $result['license_not_processed']++;
+                    $result['errors']++;
+                }
+            }
+
+            if ($resolved_vessel_id === null && $conflict_type === null && $registry_id === '') {
+                error_log('MERGE-FIND-NAME-EXECUTE');
+                $stmt_find_name->execute([':vessel_name' => $vessel_name]);
+                $name_matches = $stmt_find_name->fetchAll(PDO::FETCH_ASSOC);
+                $name_count = count($name_matches);
+
+                if ($name_count === 1) {
+                    $resolved_vessel_id = (int) $name_matches[0]['id'];
+                } elseif ($name_count > 1) {
+                    $ids = array_map(
+                        static function ($match): string {
+                            return (string) ((int) ($match['id'] ?? 0));
+                        },
+                        $name_matches
+                    );
+                    $vessel_action = 'CONFLICT';
+                    $license_action = 'NOT_PROCESSED';
+                    $conflict_type = 'NAME_AMBIGUOUS';
+                    $row_status = 'ERROR';
+                    $error_message = 'NAME_AMBIGUOUS: vessel_name=' . $vessel_name . ' matched vessel_id=[' . implode(',', $ids) . ']';
+                    $result['vessel_conflict']++;
+                    $result['name_ambiguous']++;
+                    $result['license_not_processed']++;
+                    $result['errors']++;
+                }
+            }
+
+            if ($resolved_vessel_id === null && $conflict_type === null) {
+                if ($license_no !== '') {
+                    error_log('MERGE-FIND-LICENSE-MASTER-EXECUTE');
+                    $stmt_find_license_master->execute([':license_no' => $license_no]);
+                    $license_master_matches = $stmt_find_license_master->fetchAll(PDO::FETCH_ASSOC);
+
+                    if (count($license_master_matches) > 0) {
+                        $ids = array_map(
+                            static function ($match): string {
+                                return (string) ((int) ($match['id'] ?? 0));
+                            },
+                            $license_master_matches
+                        );
+                        $vessel_action = 'CONFLICT';
+                        $license_action = 'NOT_PROCESSED';
+                        $conflict_type = 'LICENSE_MASTER_CONFLICT';
+                        $row_status = 'ERROR';
+                        $error_message = 'LICENSE_MASTER_CONFLICT: license_no=' . $license_no . ' exists in vessel_master_id=[' . implode(',', $ids) . ']';
+                        $result['vessel_conflict']++;
+                        $result['license_master_conflict']++;
+                        $result['license_not_processed']++;
+                        $result['errors']++;
+                    }
+                }
+            }
+
+            if ($resolved_vessel_id === null && $conflict_type === null) {
+                // Legacy compatibility only.
+                // Canonical license data is stored in vessel_licenses.
+                // Pending refactor.
+                error_log('MERGE-INSERT-MASTER-EXECUTE');
+                $stmt_insert_master->execute([
+                    ':license_no' => $license_no,
+                    ':vessel_name' => $vessel_name,
+                    ':owner_name' => $owner_name !== '' ? $owner_name : null,
+                    ':vessel_type' => $vessel_type !== '' ? $vessel_type : 'Carrier',
+                    ':flag_country' => $flag_country !== '' ? $flag_country : null,
+                    ':registry_id' => $registry_id !== '' ? $registry_id : null,
+                    ':length_m' => $length_m,
+                    ':width_m' => $width_m,
+                    ':gross_tonnage_gt' => $gross_tonnage_gt,
+                    ':first_seen_batch_id' => $batch_id,
+                    ':last_seen_batch_id' => $batch_id,
+                ]);
+
+                $resolved_vessel_id = (int) $database->lastInsertId();
+                $vessel_action = 'INSERTED';
+                $result['vessel_inserted']++;
+            }
+
+            if ($resolved_vessel_id !== null && $vessel_action !== 'INSERTED') {
+                error_log('MERGE-GET-MASTER-EXECUTE');
+                $stmt_get_master->execute([':vessel_id' => $resolved_vessel_id]);
+                $master_row = $stmt_get_master->fetch(PDO::FETCH_ASSOC) ?: null;
+
+                if (!$master_row) {
+                    $vessel_action = 'ERROR';
+                    $license_action = 'NOT_PROCESSED';
+                    $row_status = 'ERROR';
+                    $error_message = 'Resolved vessel_id not found in vessel_master';
+                    $result['errors']++;
+                } else {
+                    $changed =
+                        trim((string) ($master_row['vessel_name'] ?? '')) !== $vessel_name
+                        || trim((string) ($master_row['owner_name'] ?? '')) !== $owner_name
+                        || trim((string) ($master_row['vessel_type'] ?? '')) !== $vessel_type
+                        || trim((string) ($master_row['flag_country'] ?? '')) !== $flag_country
+                        || trim((string) ($master_row['registry_id'] ?? '')) !== $registry_id
+                        || (string) ($master_row['length_m'] ?? '') !== (string) ($length_m ?? '')
+                        || (string) ($master_row['width_m'] ?? '') !== (string) ($width_m ?? '')
+                        || (string) ($master_row['gross_tonnage_gt'] ?? '') !== (string) ($gross_tonnage_gt ?? '');
+
+                    if ($changed) {
+                        error_log('MERGE-UPDATE-MASTER-EXECUTE');
+                        $stmt_update_master->execute([
+                            ':vessel_name' => $vessel_name,
+                            ':owner_name' => $owner_name !== '' ? $owner_name : null,
+                            ':vessel_type' => $vessel_type !== '' ? $vessel_type : 'Carrier',
+                            ':flag_country' => $flag_country !== '' ? $flag_country : null,
+                            ':registry_id' => $registry_id !== '' ? $registry_id : null,
+                            ':length_m' => $length_m,
+                            ':width_m' => $width_m,
+                            ':gross_tonnage_gt' => $gross_tonnage_gt,
+                            ':batch_id' => $batch_id,
+                            ':vessel_id' => $resolved_vessel_id,
+                        ]);
+
+                        $vessel_action = 'UPDATED';
+                        $result['vessel_updated']++;
+                    } else {
+                        $vessel_action = 'MATCHED';
+                        $result['vessel_matched']++;
+                    }
+                }
+            }
+
+            if ($resolved_vessel_id !== null && $vessel_action !== 'ERROR') {
+                if ($license_no === '') {
+                    $license_action = 'NO_LICENSE';
+                    $result['license_no_license']++;
+                } else {
+                    error_log('MERGE-FIND-LICENSE-EXECUTE');
+                    $stmt_find_license->execute([
+                        ':vessel_id' => $resolved_vessel_id,
+                        ':license_no' => $license_no,
+                    ]);
+                    $license_row = $stmt_find_license->fetch(PDO::FETCH_ASSOC);
+
+                    if ($license_row) {
+                        error_log('MERGE-UPDATE-LICENSE-EXECUTE');
+                        $stmt_update_license->execute([
+                            ':source_system' => 'MYANMAR_REGISTRY',
+                            ':last_seen_batch_id' => $batch_id,
+                            ':id' => (int) $license_row['id'],
+                        ]);
+
+                        $license_action = 'EXISTING_UPDATED';
+                        $result['license_existing_updated']++;
+                    } else {
+                        error_log('MERGE-INSERT-LICENSE-EXECUTE');
+                        $stmt_insert_license->execute([
+                            ':vessel_id' => $resolved_vessel_id,
+                            ':license_no' => $license_no,
+                            ':source_system' => 'MYANMAR_REGISTRY',
+                            ':first_seen_batch_id' => $batch_id,
+                            ':last_seen_batch_id' => $batch_id,
+                        ]);
+
+                        $license_action = 'INSERTED';
+                        $result['license_inserted']++;
+                    }
+                }
+            }
+        }
+
+        if ($vessel_action === 'SKIPPED') {
+            $result['vessel_skipped']++;
+        }
+
+        $payload['resolved_vessel_id'] = $resolved_vessel_id;
+        $payload['vessel_action'] = $vessel_action;
+        $payload['license_action'] = $license_action;
+        $payload['conflict_type'] = $conflict_type;
+
+        error_log('MERGE-UPDATE-SNAPSHOT-EXECUTE');
+        $stmt_update_snapshot->execute([
+            ':vessel_id' => $resolved_vessel_id,
+            ':vessel_action' => $vessel_action,
+            ':license_action' => $license_action,
+            ':conflict_type' => $conflict_type,
+            ':row_status' => $row_status,
+            ':error_message' => $error_message,
+            ':raw_payload_json' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            ':snapshot_id' => $snapshot_id,
+        ]);
+    }
 
     $sql_delete_dqf_flags = "
         DELETE vdf
         FROM vessel_dqf_flag vdf
-        INNER JOIN vessel_master vm
-            ON vm.id = vdf.vessel_id
         INNER JOIN vessel_snapshot vs
-            ON vs.license_no = vm.license_no
+            ON vs.vessel_id = vdf.vessel_id
         WHERE vs.batch_id = :batch_id
           AND vs.row_status IN ('WARNING', 'ERROR')
+          AND vs.vessel_id IS NOT NULL
     ";
     $stmt_delete_dqf_flags = $database->prepare($sql_delete_dqf_flags);
+    error_log('MERGE-DELETE-DQF-EXECUTE');
     $stmt_delete_dqf_flags->execute([':batch_id' => $batch_id]);
 
     $sql_insert_dqf_flags = "
@@ -263,7 +574,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             updated_at
         )
         SELECT
-            vm.id AS vessel_id,
+            vs.vessel_id,
             NULL AS based_on_version_id,
             SUBSTRING_INDEX(vs.error_message, ':', 1) AS dqf_code,
             CASE
@@ -282,6 +593,11 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                 'row_no', vs.row_no,
                 'license_no', vs.license_no,
                 'vessel_name', vs.vessel_name,
+                'registry_id', vs.registry_id,
+                'vessel_id', vs.vessel_id,
+                'vessel_action', vs.vessel_action,
+                'license_action', vs.license_action,
+                'conflict_type', vs.conflict_type,
                 'row_status', vs.row_status,
                 'message', vs.error_message
             ) AS evidence_json,
@@ -291,22 +607,17 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             NOW() AS created_at,
             NOW() AS updated_at
         FROM vessel_snapshot vs
-        INNER JOIN vessel_master vm
-            ON vm.license_no = vs.license_no
         WHERE vs.batch_id = :batch_id
+          AND vs.vessel_id IS NOT NULL
           AND vs.row_status IN ('WARNING', 'ERROR')
           AND vs.error_message IS NOT NULL
           AND vs.error_message <> ''
     ";
     $stmt_insert_dqf_flags = $database->prepare($sql_insert_dqf_flags);
+    error_log('MERGE-INSERT-DQF-EXECUTE');
     $stmt_insert_dqf_flags->execute([':batch_id' => $batch_id]);
 
-    return [
-        'inserted_rows' => $inserted_rows,
-        'updated_rows' => $updated_rows,
-        'unchanged_rows' => $unchanged_rows,
-        'skipped_rows' => $skipped_rows,
-    ];
+    return $result;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -376,6 +687,7 @@ $sql_duplicate = "
 ";
 
 $stmt_duplicate = $database->prepare($sql_duplicate);
+error_log('STEP-DUPLICATE-CHECK-EXECUTE');
 $stmt_duplicate->execute([
     ':source_file_hash' => $source_file_hash,
 ]);
@@ -493,6 +805,7 @@ try {
     ";
 
     $stmt_batch = $database->prepare($sql_batch);
+    error_log('STEP-BATCH-EXECUTE');
     $stmt_batch->execute([
         ':source_system' => 'MYANMAR_REGISTRY',
         ':source_country_id' => 2,
@@ -524,6 +837,9 @@ try {
             raw_payload_json,
             row_status,
             error_message,
+            vessel_action,
+            license_action,
+            conflict_type,
             created_at
         ) VALUES (
             :batch_id,
@@ -541,6 +857,9 @@ try {
             :raw_payload_json,
             :row_status,
             :error_message,
+            :vessel_action,
+            :license_action,
+            :conflict_type,
             NOW()
         )
     ";
@@ -569,9 +888,9 @@ try {
         $row_status = 'OK';
         $error_message = null;
 
-        if ($license_no === '' || $vessel_name === '') {
+        if ($vessel_name === '') {
             $row_status = 'ERROR';
-            $error_message = 'license_no หรือ vessel_name ว่าง';
+            $error_message = 'DQF-002: vessel_name ว่าง';
         }
 
         $raw_payload = [
@@ -589,6 +908,7 @@ try {
 
         $raw_payload_json = json_encode($raw_payload, JSON_UNESCAPED_UNICODE);
 
+        error_log('STEP-SNAPSHOT-EXECUTE');
         $stmt_snapshot->execute([
             ':batch_id' => $batch_id,
             ':source_country_id' => 2,
@@ -604,7 +924,10 @@ try {
             ':gross_tonnage_gt' => ($gross_tonnage_gt !== '') ? $gross_tonnage_gt : null,
             ':raw_payload_json' => $raw_payload_json,
             ':row_status' => $row_status,
-            ':error_message' => $error_message
+            ':error_message' => $error_message,
+            ':vessel_action' => $row_status === 'ERROR' ? 'ERROR' : null,
+            ':license_action' => $row_status === 'ERROR' ? 'NOT_PROCESSED' : null,
+            ':conflict_type' => null,
         ]);
     }
 
@@ -613,7 +936,6 @@ try {
         SET
             row_status = 'ERROR',
             error_message = CASE
-                WHEN license_no IS NULL OR license_no = '' THEN 'DQF-001: license_no ว่าง'
                 WHEN vessel_name IS NULL OR vessel_name = '' THEN 'DQF-002: vessel_name ว่าง'
                 WHEN length_m IS NULL OR length_m <= 0 THEN 'DQF-003: length_m ไม่ถูกต้อง'
                 WHEN width_m IS NULL OR width_m <= 0 THEN 'DQF-004: width_m ไม่ถูกต้อง'
@@ -622,8 +944,7 @@ try {
             END
         WHERE batch_id = :batch_id
         AND (
-            license_no IS NULL OR license_no = ''
-            OR vessel_name IS NULL OR vessel_name = ''
+            vessel_name IS NULL OR vessel_name = ''
             OR length_m IS NULL OR length_m <= 0
             OR width_m IS NULL OR width_m <= 0
             OR length_m < width_m
@@ -631,6 +952,7 @@ try {
     ";
 
     $stmt_dqf = $database->prepare($sql_dqf);
+    error_log('STEP-DQF-ERROR-EXECUTE');
     $stmt_dqf->execute([
         ':batch_id' => $batch_id
     ]);
@@ -649,6 +971,7 @@ try {
     ";
 
     $stmt_dqf_warning = $database->prepare($sql_dqf_warning);
+    error_log('STEP-DQF-WARNING-EXECUTE');
     $stmt_dqf_warning->execute([
         ':batch_id' => $batch_id
     ]);
@@ -664,6 +987,7 @@ try {
     ";
 
     $stmt_count = $database->prepare($sql_count);
+    error_log('STEP-COUNT-BEFORE-MERGE-EXECUTE');
     $stmt_count->execute([
         ':batch_id' => $batch_id
     ]);
@@ -676,18 +1000,51 @@ try {
     $warning_rows = (int) $count_result['warning_rows'];
     $batch_status = ($failed_rows > 0) ? 'PARTIAL' : 'SUCCESS';
 
+    error_log('STEP-MERGE-CALL');
     $merge_result = vessel_merge_batch_to_master($database, $batch_id);
-    $master_inserted_rows = (int) ($merge_result['inserted_rows'] ?? 0);
-    $master_updated_rows = (int) ($merge_result['updated_rows'] ?? 0);
-    $master_unchanged_rows = (int) ($merge_result['unchanged_rows'] ?? 0);
-    $master_skipped_rows = max(0, $row_no - ($master_inserted_rows + $master_updated_rows + $master_unchanged_rows));
+    $master_inserted_rows = (int) ($merge_result['vessel_inserted'] ?? 0);
+    $master_updated_rows = (int) ($merge_result['vessel_updated'] ?? 0);
+    $master_matched_rows = (int) ($merge_result['vessel_matched'] ?? 0);
+    $master_conflict_rows = (int) ($merge_result['vessel_conflict'] ?? 0);
+    $master_skipped_rows = (int) ($merge_result['vessel_skipped'] ?? 0);
+    $license_inserted_rows = (int) ($merge_result['license_inserted'] ?? 0);
+    $license_existing_rows = (int) ($merge_result['license_existing_updated'] ?? 0);
+    $license_not_processed_rows = (int) ($merge_result['license_not_processed'] ?? 0);
+    $license_no_license_rows = (int) ($merge_result['license_no_license'] ?? 0);
+    $registry_conflict_rows = (int) ($merge_result['registry_conflict'] ?? 0);
+    $name_ambiguous_rows = (int) ($merge_result['name_ambiguous'] ?? 0);
+    $license_master_conflict_rows = (int) ($merge_result['license_master_conflict'] ?? 0);
+    $merge_error_rows = (int) ($merge_result['errors'] ?? 0);
     $summary_note = sprintf(
-        'master_upsert inserted=%d updated=%d unchanged=%d skipped=%d',
+        'vessel inserted=%d updated=%d matched=%d conflict=%d skipped=%d | license inserted=%d existing_updated=%d not_processed=%d no_license=%d | conflict registry=%d name_ambiguous=%d license_master=%d | errors=%d',
         $master_inserted_rows,
         $master_updated_rows,
-        $master_unchanged_rows,
-        $master_skipped_rows
+        $master_matched_rows,
+        $master_conflict_rows,
+        $master_skipped_rows,
+        $license_inserted_rows,
+        $license_existing_rows,
+        $license_not_processed_rows,
+        $license_no_license_rows,
+        $registry_conflict_rows,
+        $name_ambiguous_rows,
+        $license_master_conflict_rows,
+        $merge_error_rows
     );
+
+    // Re-count after merge because merge can change row_status to ERROR (conflicts).
+    $stmt_count_after_merge = $database->prepare($sql_count);
+    error_log('STEP-COUNT-AFTER-MERGE-EXECUTE');
+    $stmt_count_after_merge->execute([
+        ':batch_id' => $batch_id
+    ]);
+    $count_after_merge = $stmt_count_after_merge->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    $row_no = (int) ($count_after_merge['total_rows'] ?? 0);
+    $success_rows = (int) ($count_after_merge['success_rows'] ?? 0);
+    $failed_rows = (int) ($count_after_merge['error_rows'] ?? 0);
+    $warning_rows = (int) ($count_after_merge['warning_rows'] ?? 0);
+    $batch_status = ($failed_rows > 0) ? 'PARTIAL' : 'SUCCESS';
 
     $sql_update_batch = "
         UPDATE etl_import_batches
@@ -703,6 +1060,7 @@ try {
     ";
 
     $stmt_update_batch = $database->prepare($sql_update_batch);
+    error_log('STEP-UPDATE-BATCH-EXECUTE');
     $stmt_update_batch->execute([
         ':status' => $batch_status,
         ':total_rows' => $row_no,
@@ -718,12 +1076,21 @@ try {
         'etl_import_batches',
         $batch_id,
         sprintf(
-            'Automatic vessel merge completed for batch #%d | inserted=%d updated=%d unchanged=%d skipped=%d',
+            'Automatic vessel merge completed for batch #%d | vessel inserted=%d updated=%d matched=%d conflict=%d skipped=%d | license inserted=%d existing_updated=%d not_processed=%d no_license=%d | conflicts registry=%d name_ambiguous=%d license_master=%d | errors=%d',
             $batch_id,
             $master_inserted_rows,
             $master_updated_rows,
-            $master_unchanged_rows,
-            $master_skipped_rows
+            $master_matched_rows,
+            $master_conflict_rows,
+            $master_skipped_rows,
+            $license_inserted_rows,
+            $license_existing_rows,
+            $license_not_processed_rows,
+            $license_no_license_rows,
+            $registry_conflict_rows,
+            $name_ambiguous_rows,
+            $license_master_conflict_rows,
+            $merge_error_rows
         )
     );
 
@@ -734,7 +1101,7 @@ try {
         'etl_import_batches',
         (int) $batch_id,
         sprintf(
-            'Vessel import completed for batch #%d | rows=%d ok=%d warning=%d error=%d | master_inserted=%d master_updated=%d master_unchanged=%d master_skipped=%d',
+            'Vessel import completed for batch #%d | rows=%d ok=%d warning=%d error=%d | vessel_inserted=%d vessel_updated=%d vessel_matched=%d vessel_conflict=%d vessel_skipped=%d | license_inserted=%d license_existing_updated=%d license_not_processed=%d license_no_license=%d | conflict_registry=%d conflict_name_ambiguous=%d conflict_license_master=%d merge_errors=%d',
             (int) $batch_id,
             $row_no,
             $success_rows,
@@ -742,8 +1109,17 @@ try {
             $failed_rows,
             $master_inserted_rows,
             $master_updated_rows,
-            $master_unchanged_rows,
-            $master_skipped_rows
+            $master_matched_rows,
+            $master_conflict_rows,
+            $master_skipped_rows,
+            $license_inserted_rows,
+            $license_existing_rows,
+            $license_not_processed_rows,
+            $license_no_license_rows,
+            $registry_conflict_rows,
+            $name_ambiguous_rows,
+            $license_master_conflict_rows,
+            $merge_error_rows
         )
     );
 
@@ -755,8 +1131,8 @@ try {
             (int) $batch_id,
             $master_inserted_rows,
             $master_updated_rows,
-            $master_unchanged_rows,
-            $master_skipped_rows
+            $master_matched_rows,
+            $master_conflict_rows
         ),
         'link_url' => url_for('/vessel/batches/view.php?id=' . (int) $batch_id)
     ]);
@@ -765,8 +1141,11 @@ try {
         t('vessel', 'upload_success_with_merge_summary'),
         $master_inserted_rows,
         $master_updated_rows,
-        $master_unchanged_rows,
-        $master_skipped_rows
+        $license_inserted_rows,
+        $license_existing_rows,
+        $registry_conflict_rows,
+        $name_ambiguous_rows,
+        $merge_error_rows
     );
     $_SESSION['message_type'] = 'success';
     redirect_to(url_for('/vessel/batches/index.php'));
@@ -781,6 +1160,7 @@ try {
 
     if ($is_duplicate_hash_exception) {
         $stmt_duplicate = $database->prepare($sql_duplicate);
+        error_log('STEP-DUPLICATE-CATCH-EXECUTE');
         $stmt_duplicate->execute([
             ':source_file_hash' => $source_file_hash,
         ]);

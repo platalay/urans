@@ -64,11 +64,32 @@
     </a>
   </li>
 
+  <!-- Inspector Menu 4 -->
+  <li class="nav-item <?php echo is_active(['/transhipment_controls']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/transhipment_controls/index.php'); ?>">
+      <i class="fas fa-fw fa-exchange-alt"></i>
+      <span><?= h(t('sidebar', 'menu_transhipment_controls')); ?></span>
+    </a>
+  </li>
+
   <!-- Risk Result -->
   <li class="nav-item <?php echo is_active(['/inspector/notification/risk_result.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/inspector/notification/index.php'); ?>">
       <i class="fas fa-fw fa-chart-line"></i>
       <span><?= h(t('sidebar', 'menu_risk_assessment')); ?></span>
+    </a>
+  </li>
+
+  <hr class="sidebar-divider">
+
+  <div class="sidebar-heading">
+    <?php echo h(t('sidebar', 'section_communication')); ?>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/data_correction_message/index.php'); ?>">
+      <i class="fas fa-fw fa-comment-dots"></i>
+      <span><?= h(t('sidebar', 'menu_data_correction_message')); ?></span>
     </a>
   </li>
 
@@ -83,6 +104,14 @@
     <a class="nav-link" href="<?php echo url_for('/port/index.php'); ?>">
       <i class="fas fa-fw fa-anchor"></i>
       <span><?= h(t('sidebar', 'menu_ports')); ?></span>
+    </a>
+  </li>
+
+  <!-- Vessel Master Reference -->
+  <li class="nav-item <?php echo is_active(['/vessel/vessel_master.php', '/vessel/view.php', '/vessel/edit.php']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
+      <i class="fas fa-fw fa-ship"></i>
+      <span><?= h(t('vessel', 'menu_vessel_master')); ?></span>
     </a>
   </li>
 

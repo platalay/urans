@@ -45,7 +45,7 @@
     </a>
 
   </li>
-  
+
   <!-- Vessel Registry -->
     <li class="nav-item <?php echo is_active([
       '/vessel/import.php',
@@ -108,7 +108,87 @@
       </div>
 
     </li>
+
+  <!-- PPS -->
+  <li class="nav-item <?php echo is_active([
+      '/pps_vessel_mapping/index.php',
+      '/pps_vessel_mapping/edit.php'
+  ]); ?>">
+
+    <a class="nav-link collapsed"
+       href="#"
+       data-toggle="collapse"
+       data-target="#collapsePPS"
+       aria-expanded="true"
+       aria-controls="collapsePPS">
+
+      <i class="fas fa-fw fa-file-excel"></i>
+      <span><?= h(t('sidebar', 'menu_pps_data')); ?></span>
+
+    </a>
+
+    <div id="collapsePPS"
+         class="collapse <?php echo is_active([
+             '/pps_vessel_mapping/index.php',
+             '/pps_vessel_mapping/edit.php'
+         ], true); ?>">
+
+      <div class="bg-white py-2 collapse-inner rounded">
+
+        <h6 class="collapse-header">
+          <?= h(t('sidebar', 'menu_pps_data')); ?>
+        </h6>
+
+        <a class="collapse-item"
+           href="<?php echo url_for('/pps_vessel_mapping/index.php'); ?>">
+          <?= h(t('pps', 'vessel_mapping_title')); ?>
+        </a>
+
+      </div>
+    </div>
+
+  </li>
  
+  <!-- Divider -->
+  <hr class="sidebar-divider">
+
+  <div class="sidebar-heading">
+    <?php echo h(t('sidebar', 'section_communication')); ?>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
+
+    <a class="nav-link"
+       href="<?php echo url_for('/data_correction_message/index.php'); ?>">
+
+      <i class="fas fa-fw fa-comment-dots"></i>
+
+      <span><?php echo t('sidebar', 'menu_data_correction_message'); ?></span>
+
+    </a>
+
+  </li>
+
+  <hr class="sidebar-divider">
+
+  <div class="sidebar-heading">
+    <?php echo h(t('sidebar', 'section_reference')); ?>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/port']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/port/index.php'); ?>">
+      <i class="fas fa-fw fa-anchor"></i>
+      <span><?php echo t('sidebar', 'menu_ports'); ?></span>
+    </a>
+  </li>
+
+  <li class="nav-item <?php echo is_active(['/vessel/vessel_master.php', '/vessel/view.php', '/vessel/edit.php']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
+      <i class="fas fa-fw fa-ship"></i>
+      <span><?= h(t('vessel', 'menu_vessel_master')); ?></span>
+    </a>
+  </li>
+
   <!-- Divider -->
   <hr class="sidebar-divider">
 

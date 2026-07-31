@@ -2,7 +2,7 @@
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_role(['inspector','superuser','admin']);
+require_role(['superuser','admin']);
 
 $page_title = t('port', 'edit_title');
 

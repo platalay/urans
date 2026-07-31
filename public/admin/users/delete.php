@@ -4,57 +4,110 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_roles(['admin', 'superuser']);
 
+header('Content-Type: application/json; charset=utf-8');
+
+function users_status_respond(array $payload, int $status_code = 200): void
+{
+    http_response_code($status_code);
+    echo json_encode(
+        $payload,
+        JSON_UNESCAPED_UNICODE
+        | JSON_UNESCAPED_SLASHES
+        | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    exit;
+}
+
 if (!is_post_request()) {
-    redirect_to(url_for('/admin/users/index.php'));
+    users_status_respond([
+        'success' => false,
+        'message' => t('users', 'invalid_request'),
+    ], 405);
 }
 
 if (!csrf_verify()) {
-    set_flash_message(t('users', 'invalid_csrf'));
-    redirect_to(url_for('/admin/users/index.php'));
+    users_status_respond([
+        'success' => false,
+        'message' => t('users', 'invalid_csrf'),
+    ], 419);
 }
 
 $id = $_POST['id'] ?? '';
+$action = strtolower(trim((string) ($_POST['action'] ?? 'deactivate')));
 
 if ($id === '' || !is_numeric($id)) {
-    set_flash_message(t('users', 'invalid_user_id'));
-    redirect_to(url_for('/admin/users/index.php'));
+    users_status_respond([
+        'success' => false,
+        'message' => t('users', 'invalid_user_id'),
+    ], 422);
+}
+
+if ($action !== 'deactivate' && $action !== 'reactivate') {
+    users_status_respond([
+        'success' => false,
+        'message' => t('users', 'invalid_request'),
+    ], 422);
 }
 
 $user = User::find_by_id((int) $id);
 
 if (!$user) {
-    set_flash_message(t('users', 'user_not_found'));
-    redirect_to(url_for('/admin/users/index.php'));
+    users_status_respond([
+        'success' => false,
+        'message' => t('users', 'user_not_found'),
+    ], 404);
 }
 
 if ((int) $user['id'] === (int) $session->get_user_id()) {
-    set_flash_message(t('users', 'cannot_delete_self'));
-    redirect_to(url_for('/admin/users/index.php'));
+    users_status_respond([
+        'success' => false,
+        'message' => t('users', 'cannot_deactivate_self'),
+    ], 422);
 }
 
 try {
     $user_id = (int) $id;
-    $user_display_name = $user->full_name ?: $user->username;
-    $result = User::delete($user_id);
+    $user_display_name = trim((string) ($user['full_name'] ?? '')) !== ''
+        ? (string) $user['full_name']
+        : (string) ($user['username'] ?? '');
+
+    $target_status = $action === 'deactivate' ? 0 : 1;
+
+    $result = User::update($user_id, [
+        'is_active' => $target_status,
+        'updated_at' => date('Y-m-d H:i:s'),
+    ]);
 
     if ($result) {
-        Audit::log('USER_DELETE', 'users', $user_id, 'User deleted');
-        NotificationService::dispatch('USER_DELETE', [
+        $event_code = $action === 'deactivate' ? 'USER_DEACTIVATED' : 'USER_REACTIVATED';
+        $message = $action === 'deactivate'
+            ? t('users', 'user_deactivated_success')
+            : t('users', 'user_reactivated_success');
+
+        Audit::log($event_code, 'users', $user_id, $action . ' user account');
+        NotificationService::dispatch($event_code, [
             'actor_id' => $session->get_user_id(),
-            'message'  => 'ลบผู้ใช้งาน: ' . $user_display_name
+            'message'  => ($action === 'deactivate' ? 'ปิดใช้งานผู้ใช้งาน: ' : 'เปิดใช้งานผู้ใช้งาน: ') . $user_display_name
         ]);
-        set_flash_message(t('users', 'user_deleted_success'));
+
+        users_status_respond([
+            'success' => true,
+            'message' => $message,
+        ]);
     } else {
-        set_flash_message(t('users', 'unable_delete_user'));
+        users_status_respond([
+            'success' => false,
+            'message' => t('users', 'unable_change_status'),
+        ], 500);
     }
 } catch (PDOException $e) {
-    if (strpos($e->getMessage(), 'foreign key') !== false || strpos($e->getMessage(), '23000') !== false) {
-        set_flash_message(t('users', 'user_has_relations'));
-    } else {
-        set_flash_message(t('users', 'unable_delete_user'));
-    }
+    users_status_respond([
+        'success' => false,
+        'message' => t('users', 'unable_change_status'),
+    ], 500);
 } catch (Exception $e) {
-    set_flash_message(t('users', 'unable_delete_user'));
+    users_status_respond([
+        'success' => false,
+        'message' => t('users', 'unable_change_status'),
+    ], 500);
 }
-
-redirect_to(url_for('/admin/users/index.php'));
