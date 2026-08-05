@@ -15,7 +15,7 @@ include(SHARED_PATH . '/sidebar.php');
 include(SHARED_PATH . '/topbar.php');
 ?>
 
-<div class="container-fluid">
+<div class="container-fluid executive-dashboard-shell">
 
     <h1 class="h3 mb-4 text-gray-800">
         <?php echo t('dashboard', 'title'); ?>

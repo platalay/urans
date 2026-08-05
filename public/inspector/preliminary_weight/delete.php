@@ -80,6 +80,15 @@ try {
     $stmt_delete_weight->execute();
 
     $database->commit();
+
+    if ($stmt_delete_weight->rowCount() > 0) {
+        Audit::log(
+            'PRELIMINARY_WEIGHT_DELETE',
+            'notification_preliminary_weight',
+            (int) $id,
+            'Preliminary weight deleted for notification: ' . (string) ($guard_row['notification_id'] ?? '')
+        );
+    }
 } catch (Throwable $exception) {
     if ($database->inTransaction()) {
         $database->rollBack();

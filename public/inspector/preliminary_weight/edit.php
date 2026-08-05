@@ -404,6 +404,19 @@ if (is_post_request()) {
 
             $database->commit();
 
+            Audit::log(
+                'PRELIMINARY_WEIGHT_UPDATE',
+                'notification_preliminary_weight',
+                $id,
+                'Preliminary weight updated for notification: ' . (string) ($weight['notification_id'] ?? '')
+            );
+
+            NotificationService::dispatch('NOTIFICATION_UPDATE', [
+                'actor_id' => (int) $session->get_user_id(),
+                'title' => 'แก้ไขการประเมินน้ำหนักเบื้องต้น',
+                'message' => 'แก้ไขข้อมูลน้ำหนักเบื้องต้นของ Notification #' . (string) ($weight['notification_id'] ?? '')
+            ]);
+
             redirect_to(url_for('/inspector/preliminary_weight/index.php'));
         } catch (Throwable $exception) {
             if ($database->inTransaction()) {

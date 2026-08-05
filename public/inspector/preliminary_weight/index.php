@@ -145,11 +145,6 @@ $(function () {
                 className: 'text-nowrap'
             }
         ],
-        createdRow: function (row, data) {
-            if (data.row_class) {
-                $(row).addClass(data.row_class);
-            }
-        },
         language: tableLanguage
     });
 

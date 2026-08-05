@@ -79,6 +79,13 @@ if (is_post_request()) {
 
         $stmt_update->execute();
 
+        Audit::log(
+            'PORT_UPDATE',
+            'ref_port',
+            (int) $id,
+            'Port updated: ' . ($port_name_th !== '' ? $port_name_th : (string) $id)
+        );
+
         $_SESSION['success_message'] = t('port', 'updated_success');
 
         redirect_to(url_for('/port/index.php'));

@@ -6,16 +6,15 @@
     </div>
 
     <div class="card-body">
-        <a href="<?php echo url_for('/admin/users/index.php'); ?>" class="btn btn-primary btn-sm btn-block mb-2">
-            <?php echo t('dashboard', 'manage_users'); ?>
-        </a>
-
-        <a href="<?php echo url_for('/admin/audit_logs/index.php'); ?>" class="btn btn-secondary btn-sm btn-block mb-2">
-            <?php echo t('dashboard', 'view_audit_logs'); ?>
-        </a>
-
-        <a href="<?php echo url_for('/admin/notifications/index.php'); ?>" class="btn btn-info btn-sm btn-block">
-            <?php echo t('dashboard', 'view_notifications'); ?>
-        </a>
+        <?php if (!empty($quick_actions)) { ?>
+            <?php foreach ($quick_actions as $action) { ?>
+                <a href="<?php echo h((string) ($action['url'] ?? '#')); ?>" class="btn btn-<?php echo h((string) ($action['style'] ?? 'primary')); ?> btn-sm btn-block mb-2">
+                    <i class="<?php echo h((string) ($action['icon'] ?? 'fas fa-link')); ?> mr-1"></i>
+                    <?php echo h((string) ($action['label'] ?? '')); ?>
+                </a>
+            <?php } ?>
+        <?php } else { ?>
+            <div class="text-muted"><?php echo h(t('dashboard', 'no_data')); ?></div>
+        <?php } ?>
     </div>
 </div>

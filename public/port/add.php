@@ -92,6 +92,14 @@ if (is_post_request()) {
 
         $stmt->execute();
 
+        $new_port_id = (int) $database->lastInsertId();
+        Audit::log(
+            'PORT_CREATE',
+            'ref_port',
+            $new_port_id,
+            'Port created: ' . ($port_name_th !== '' ? $port_name_th : (string) $new_port_id)
+        );
+
         $_SESSION['success_message'] = t('port', 'created_success');
 
         redirect_to(url_for('/port/index.php'));

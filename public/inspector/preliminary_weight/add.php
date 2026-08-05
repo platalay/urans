@@ -392,6 +392,13 @@ if (is_post_request()) {
 
             $database->commit();
 
+            Audit::log(
+                'PRELIMINARY_WEIGHT_CREATE',
+                'notification_preliminary_weight',
+                $preliminary_weight_id,
+                'Preliminary weight created for notification: ' . (string) $notification_id
+            );
+
             redirect_to(
                 url_for('/inspector/preliminary_weight/index.php')
             );

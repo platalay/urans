@@ -21,13 +21,12 @@ return [
         ],
 
         [
-            ['code' => 'user_statistics',         'width' => 4],
-            ['code' => 'login_statistics',        'width' => 4],
-            ['code' => 'notification_statistics', 'width' => 4],
+            ['code' => 'user_statistics',         'width' => 6],
+            ['code' => 'login_statistics',        'width' => 6],
         ],
 
         [
-            ['code' => 'quick_actions',           'width' => 12],
+            ['code' => 'notification_statistics', 'width' => 12],
         ],
     ],
 
@@ -43,13 +42,12 @@ return [
         ],
 
         [
-            ['code' => 'user_statistics',         'width' => 4],
-            ['code' => 'login_statistics',        'width' => 4],
-            ['code' => 'notification_statistics', 'width' => 4],
+            ['code' => 'user_statistics',         'width' => 6],
+            ['code' => 'login_statistics',        'width' => 6],
         ],
 
         [
-            ['code' => 'quick_actions',           'width' => 12],
+            ['code' => 'notification_statistics', 'width' => 12],
         ],
     ],
 
@@ -60,8 +58,7 @@ return [
         ],
 
         [
-            ['code' => 'recent_activities',       'width' => 8],
-            ['code' => 'quick_actions',           'width' => 4],
+            ['code' => 'recent_activities',       'width' => 12],
         ],
 
         [
@@ -76,8 +73,7 @@ return [
         ],
 
         [
-            ['code' => 'recent_activities',       'width' => 8],
-            ['code' => 'quick_actions',           'width' => 4],
+            ['code' => 'recent_activities',       'width' => 12],
         ],
 
         [
@@ -114,8 +110,11 @@ return [
         ],
 
         [
-            ['code' => 'notification_statistics', 'width' => 6],
-            ['code' => 'login_statistics',        'width' => 6],
+            ['code' => 'notification_statistics', 'width' => 12],
+        ],
+
+        [
+            ['code' => 'login_statistics',        'width' => 12],
         ],
 
         [

@@ -188,10 +188,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $stmt->execute();
 
-        /*
-         * เพิ่ม Audit::log() และ NotificationService::dispatch()
-         * ตรงนี้ตาม event code มาตรฐานของระบบ หากได้กำหนดไว้แล้ว
-         */
+        $notification_label = (string) $notification_id;
+        if (!empty($notification['vessel_name'])) {
+            $notification_label = (string) $notification['vessel_name'];
+        } elseif (!empty($notification['registry_no'])) {
+            $notification_label = (string) $notification['registry_no'];
+        }
+
+        Audit::log(
+            'NOTIFICATION_PORT_UPDATE',
+            'notification_port',
+            (int) $id,
+            'Notification port updated'
+        );
+
+        NotificationService::dispatch('NOTIFICATION_UPDATE', [
+            'actor_id' => $session->get_user_id(),
+            'message'  => sprintf(
+                t('notification', 'notification_updated_message'),
+                $notification_label
+            )
+        ]);
 
         $_SESSION['message'] = t('notification_port', 'update_success');
 
@@ -217,6 +234,31 @@ include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
 include(SHARED_PATH . '/topbar.php');
 ?>
+
+<style>
+.notification-port-collapsible-header {
+    cursor: pointer;
+    user-select: none;
+}
+
+.notification-port-collapsible-header .section-toggle-icon {
+    font-size: 1rem;
+    color: #4e73df;
+}
+
+.notification-port-collapsible-body.is-collapsed {
+    display: none;
+}
+
+.notification-port-item-header {
+    cursor: pointer;
+    user-select: none;
+}
+
+.notification-port-item-body.is-collapsed {
+    display: none;
+}
+</style>
 
 <div class="container-fluid">
 
@@ -272,117 +314,126 @@ include(SHARED_PATH . '/topbar.php');
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">
-                <?php echo h(t('notification_port', 'edit_form_title')); ?>
-            </h6>
+            <div class="d-flex justify-content-between align-items-center notification-port-collapsible-header"
+                 data-target="edit-port-body"
+                 role="button"
+                 tabindex="0"
+                 aria-expanded="true">
+                <h6 class="m-0 font-weight-bold text-primary mb-0">
+                    <?php echo h(t('notification_port', 'edit_form_title')); ?>
+                </h6>
+                <i class="fas fa-caret-down section-toggle-icon"></i>
+            </div>
         </div>
 
         <div class="card-body">
-            <form id="edit-port-form"
-                  action="<?php echo url_for('/inspector/notification_port/edit.php?id=' . urlencode($id)); ?>"
-                  method="post">
+            <div id="edit-port-body" class="notification-port-collapsible-body">
+                <form id="edit-port-form"
+                      action="<?php echo url_for('/inspector/notification_port/edit.php?id=' . urlencode($id)); ?>"
+                      method="post">
 
-                <?php echo csrf_field(); ?>
+                    <?php echo csrf_field(); ?>
 
-                <input type="hidden" name="id" value="<?php echo h($id); ?>">
-                <input type="hidden" name="notification_id" value="<?php echo h($notification_id); ?>">
+                    <input type="hidden" name="id" value="<?php echo h($id); ?>">
+                    <input type="hidden" name="notification_id" value="<?php echo h($notification_id); ?>">
 
-                <div class="form-group">
-                    <label><?php echo h(t('notification_port', 'select_port')); ?></label>
+                    <div class="form-group">
+                        <label><?php echo h(t('notification_port', 'select_port')); ?></label>
 
-                    <select name="port_id" class="form-control" required>
-                        <option value="">
-                            <?php echo h(t('notification_port', 'select_port_placeholder')); ?>
-                        </option>
-
-                        <?php foreach ($ref_ports as $p) { ?>
-                            <option value="<?php echo h($p['id']); ?>"
-                                <?php echo ((string)$port_record['port_id'] === (string)$p['id']) ? 'selected' : ''; ?>>
-                                <?php
-                                echo h($p['port_name_th']);
-
-                                if (!empty($p['province'])) {
-                                    echo ' - ' . h($p['province']);
-                                }
-
-                                if (!empty($p['license_no'])) {
-                                    echo ' / ' . h($p['license_no']);
-                                }
-                                ?>
+                        <select name="port_id" class="form-control" required>
+                            <option value="">
+                                <?php echo h(t('notification_port', 'select_port_placeholder')); ?>
                             </option>
-                        <?php } ?>
-                    </select>
-                </div>
 
-                <div class="form-group">
-                    <label><?php echo h(t('notification_port', 'port_order')); ?></label>
+                            <?php foreach ($ref_ports as $p) { ?>
+                                <option value="<?php echo h($p['id']); ?>"
+                                    <?php echo ((string)$port_record['port_id'] === (string)$p['id']) ? 'selected' : ''; ?>>
+                                    <?php
+                                    echo h($p['port_name_th']);
 
-                    <input type="number"
-                           name="port_order"
-                           class="form-control"
-                           min="1"
-                           value="<?php echo h($port_record['port_order']); ?>"
-                           required>
-                </div>
+                                    if (!empty($p['province'])) {
+                                        echo ' - ' . h($p['province']);
+                                    }
 
-                <div class="form-row">
-                    <div class="form-group col-md-6">
-                        <label><?php echo h(t('notification_port', 'arrival_date')); ?></label>
-
-                        <input type="date"
-                               name="arrival_date"
-                               class="form-control"
-                               value="<?php echo h($port_record['arrival_date']); ?>">
+                                    if (!empty($p['license_no'])) {
+                                        echo ' / ' . h($p['license_no']);
+                                    }
+                                    ?>
+                                </option>
+                            <?php } ?>
+                        </select>
                     </div>
 
-                    <div class="form-group col-md-6">
-                        <label><?php echo h(t('notification_port', 'arrival_time')); ?></label>
+                    <div class="form-group">
+                        <label><?php echo h(t('notification_port', 'port_order')); ?></label>
 
-                        <input type="time"
-                               name="arrival_time"
+                        <input type="number"
+                               name="port_order"
                                class="form-control"
-                               value="<?php echo h($port_record['arrival_time']); ?>">
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group col-md-6">
-                        <label><?php echo h(t('notification_port', 'unloading_date')); ?></label>
-
-                        <input type="date"
-                               name="unloading_date"
-                               class="form-control"
-                               value="<?php echo h($port_record['unloading_date']); ?>">
+                               min="1"
+                               value="<?php echo h($port_record['port_order']); ?>"
+                               required>
                     </div>
 
-                    <div class="form-group col-md-6">
-                        <label><?php echo h(t('notification_port', 'unloading_time')); ?></label>
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label><?php echo h(t('notification_port', 'arrival_date')); ?></label>
 
-                        <input type="time"
-                               name="unloading_time"
-                               class="form-control"
-                               value="<?php echo h($port_record['unloading_time']); ?>">
+                            <input type="date"
+                                   name="arrival_date"
+                                   class="form-control"
+                                   value="<?php echo h($port_record['arrival_date']); ?>">
+                        </div>
+
+                        <div class="form-group col-md-6">
+                            <label><?php echo h(t('notification_port', 'arrival_time')); ?></label>
+
+                            <input type="time"
+                                   name="arrival_time"
+                                   class="form-control"
+                                   value="<?php echo h($port_record['arrival_time']); ?>">
+                        </div>
                     </div>
-                </div>
 
-                <div class="form-group">
-                    <label><?php echo h(t('notification_port', 'remark')); ?></label>
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label><?php echo h(t('notification_port', 'unloading_date')); ?></label>
 
-                    <textarea name="remark"
-                              class="form-control"
-                              rows="3"><?php echo h($port_record['remark']); ?></textarea>
-                </div>
+                            <input type="date"
+                                   name="unloading_date"
+                                   class="form-control"
+                                   value="<?php echo h($port_record['unloading_date']); ?>">
+                        </div>
 
-                <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-save"></i>
-                    <?php echo h(t('common', 'save')); ?>
-                </button>
+                        <div class="form-group col-md-6">
+                            <label><?php echo h(t('notification_port', 'unloading_time')); ?></label>
 
-                <a href="<?php echo url_for('/inspector/notification_port/add.php?notification_id=' . urlencode($notification_id)); ?>"
-                   class="btn btn-secondary">
-                    <?php echo h(t('common', 'cancel')); ?>
-                </a>
-            </form>
+                            <input type="time"
+                                   name="unloading_time"
+                                   class="form-control"
+                                   value="<?php echo h($port_record['unloading_time']); ?>">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label><?php echo h(t('notification_port', 'remark')); ?></label>
+
+                        <textarea name="remark"
+                                  class="form-control"
+                                  rows="3"><?php echo h($port_record['remark']); ?></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i>
+                        <?php echo h(t('common', 'save')); ?>
+                    </button>
+
+                    <a href="<?php echo url_for('/inspector/notification_port/add.php?notification_id=' . urlencode($notification_id)); ?>"
+                       class="btn btn-secondary">
+                        <?php echo h(t('common', 'cancel')); ?>
+                    </a>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -395,6 +446,27 @@ include(SHARED_PATH . '/footer_script.php');
 
 <script>
 $(document).ready(function () {
+    $('.notification-port-collapsible-header').on('click', function (e) {
+        e.preventDefault();
+
+        const header = $(this);
+        const targetId = header.data('target');
+        const body = $('#' + targetId);
+        const icon = header.find('.section-toggle-icon');
+        const isCollapsed = body.hasClass('is-collapsed');
+
+        body.toggleClass('is-collapsed', !isCollapsed);
+        header.attr('aria-expanded', isCollapsed ? 'true' : 'false');
+        icon.toggleClass('fa-caret-down', !isCollapsed).toggleClass('fa-caret-up', isCollapsed);
+    });
+
+    $('.notification-port-collapsible-header').on('keydown', function (e) {
+        if (e.which === 13 || e.which === 32) {
+            e.preventDefault();
+            $(this).trigger('click');
+        }
+    });
+
     $('#edit-port-form').on('submit', function (e) {
         e.preventDefault();
 

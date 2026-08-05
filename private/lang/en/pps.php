@@ -133,7 +133,7 @@ return [
     'port_call_detail_description' => 'Review all details and catch items for this port call.',
     'back_to_port_calls' => 'Back to Port Calls',
     'port_call_not_found' => 'Port call not found.',
-    'port_call_section_entry' => 'Entry Notification Information',
+    'port_call_section_entry' => 'Port Entry Notification Information',
     'port_call_section_vessel' => 'Vessel Information',
     'port_call_section_journey' => 'Journey Information',
     'port_call_section_decision' => 'Decision Results',

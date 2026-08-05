@@ -34,6 +34,13 @@
     </a>
   </li>
 
+  <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/statistics/index.php'); ?>">
+      <i class="fas fa-fw fa-chart-bar"></i>
+      <span><?= h(t('sidebar', 'menu_statistics_page')); ?></span>
+    </a>
+  </li>
+
   <hr class="sidebar-divider">
 
   <div class="sidebar-heading">
@@ -41,7 +48,13 @@
   </div>
 
   <!-- Inspector Menu 1 -->
-  <li class="nav-item <?php echo is_active(['/inspector/notification']); ?>">
+  <li class="nav-item <?php echo is_active([
+      '/inspector/notification/index.php',
+      '/inspector/notification/add.php',
+      '/inspector/notification/edit.php',
+      '/inspector/notification/view.php',
+      '/inspector/notification'
+  ], false, true); ?>">
     <a class="nav-link" href="<?php echo url_for('/inspector/notification/index.php'); ?>">
       <i class="fas fa-fw fa-ship"></i>
       <span><?= h(t('sidebar', 'menu_notifications')); ?></span>
@@ -73,11 +86,33 @@
   </li>
 
   <!-- Risk Result -->
-  <li class="nav-item <?php echo is_active(['/inspector/notification/risk_result.php']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/inspector/notification/index.php'); ?>">
+  <li class="nav-item <?php echo is_active(['/inspector/notification/risk_result.php'], false, true); ?>">
+    <a class="nav-link" href="<?php echo url_for('/inspector/notification/risk_result.php'); ?>">
       <i class="fas fa-fw fa-chart-line"></i>
       <span><?= h(t('sidebar', 'menu_risk_assessment')); ?></span>
     </a>
+  </li>
+
+  <li class="nav-item <?php echo is_active(['/compliance_records/index.php']); ?>">
+    <a class="nav-link collapsed"
+       href="#"
+       data-toggle="collapse"
+       data-target="#collapseComplianceRecords"
+       aria-expanded="true"
+       aria-controls="collapseComplianceRecords">
+      <i class="fas fa-fw fa-balance-scale"></i>
+      <span><?= h(t('sidebar', 'menu_compliance_records')); ?></span>
+    </a>
+
+    <div id="collapseComplianceRecords"
+         class="collapse <?php echo is_active(['/compliance_records/index.php'], true); ?>">
+      <div class="bg-white py-2 collapse-inner rounded">
+        <h6 class="collapse-header"><?= h(t('sidebar', 'menu_compliance_records')); ?></h6>
+        <a class="collapse-item" href="<?php echo url_for('/compliance_records/index.php'); ?>">
+          <?= h(t('compliance', 'all_records')); ?>
+        </a>
+      </div>
+    </div>
   </li>
 
   <hr class="sidebar-divider">

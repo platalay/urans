@@ -105,7 +105,11 @@ include(SHARED_PATH . '/topbar.php');
             </p>
         </div>
 
-        <button type="button" id="mark-all-read" class="btn btn-primary btn-sm">
+        <button type="button"
+            class="btn btn-primary btn-sm js-mark-all-read"
+            data-action="mark-all-read"
+            data-source="history"
+            <?= (int)($summary['unread_count'] ?? 0) > 0 ? '' : 'disabled style="display:none;"' ?>>
             <i class="fas fa-check-double mr-1"></i>
             <?= h(t('notification_history', 'mark_all_read')) ?>
         </button>
@@ -117,22 +121,26 @@ include(SHARED_PATH . '/topbar.php');
             [
                 'label' => t('notification_history', 'unread'),
                 'value' => (int)($summary['unread_count'] ?? 0),
-                'icon' => 'fa-bell'
+                'icon' => 'fa-bell',
+                'role' => 'history-unread-count'
             ],
             [
                 'label' => t('notification_history', 'today'),
                 'value' => (int)($summary['today_count'] ?? 0),
-                'icon' => 'fa-calendar-day'
+                'icon' => 'fa-calendar-day',
+                'role' => ''
             ],
             [
                 'label' => t('notification_history', 'this_week'),
                 'value' => (int)($summary['week_count'] ?? 0),
-                'icon' => 'fa-calendar-week'
+                'icon' => 'fa-calendar-week',
+                'role' => ''
             ],
             [
                 'label' => t('notification_history', 'total'),
                 'value' => (int)($summary['total_count'] ?? 0),
-                'icon' => 'fa-list'
+                'icon' => 'fa-list',
+                'role' => ''
             ],
         ];
         ?>
@@ -146,7 +154,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
                                     <?= h($card['label']) ?>
                                 </div>
-                                <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                <div class="h5 mb-0 font-weight-bold text-gray-800" <?= $card['role'] !== '' ? 'data-role="' . h($card['role']) . '"' : '' ?>>
                                     <?= number_format($card['value']) ?>
                                 </div>
                             </div>
@@ -215,6 +223,7 @@ include(SHARED_PATH . '/topbar.php');
                             class="list-group-item list-group-item-action text-left notification-item <?= $is_read ? '' : 'bg-light' ?>"
                             data-id="<?= (int)$item['id'] ?>"
                             data-read="<?= $is_read ? '1' : '0' ?>"
+                            data-label-read="<?= h(t('notification_history', 'read')) ?>"
                         >
                             <div class="d-flex w-100 justify-content-between">
                                 <div class="pr-3">
@@ -236,7 +245,7 @@ include(SHARED_PATH . '/topbar.php');
                                         <?= h(date('d/m/Y H:i', strtotime($item['created_at']))) ?>
                                     </small>
 
-                                    <span class="badge badge-<?= $is_read ? 'secondary' : 'warning' ?>">
+                                    <span class="badge notification-read-status badge-<?= $is_read ? 'secondary' : 'warning' ?>">
                                         <?= h(t('notification_history', $is_read ? 'read' : 'unread')) ?>
                                     </span>
                                 </div>
@@ -271,90 +280,6 @@ include(SHARED_PATH . '/topbar.php');
         <?php endif; ?>
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const csrfToken = <?= json_encode(csrf_token()) ?>;
-    const markReadUrl = <?= json_encode(WWW_ROOT . '/notifications/mark_read.php') ?>;
-    const markAllReadUrl = <?= json_encode(WWW_ROOT . '/notifications/mark_all_read.php') ?>;
-
-    document.querySelectorAll('.notification-item').forEach(function (item) {
-        item.addEventListener('click', function () {
-            if (item.dataset.read === '1') {
-                return;
-            }
-
-            const body = new URLSearchParams({
-                system_notification_id: item.dataset.id,
-                csrf_token: csrfToken
-            });
-
-            fetch(markReadUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: body.toString()
-            })
-            .then(function (response) {
-                if (!response.ok) {
-                    throw new Error('Request failed');
-                }
-
-                window.location.reload();
-            })
-            .catch(function () {
-                Swal.fire({
-                    title: <?= json_encode(t('notification_history', 'error_title')) ?>,
-                    text: <?= json_encode(t('notification_history', 'error_message')) ?>,
-                    icon: 'error'
-                });
-            });
-        });
-    });
-
-    document.getElementById('mark-all-read').addEventListener('click', function () {
-        Swal.fire({
-            title: <?= json_encode(t('notification_history', 'mark_all_confirm_title')) ?>,
-            text: <?= json_encode(t('notification_history', 'mark_all_confirm_text')) ?>,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: <?= json_encode(t('notification_history', 'confirm')) ?>,
-            cancelButtonText: <?= json_encode(t('notification_history', 'cancel')) ?>
-        }).then(function (result) {
-            if (!result.isConfirmed) {
-                return;
-            }
-
-            const body = new URLSearchParams({
-                csrf_token: csrfToken
-            });
-
-            fetch(markAllReadUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: body.toString()
-            })
-            .then(function (response) {
-                if (!response.ok) {
-                    throw new Error('Request failed');
-                }
-
-                window.location.reload();
-            })
-            .catch(function () {
-                Swal.fire({
-                    title: <?= json_encode(t('notification_history', 'error_title')) ?>,
-                    text: <?= json_encode(t('notification_history', 'error_message')) ?>,
-                    icon: 'error'
-                });
-            });
-        });
-    });
-});
-</script>
 
 <?php 
 include SHARED_PATH . '/footer.php'; 

@@ -269,19 +269,7 @@ try {
         $excess_percent = (float) ($row['excess_percent'] ?? 0);
         $notification_status = strtoupper((string) ($row['notification_status'] ?? 'ACTIVE'));
 
-        $row_class = 'table-success';
-
-        if ($excess_percent > 10) {
-            $row_class = 'table-danger';
-        } elseif ($excess_percent > 5) {
-            $row_class = 'table-warning';
-        }
-
         $excess_percent_html = number_format($excess_percent, 2) . ' %';
-
-        if ($excess_percent > 10) {
-            $excess_percent_html = '<span class="badge badge-danger">' . $excess_percent_html . '</span>';
-        }
 
         $edit_delete_actions = '';
         if ($notification_status !== 'COMPLETED') {
@@ -320,7 +308,6 @@ try {
             'assessor_names' => preliminary_render_text($row['assessor_names'] ?? null, 60),
             'remark' => preliminary_render_text($row['remark'] ?? null, 60),
             'actions' => $actions,
-            'row_class' => $row_class,
         ];
     }
 

@@ -37,6 +37,25 @@ if ($notification_status === 'COMPLETED') {
 
 try {
 
+    $notification_label = (string) $notification_id;
+
+    $sql_notification = "
+        SELECT vessel_name, registry_no
+        FROM notifications
+        WHERE id = :id
+        LIMIT 1
+    ";
+    $stmt_notification = $database->prepare($sql_notification);
+    $stmt_notification->bindValue(':id', $notification_id, PDO::PARAM_INT);
+    $stmt_notification->execute();
+    $notification = $stmt_notification->fetch(PDO::FETCH_ASSOC);
+
+    if (!empty($notification['vessel_name'])) {
+        $notification_label = (string) $notification['vessel_name'];
+    } elseif (!empty($notification['registry_no'])) {
+        $notification_label = (string) $notification['registry_no'];
+    }
+
     $sql = "
         DELETE FROM notification_port
         WHERE id = :id
@@ -46,6 +65,18 @@ try {
     $stmt = $database->prepare($sql);
     $stmt->bindValue(':id', $id);
     $stmt->execute();
+
+    if ($stmt->rowCount() > 0) {
+        Audit::log('NOTIFICATION_PORT_DELETE', 'notification_port', (int) $id, 'Notification port deleted');
+
+        NotificationService::dispatch('NOTIFICATION_UPDATE', [
+            'actor_id' => $session->get_user_id(),
+            'message'  => sprintf(
+                t('notification', 'notification_updated_message'),
+                $notification_label
+            )
+        ]);
+    }
 
 } catch (Exception $e) {
     // Handle error if needed

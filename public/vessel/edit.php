@@ -101,6 +101,13 @@ if (is_post_request()) {
         $stmt_update->bindValue(':id', $id, PDO::PARAM_INT);
         $stmt_update->execute();
 
+        Audit::log(
+            'VESSEL_UPDATE',
+            'vessel_master',
+            $id,
+            'Vessel updated: ' . ($vessel_name !== '' ? $vessel_name : (string) $id)
+        );
+
         $_SESSION['success_message'] = t('vessel', 'updated_success');
         redirect_to(url_for('/vessel/vessel_master.php'));
     }

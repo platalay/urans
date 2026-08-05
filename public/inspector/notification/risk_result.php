@@ -56,6 +56,90 @@ function risk_result_recommended_action_label(string $action): string
     }
 }
 
+function risk_history_status_label(string $status): string
+{
+    switch ($status) {
+        case 'READY':
+            return t('risk', 'history_status_ready');
+        case 'NO_HISTORY':
+            return t('risk', 'history_status_no_history');
+        case 'NO_VESSEL_MASTER':
+            return t('risk', 'history_status_no_vessel_master');
+        case 'NO_STRICT_PPS_MAPPING':
+            return t('risk', 'history_status_no_strict_mapping');
+        case 'PARTIAL':
+            return t('risk', 'history_status_partial');
+        case 'SOURCE_NOT_AVAILABLE':
+            return t('risk', 'history_status_source_not_available');
+        case 'ERROR':
+        default:
+            return t('risk', 'history_status_error');
+    }
+}
+
+function risk_history_yes_no($value): string
+{
+    if ($value === 1 || $value === '1') {
+        return t('risk', 'history_yes');
+    }
+
+    if ($value === 0 || $value === '0') {
+        return t('risk', 'history_no');
+    }
+
+    return t('risk', 'history_insufficient_data');
+}
+
+function risk_history_format_rate($rate): string
+{
+    if ($rate === null || $rate === '') {
+        return t('risk', 'history_insufficient_data');
+    }
+
+    return number_format(((float)$rate) * 100, 2) . ' %';
+}
+
+function risk_history_format_count_nullable($value): string
+{
+    if ($value === null || $value === '') {
+        return t('risk', 'history_insufficient_data');
+    }
+
+    return sprintf(t('risk', 'history_count_times_format'), (int)$value);
+}
+
+function risk_history_format_share($share): string
+{
+    if ($share === null || $share === '') {
+        return t('risk', 'history_insufficient_data');
+    }
+
+    return number_format(((float)$share) * 100, 2) . ' %';
+}
+
+function risk_history_value_or_no_data($value): string
+{
+    if ($value === null || $value === '') {
+        return t('risk', 'history_no_data');
+    }
+
+    return (string)$value;
+}
+
+function risk_history_format_datetime($value): string
+{
+    if ($value === null || $value === '') {
+        return t('risk', 'history_unavailable');
+    }
+
+    $ts = strtotime((string)$value);
+    if ($ts === false) {
+        return (string)$value;
+    }
+
+    return date('Y-m-d H:i', $ts);
+}
+
 $database = Database::connect();
 
 $notification_id = $_GET['id'] ?? null;
@@ -84,6 +168,119 @@ $notification = $stmt->fetch();
 
 if (!$notification) {
     redirect_to(url_for('/inspector/notification/index.php'));
+}
+
+/* =========================
+   Historical Vessel Features
+========================= */
+
+$historical_feature_result = [
+    'status' => 'ERROR',
+    'mapping_basis' => 'STRICT_100_ONLY',
+    'cutoff_date' => $notification['notification_date'] ?? null,
+    'features' => [],
+    'supporting' => [],
+    'warnings' => ['SERVICE_NOT_LOADED']
+];
+
+try {
+    $historical_feature_result = HistoricalVesselFeatureService::resolveForNotification((int)$notification_id);
+} catch (Throwable $e) {
+    error_log('[risk_result][historical_features] ' . $e->getMessage());
+}
+
+$historical_features = $historical_feature_result['features'] ?? [];
+$historical_supporting = $historical_feature_result['supporting'] ?? [];
+$historical_warnings = $historical_feature_result['warnings'] ?? [];
+$historical_status = (string)($historical_feature_result['status'] ?? 'ERROR');
+
+$pps_freshness = [
+    'data_updated_at' => null,
+    'data_as_of' => null,
+    'data_lag_days' => null,
+    'lag_status' => 'UNAVAILABLE'
+];
+
+try {
+    $sql_pps_freshness = "
+        SELECT
+            MAX(
+                CASE
+                    WHEN b.status = 'COMPLETED' THEN COALESCE(b.completed_at, b.created_at)
+                    ELSE NULL
+                END
+            ) AS pps_data_updated_at,
+            MAX(
+                CASE
+                    WHEN b.status = 'COMPLETED' THEN COALESCE(
+                        pc.arep_date,
+                        pc.berth_date,
+                        pc.unloading_start_date,
+                        pc.unloading_end_date
+                    )
+                    ELSE NULL
+                END
+            ) AS pps_data_as_of
+        FROM pps_import_batches b
+        LEFT JOIN pps_port_calls pc
+            ON pc.import_batch_id = b.id
+    ";
+
+    $stmt_pps_freshness = $database->prepare($sql_pps_freshness);
+    $stmt_pps_freshness->execute();
+
+    $pps_freshness_row = $stmt_pps_freshness->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    $pps_freshness['data_updated_at'] = $pps_freshness_row['pps_data_updated_at'] ?? null;
+    $pps_freshness['data_as_of'] = $pps_freshness_row['pps_data_as_of'] ?? null;
+} catch (Throwable $e) {
+    error_log('[risk_result][pps_freshness] ' . $e->getMessage());
+}
+
+$cutoff_date_for_lag = $historical_feature_result['cutoff_date'] ?? ($notification['notification_date'] ?? null);
+
+if (!empty($cutoff_date_for_lag) && !empty($pps_freshness['data_as_of'])) {
+    $cutoff_ts = strtotime((string)$cutoff_date_for_lag);
+    $as_of_ts = strtotime((string)$pps_freshness['data_as_of']);
+
+    if ($cutoff_ts !== false && $as_of_ts !== false) {
+        $raw_lag_days = (int)floor(($cutoff_ts - $as_of_ts) / 86400);
+        $pps_freshness['data_lag_days'] = max(0, $raw_lag_days);
+
+        if ($pps_freshness['data_lag_days'] <= 1) {
+            $pps_freshness['lag_status'] = 'CURRENT';
+        } elseif ($pps_freshness['data_lag_days'] <= 3) {
+            $pps_freshness['lag_status'] = 'DELAYED';
+        } else {
+            $pps_freshness['lag_status'] = 'STALE';
+        }
+    }
+}
+
+$lag_badge_class = 'badge-secondary';
+if ($pps_freshness['lag_status'] === 'CURRENT') {
+    $lag_badge_class = 'badge-success';
+} elseif ($pps_freshness['lag_status'] === 'DELAYED') {
+    $lag_badge_class = 'badge-warning';
+} elseif ($pps_freshness['lag_status'] === 'STALE') {
+    $lag_badge_class = 'badge-danger';
+}
+
+$mapping_basis_raw = (string)($historical_feature_result['mapping_basis'] ?? '');
+$mapping_basis_display = $mapping_basis_raw === 'STRICT_100_ONLY'
+    ? t('risk', 'history_mapping_basis_verified_label')
+    : $mapping_basis_raw;
+
+$previous_entries_value = array_key_exists('previous_entry_count', $historical_features)
+    ? $historical_features['previous_entry_count']
+    : null;
+$days_since_previous_value = array_key_exists('days_since_previous_entry', $historical_features)
+    ? $historical_features['days_since_previous_entry']
+    : null;
+
+$historical_compliance_rate = null;
+if (array_key_exists('historical_port_mismatch_rate', $historical_features) && $historical_features['historical_port_mismatch_rate'] !== null) {
+    $historical_compliance_rate = max(0, 1 - (float)$historical_features['historical_port_mismatch_rate']);
 }
 
 /* =========================
@@ -140,15 +337,39 @@ $preliminary_weight = null;
 $sql_preliminary = "
     SELECT
         npw.*,
-        importer.full_name AS importer_name,
-        assessor.full_name AS assessor_name
+        importer_data.importer_names AS importer_name,
+        assessor_data.assessor_names AS assessor_name
     FROM notification_preliminary_weight npw
 
-    LEFT JOIN ref_person importer
-        ON importer.id = npw.importer_person_id
+    LEFT JOIN (
+        SELECT
+            npwi.notification_preliminary_weight_id,
+            GROUP_CONCAT(
+                DISTINCT rp.full_name
+                ORDER BY rp.full_name
+                SEPARATOR ', '
+            ) AS importer_names
+        FROM notification_preliminary_weight_importers npwi
+        LEFT JOIN ref_person rp
+            ON rp.id = npwi.person_id
+        GROUP BY npwi.notification_preliminary_weight_id
+    ) importer_data
+        ON importer_data.notification_preliminary_weight_id = npw.id
 
-    LEFT JOIN ref_person assessor
-        ON assessor.id = npw.assessor_person_id
+    LEFT JOIN (
+        SELECT
+            npwa.notification_preliminary_weight_id,
+            GROUP_CONCAT(
+                DISTINCT u.full_name
+                ORDER BY u.full_name
+                SEPARATOR ', '
+            ) AS assessor_names
+        FROM notification_preliminary_weight_assessors npwa
+        LEFT JOIN users u
+            ON u.id = npwa.user_id
+        GROUP BY npwa.notification_preliminary_weight_id
+    ) assessor_data
+        ON assessor_data.notification_preliminary_weight_id = npw.id
 
     WHERE npw.notification_id = :notification_id
     LIMIT 1
@@ -569,6 +790,35 @@ include(SHARED_PATH . '/sidebar.php');
 include(SHARED_PATH . '/topbar.php');
 ?>
 
+<style>
+.risk-compact-table th,
+.risk-compact-table td {
+    padding: .45rem .6rem;
+    vertical-align: top;
+}
+
+.risk-summary-card {
+    border-left-width: .25rem;
+    border-left-style: solid;
+}
+
+.risk-summary-card .risk-summary-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.risk-kv-list dt {
+    font-weight: 700;
+    color: #4e5969;
+}
+
+.risk-kv-list dd {
+    margin-bottom: .6rem;
+    word-break: break-word;
+}
+</style>
+
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
@@ -778,7 +1028,7 @@ include(SHARED_PATH . '/topbar.php');
                                 </th>
 
                                 <td>
-                                    <?php echo h($preliminary_weight['importer_name']); ?>
+                                    <?php echo h((string) ($preliminary_weight['importer_name'] ?? '-')); ?>
                                 </td>
 
                             </tr>
@@ -790,7 +1040,7 @@ include(SHARED_PATH . '/topbar.php');
                                 </th>
 
                                 <td>
-                                    <?php echo h($preliminary_weight['assessor_name']); ?>
+                                    <?php echo h((string) ($preliminary_weight['assessor_name'] ?? '-')); ?>
                                 </td>
 
                             </tr>
@@ -1119,22 +1369,353 @@ include(SHARED_PATH . '/topbar.php');
 
     </div>
 
-    <!-- Machine Learning Prediction Prototype -->
+    <!-- Historical Vessel Behaviour -->
 
     <div class="card shadow mb-4">
 
         <div class="card-header py-3 d-flex align-items-center justify-content-between">
 
-            <h6 class="m-0 font-weight-bold text-success">
-                <?php echo h(t('risk', 'ml_prediction_prototype')); ?> : <?php echo h(risk_result_level_label($ml_risk_level)); ?>
+            <h6 class="m-0 font-weight-bold text-primary">
+                <?php echo h(t('risk', 'history_section_title')); ?>
             </h6>
 
-            <span class="badge badge-secondary">
-                <?php echo h($ml_model_info['model_id']); ?>
+            <span class="badge badge-light border">
+                <?php echo h(risk_history_status_label($historical_status)); ?>
             </span>
 
         </div>
 
+        <div class="card-body py-3">
+
+            <?php if ($historical_status === 'ERROR') { ?>
+                <div class="alert alert-danger mb-3"><?php echo h(t('risk', 'history_load_failed')); ?></div>
+            <?php } elseif ($historical_status === 'NO_VESSEL_MASTER') { ?>
+                <div class="alert alert-warning mb-3"><?php echo h(t('risk', 'history_no_vessel_master')); ?></div>
+            <?php } elseif ($historical_status === 'NO_STRICT_PPS_MAPPING') { ?>
+                <div class="alert alert-warning mb-3"><?php echo h(t('risk', 'history_no_strict_mapping')); ?></div>
+            <?php } elseif ($historical_status === 'NO_HISTORY') { ?>
+                <div class="alert alert-info mb-3"><?php echo h(t('risk', 'history_no_history')); ?></div>
+            <?php } elseif ($historical_status === 'PARTIAL') { ?>
+                <div class="alert alert-secondary mb-3"><?php echo h(t('risk', 'history_partial_data')); ?></div>
+            <?php } ?>
+
+            <div class="row">
+                <div class="col-lg col-md-4 col-sm-6 mb-3">
+                    <div class="card shadow-sm h-100 risk-summary-card border-left-info">
+                        <div class="card-body py-2">
+                            <div class="text-xs text-info text-uppercase font-weight-bold mb-1"><i class="fas fa-history mr-1" aria-hidden="true"></i><?php echo h(t('risk', 'history_previous_entry_count')); ?></div>
+                            <div class="risk-summary-value"><?php echo h($previous_entries_value === null ? t('risk', 'history_no_data') : (int)$previous_entries_value); ?></div>
+                            <div class="small text-muted"><?php echo h(t('risk', 'history_summary_previous_entries_note')); ?></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg col-md-4 col-sm-6 mb-3">
+                    <div class="card shadow-sm h-100 risk-summary-card border-left-secondary">
+                        <div class="card-body py-2">
+                            <div class="text-xs text-secondary text-uppercase font-weight-bold mb-1"><i class="fas fa-hourglass-half mr-1" aria-hidden="true"></i><?php echo h(t('risk', 'history_days_since_previous_entry')); ?></div>
+                            <div class="risk-summary-value">
+                                <?php
+                                echo h($days_since_previous_value === null
+                                    ? t('risk', 'history_no_data')
+                                    : sprintf(t('risk', 'history_days_format'), (int)$days_since_previous_value));
+                                ?>
+                            </div>
+                            <div class="small text-muted"><?php echo h(t('risk', 'history_summary_last_entry_note')); ?></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg col-md-4 col-sm-6 mb-3">
+                    <div class="card shadow-sm h-100 risk-summary-card border-left-success">
+                        <div class="card-body py-2">
+                            <div class="text-xs text-success text-uppercase font-weight-bold mb-1"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i><?php echo h(t('risk', 'history_summary_compliance')); ?></div>
+                            <div class="risk-summary-value"><?php echo h($historical_compliance_rate === null ? t('risk', 'history_no_data') : number_format($historical_compliance_rate * 100, 2) . ' %'); ?></div>
+                            <div class="small text-muted"><?php echo h(t('risk', 'history_summary_compliance_note')); ?></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg col-md-6 col-sm-6 mb-3">
+                    <div class="card shadow-sm h-100 risk-summary-card border-left-warning">
+                        <div class="card-body py-2">
+                            <div class="text-xs text-warning text-uppercase font-weight-bold mb-1"><i class="fas fa-warehouse mr-1" aria-hidden="true"></i><?php echo h(t('risk', 'history_importer_count')); ?></div>
+                            <div class="risk-summary-value"><?php echo h($historical_features['historical_importer_count'] === null ? t('risk', 'history_no_data') : (int)$historical_features['historical_importer_count']); ?></div>
+                            <div class="small text-muted"><?php echo h(t('risk', 'history_summary_importer_note')); ?></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg col-md-6 col-sm-6 mb-3">
+                    <div class="card shadow-sm h-100 risk-summary-card border-left-primary">
+                        <div class="card-body py-2">
+                            <div class="text-xs text-primary text-uppercase font-weight-bold mb-1"><i class="fas fa-anchor mr-1" aria-hidden="true"></i><?php echo h(t('risk', 'history_port_count')); ?></div>
+                            <div class="risk-summary-value"><?php echo h($historical_features['historical_port_count'] === null ? t('risk', 'history_no_data') : (int)$historical_features['historical_port_count']); ?></div>
+                            <div class="small text-muted"><?php echo h(t('risk', 'history_summary_port_note')); ?></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <ul class="nav nav-tabs" id="historyTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <a class="nav-link active" id="historical-behaviour-tab" data-toggle="tab" href="#historical-behaviour-pane" role="tab" aria-controls="historical-behaviour-pane" aria-selected="true">
+                        <?php echo h(t('risk', 'history_tab_historical_behaviour')); ?>
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a class="nav-link" id="supply-chain-behaviour-tab" data-toggle="tab" href="#supply-chain-behaviour-pane" role="tab" aria-controls="supply-chain-behaviour-pane" aria-selected="false">
+                        <?php echo h(t('risk', 'history_tab_supply_chain_behaviour')); ?>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="tab-content border border-top-0 p-3 mb-3" id="historyTabsContent">
+
+                <div class="tab-pane fade show active" id="historical-behaviour-pane" role="tabpanel" aria-labelledby="historical-behaviour-tab">
+                    <div class="row">
+                        <div class="col-lg-6 mb-3 mb-lg-0">
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm mb-0 risk-compact-table">
+                                    <tbody>
+                                        <tr>
+                                            <th style="width: 48%;"><?php echo h(t('risk', 'history_pps_mapping_status')); ?></th>
+                                            <td><?php echo h(risk_history_status_label($historical_status)); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_mapping_basis')); ?></th>
+                                            <td>
+                                                <span title="<?php echo h($mapping_basis_raw); ?>"><?php echo h($mapping_basis_display); ?></span>
+                                                <?php if ($mapping_basis_raw !== '') { ?>
+                                                    <div class="small text-muted"><?php echo h($mapping_basis_raw); ?></div>
+                                                <?php } ?>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_cutoff_date')); ?></th>
+                                            <td><?php echo h(risk_history_value_or_no_data($historical_feature_result['cutoff_date'] ?? null)); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_pps_data_updated_at')); ?></th>
+                                            <td><?php echo h(risk_history_format_datetime($pps_freshness['data_updated_at'])); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_pps_data_as_of')); ?></th>
+                                            <td><?php echo h(risk_history_value_or_no_data($pps_freshness['data_as_of'])); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_data_lag')); ?></th>
+                                            <td>
+                                                <?php
+                                                $data_lag_label = t('risk', 'history_unavailable');
+                                                if ($pps_freshness['data_lag_days'] !== null) {
+                                                    $data_lag_label = sprintf(t('risk', 'history_days_format'), (int)$pps_freshness['data_lag_days']);
+                                                }
+                                                ?>
+                                                <span><?php echo h($data_lag_label); ?></span>
+                                                <span class="badge <?php echo h($lag_badge_class); ?> ml-2"><?php echo h(t('risk', 'history_lag_status_' . strtolower($pps_freshness['lag_status']))); ?></span>
+                                                <div class="small text-muted mt-1"><?php echo h(t('risk', 'history_data_lag_schedule_note')); ?></div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6">
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm mb-0 risk-compact-table">
+                                    <tbody>
+                                        <tr>
+                                            <th style="width: 48%;"><?php echo h(t('risk', 'history_previous_entry_count')); ?></th>
+                                            <td><?php echo h(risk_history_value_or_no_data($previous_entries_value === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$previous_entries_value))); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_is_first_entry')); ?></th>
+                                            <td><?php echo h(risk_history_yes_no($historical_features['is_first_entry'] ?? null)); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_entry_count_7d')); ?></th>
+                                            <td><?php echo h(risk_history_value_or_no_data(($historical_features['entry_count_7d'] ?? null) === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$historical_features['entry_count_7d']))); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_entry_count_30d')); ?></th>
+                                            <td><?php echo h(risk_history_value_or_no_data(($historical_features['entry_count_30d'] ?? null) === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$historical_features['entry_count_30d']))); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_entry_count_90d')); ?></th>
+                                            <td><?php echo h(risk_history_value_or_no_data(($historical_features['entry_count_90d'] ?? null) === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$historical_features['entry_count_90d']))); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_days_since_previous_entry')); ?></th>
+                                            <td><?php echo h(risk_history_value_or_no_data($days_since_previous_value === null ? null : sprintf(t('risk', 'history_days_format'), (int)$days_since_previous_value))); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_port_mismatch_summary')); ?></th>
+                                            <td>
+                                                <?php
+                                                $port_mismatch_count = $historical_features['historical_port_mismatch_count'] ?? null;
+                                                $port_comparable_count = $historical_supporting['historical_port_comparable_count'] ?? null;
+                                                $port_mismatch_text = null;
+                                                if ($port_mismatch_count !== null && $port_comparable_count !== null) {
+                                                    $port_mismatch_text = sprintf(t('risk', 'history_ratio_trip_format'), (int)$port_mismatch_count, (int)$port_comparable_count);
+                                                }
+                                                echo h(risk_history_value_or_no_data($port_mismatch_text));
+                                                ?>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_port_mismatch_rate')); ?></th>
+                                            <td><?php echo h(risk_history_format_rate($historical_features['historical_port_mismatch_rate'] ?? null)); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_previous_control_issue_count')); ?></th>
+                                            <td><?php echo h(risk_history_value_or_no_data(($historical_features['previous_control_issue_count'] ?? null) === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$historical_features['previous_control_issue_count']))); ?></td>
+                                        </tr>
+                                        <tr>
+                                            <th><?php echo h(t('risk', 'history_weight_mismatch_rate')); ?></th>
+                                            <td><?php echo h(risk_history_format_rate($historical_features['historical_weight_mismatch_rate'] ?? null)); ?></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="supply-chain-behaviour-pane" role="tabpanel" aria-labelledby="supply-chain-behaviour-tab">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm mb-0 risk-compact-table">
+                            <tbody>
+                                <tr>
+                                    <th style="width: 38%;"><?php echo h(t('risk', 'history_importer_count')); ?></th>
+                                    <td><?php echo h(risk_history_value_or_no_data(($historical_features['historical_importer_count'] ?? null) === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$historical_features['historical_importer_count']))); ?></td>
+                                </tr>
+                                <tr>
+                                    <th><?php echo h(t('risk', 'history_primary_importer_share')); ?></th>
+                                    <td>
+                                        <?php
+                                        $primary_importer_status = (string)($historical_supporting['primary_importer_status'] ?? 'NO_HISTORY');
+                                        $primary_importer_id = $historical_features['primary_importer_id'] ?? null;
+                                        $primary_importer_share = $historical_features['primary_importer_share'] ?? null;
+                                        $primary_importer_name = (string)($historical_supporting['primary_importer_name'] ?? '');
+                                        if ($primary_importer_status === 'TIED') {
+                                            echo h(t('risk', 'history_primary_status_tied'));
+                                        } elseif ($primary_importer_id !== null && $primary_importer_share !== null) {
+                                            $display_name = $primary_importer_name !== '' ? $primary_importer_name : t('risk', 'history_primary_unknown_name') . ' #' . (int)$primary_importer_id;
+                                            echo h(sprintf(t('risk', 'history_share_format'), $display_name, risk_history_format_share($primary_importer_share)));
+                                        } else {
+                                            echo h(t('risk', 'history_primary_status_no_history'));
+                                        }
+                                        ?>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th><?php echo h(t('risk', 'history_is_new_importer')); ?></th>
+                                    <td><?php echo h(risk_history_yes_no($historical_features['is_new_importer_for_vessel'] ?? null)); ?></td>
+                                </tr>
+                                <tr>
+                                    <th><?php echo h(t('risk', 'history_same_importer_streak')); ?></th>
+                                    <td><?php echo h(risk_history_value_or_no_data(($historical_features['same_importer_streak'] ?? null) === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$historical_features['same_importer_streak']))); ?></td>
+                                </tr>
+                                <tr>
+                                    <th><?php echo h(t('risk', 'history_port_count')); ?></th>
+                                    <td><?php echo h(risk_history_value_or_no_data(($historical_features['historical_port_count'] ?? null) === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$historical_features['historical_port_count']))); ?></td>
+                                </tr>
+                                <tr>
+                                    <th><?php echo h(t('risk', 'history_primary_port_share')); ?></th>
+                                    <td>
+                                        <?php
+                                        $primary_port_status = (string)($historical_supporting['primary_port_status'] ?? 'NO_HISTORY');
+                                        $primary_port_id = $historical_features['primary_port_id'] ?? null;
+                                        $primary_port_share = $historical_features['primary_port_share'] ?? null;
+                                        $primary_port_name = (string)($historical_supporting['primary_port_name'] ?? '');
+                                        if ($primary_port_status === 'TIED') {
+                                            echo h(t('risk', 'history_primary_status_tied'));
+                                        } elseif ($primary_port_id !== null && $primary_port_share !== null) {
+                                            $display_name = $primary_port_name !== '' ? $primary_port_name : t('risk', 'history_primary_unknown_name') . ' #' . (int)$primary_port_id;
+                                            echo h(sprintf(t('risk', 'history_share_format'), $display_name, risk_history_format_share($primary_port_share)));
+                                        } else {
+                                            echo h(t('risk', 'history_primary_status_no_history'));
+                                        }
+                                        ?>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th><?php echo h(t('risk', 'history_is_new_port')); ?></th>
+                                    <td><?php echo h(risk_history_yes_no($historical_features['is_new_port_for_vessel'] ?? null)); ?></td>
+                                </tr>
+                                <tr>
+                                    <th><?php echo h(t('risk', 'history_same_port_streak')); ?></th>
+                                    <td><?php echo h(risk_history_value_or_no_data(($historical_features['same_port_streak'] ?? null) === null ? null : sprintf(t('risk', 'history_count_times_format'), (int)$historical_features['same_port_streak']))); ?></td>
+                                </tr>
+                                <tr>
+                                    <th><?php echo h(t('risk', 'history_primary_importer_port_pair_share')); ?></th>
+                                    <td>
+                                        <?php
+                                        $pair_status = (string)($historical_supporting['primary_importer_port_pair_status'] ?? 'NO_HISTORY');
+                                        $pair = $historical_features['primary_importer_port_pair'] ?? null;
+                                        $pair_share = $historical_features['primary_importer_port_pair_share'] ?? null;
+                                        $pair_importer_name = (string)($historical_supporting['primary_importer_port_pair_importer_name'] ?? '');
+                                        $pair_port_name = (string)($historical_supporting['primary_importer_port_pair_port_name'] ?? '');
+                                        if ($pair_status === 'TIED') {
+                                            echo h(t('risk', 'history_primary_status_tied'));
+                                        } elseif (is_array($pair) && isset($pair['importer_id'], $pair['port_id']) && $pair_share !== null) {
+                                            $importer_label = $pair_importer_name !== '' ? $pair_importer_name : t('risk', 'history_primary_unknown_name') . ' #' . (int)$pair['importer_id'];
+                                            $port_label = $pair_port_name !== '' ? $pair_port_name : t('risk', 'history_primary_unknown_name') . ' #' . (int)$pair['port_id'];
+                                            echo h(sprintf(t('risk', 'history_pair_format'), $importer_label, $port_label, risk_history_format_share($pair_share)));
+                                        } else {
+                                            echo h(t('risk', 'history_primary_status_no_history'));
+                                        }
+                                        ?>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="card border-left-info shadow-sm">
+                <div class="card-header py-2 bg-white" id="historyNotesHeading">
+                    <button class="btn btn-link p-0 text-info font-weight-bold" type="button" data-toggle="collapse" data-target="#historyDataNotes" aria-expanded="false" aria-controls="historyDataNotes">
+                        <i class="fas fa-info-circle mr-1" aria-hidden="true"></i><?php echo h(t('risk', 'history_data_notes_title')); ?>
+                    </button>
+                </div>
+                <div id="historyDataNotes" class="collapse" aria-labelledby="historyNotesHeading">
+                    <div class="card-body py-2">
+                        <?php if (!empty($historical_warnings)) { ?>
+                            <?php foreach ($historical_warnings as $warning_code) { ?>
+                                <div class="small text-muted">- <?php echo h(t('risk', 'history_warning_' . strtolower((string)$warning_code))); ?></div>
+                            <?php } ?>
+                        <?php } else { ?>
+                            <div class="small text-muted"><?php echo h(t('risk', 'history_no_data')); ?></div>
+                        <?php } ?>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Machine Learning Prediction Prototype -->
+
+    <div class="card shadow mb-4">
+
+        <div class="card-header py-2" id="mlPrototypeHeading">
+            <button class="btn btn-link text-success font-weight-bold p-0 w-100 text-left d-flex align-items-center justify-content-between" type="button" data-toggle="collapse" data-target="#mlPrototypeCollapse" aria-expanded="false" aria-controls="mlPrototypeCollapse">
+                <span>
+                    <?php echo h(t('risk', 'ml_prediction_prototype')); ?>:
+                    <?php echo h(risk_result_level_label($ml_risk_level)); ?>
+                    <span class="text-muted ml-2 small"><?php echo h(t('risk', 'model_version')); ?>: <?php echo h((string)($ml_model_info[t('risk', 'model_version')] ?? '-')); ?></span>
+                </span>
+                <span class="badge badge-secondary"><?php echo h($ml_model_info['model_id']); ?></span>
+            </button>
+        </div>
+
+        <div id="mlPrototypeCollapse" class="collapse" aria-labelledby="mlPrototypeHeading">
         <div class="card-body">
 
             <div class="row mb-3">
@@ -1344,6 +1925,7 @@ include(SHARED_PATH . '/topbar.php');
                 <?php echo h($ml_note); ?>
             </div>
 
+        </div>
         </div>
 
     </div>

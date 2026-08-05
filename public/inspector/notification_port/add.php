@@ -661,6 +661,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $database->commit();
 
+            $notification_label = (string) $notification_id;
+            if (!empty($notification['vessel_name'])) {
+                $notification_label = (string) $notification['vessel_name'];
+            } elseif (!empty($notification['registry_no'])) {
+                $notification_label = (string) $notification['registry_no'];
+            }
+
+            Audit::log(
+                'NOTIFICATION_PORT_CREATE',
+                'notification_port',
+                $notification_id,
+                'Notification port/importer added'
+            );
+
+            NotificationService::dispatch('NOTIFICATION_UPDATE', [
+                'actor_id' => $session->get_user_id(),
+                'message'  => sprintf(
+                    t('notification', 'notification_updated_message'),
+                    $notification_label
+                )
+            ]);
+
             $_SESSION['message'] = t('notification_port', 'save_success_multi');
             redirect_to(url_for('/inspector/notification_port/add.php?notification_id=' . urlencode((string) $notification_id)));
         } catch (Throwable $exception) {
@@ -681,6 +703,31 @@ include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
 include(SHARED_PATH . '/topbar.php');
 ?>
+
+<style>
+    .notification-port-collapsible-header {
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .notification-port-collapsible-header .section-toggle-icon {
+        font-size: 1rem;
+        color: #4e73df;
+    }
+
+    .notification-port-collapsible-body.is-collapsed {
+        display: none;
+    }
+
+    .notification-port-item-header {
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .notification-port-item-body.is-collapsed {
+        display: none;
+    }
+</style>
 
 <div class="container-fluid">
 
@@ -929,14 +976,30 @@ include(SHARED_PATH . '/topbar.php');
                     <div class="col-lg-6 col-md-12 mb-4">
                         <div class="card border-left-primary h-100">
                             <div class="card-body">
-                                <h6 class="font-weight-bold text-primary mb-3"><?php echo h(t('notification_port', 'ports_title')); ?></h6>
+                                <div class="d-flex justify-content-between align-items-center mb-3 notification-port-collapsible-header"
+                                     data-target="landing-ports-body"
+                                     role="button"
+                                     tabindex="0"
+                                     aria-expanded="true">
+                                    <h6 class="font-weight-bold text-primary mb-0"><?php echo h(t('notification_port', 'ports_title')); ?></h6>
+                                    <i class="fas fa-caret-down section-toggle-icon" id="landing-ports-toggle-icon"></i>
+                                </div>
 
+                                <div id="landing-ports-body" class="notification-port-collapsible-body">
                                 <?php for ($i = 0; $i < 5; $i++) { ?>
                                     <div class="border rounded p-3 mb-3">
-                                        <h6 class="font-weight-bold text-secondary mb-3">
-                                            <?php echo h(sprintf(t('notification_port', 'port_order_label'), $i + 1)); ?>
-                                        </h6>
+                                        <div class="d-flex justify-content-between align-items-center mb-3 notification-port-item-header"
+                                             data-target="port-entry-body-<?php echo h((string) $i); ?>"
+                                             role="button"
+                                             tabindex="0"
+                                             aria-expanded="<?php echo $i === 0 ? 'true' : 'false'; ?>">
+                                            <h6 class="font-weight-bold text-secondary mb-0">
+                                                <?php echo h(sprintf(t('notification_port', 'port_order_label'), $i + 1)); ?>
+                                            </h6>
+                                            <i class="fas fa-caret-down section-toggle-icon"></i>
+                                        </div>
 
+                                        <div id="port-entry-body-<?php echo h((string) $i); ?>" class="notification-port-item-body<?php echo $i === 0 ? '' : ' is-collapsed'; ?>">
                                         <div class="form-group">
                                             <label><?php echo h(t('notification_port', 'select_port')); ?></label>
                                             <select name="ports[<?php echo h((string) $i); ?>][port_id]" class="form-control">
@@ -1003,8 +1066,10 @@ include(SHARED_PATH . '/topbar.php');
                                                       class="form-control"
                                                       rows="2"><?php echo h($submitted_ports[$i]['remark'] ?? ''); ?></textarea>
                                         </div>
+                                        </div>
                                     </div>
                                 <?php } ?>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1012,14 +1077,30 @@ include(SHARED_PATH . '/topbar.php');
                     <div class="col-lg-6 col-md-12 mb-4">
                         <div class="card border-left-info h-100">
                             <div class="card-body">
-                                <h6 class="font-weight-bold text-info mb-3"><?php echo h(t('notification_port', 'importers_title')); ?></h6>
+                                <div class="d-flex justify-content-between align-items-center mb-3 notification-port-collapsible-header"
+                                     data-target="importers-body"
+                                     role="button"
+                                     tabindex="0"
+                                     aria-expanded="true">
+                                    <h6 class="font-weight-bold text-info mb-0"><?php echo h(t('notification_port', 'importers_title')); ?></h6>
+                                    <i class="fas fa-caret-down section-toggle-icon" id="importers-toggle-icon"></i>
+                                </div>
 
+                                <div id="importers-body" class="notification-port-collapsible-body">
                                 <?php for ($i = 0; $i < 5; $i++) { ?>
                                     <div class="border rounded p-3 mb-3">
-                                        <h6 class="font-weight-bold text-secondary mb-3">
-                                            <?php echo h(sprintf(t('notification_port', 'importer_order_label'), $i + 1)); ?>
-                                        </h6>
+                                        <div class="d-flex justify-content-between align-items-center mb-3 notification-port-item-header"
+                                             data-target="importer-entry-body-<?php echo h((string) $i); ?>"
+                                             role="button"
+                                             tabindex="0"
+                                             aria-expanded="<?php echo $i === 0 ? 'true' : 'false'; ?>">
+                                            <h6 class="font-weight-bold text-secondary mb-0">
+                                                <?php echo h(sprintf(t('notification_port', 'importer_order_label'), $i + 1)); ?>
+                                            </h6>
+                                            <i class="fas fa-caret-down section-toggle-icon"></i>
+                                        </div>
 
+                                        <div id="importer-entry-body-<?php echo h((string) $i); ?>" class="notification-port-item-body<?php echo $i === 0 ? '' : ' is-collapsed'; ?>">
                                         <div class="form-group">
                                             <label><?php echo h(t('notification_port', 'search_importer')); ?></label>
                                             <input type="text"
@@ -1049,8 +1130,10 @@ include(SHARED_PATH . '/topbar.php');
                                                       class="form-control"
                                                       rows="2"><?php echo h($submitted_importers[$i]['remark'] ?? ''); ?></textarea>
                                         </div>
+                                        </div>
                                     </div>
                                 <?php } ?>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1084,6 +1167,41 @@ include(SHARED_PATH . '/footer_script.php');
 
 <script>
 $(document).ready(function () {
+    $('.notification-port-collapsible-header').on('click', function (e) {
+        e.preventDefault();
+
+        const header = $(this);
+        const targetId = header.data('target');
+        const body = $('#' + targetId);
+        const icon = header.find('.section-toggle-icon');
+        const isCollapsed = body.hasClass('is-collapsed');
+
+        body.toggleClass('is-collapsed', !isCollapsed);
+        header.attr('aria-expanded', isCollapsed ? 'true' : 'false');
+        icon.toggleClass('fa-caret-down', !isCollapsed).toggleClass('fa-caret-up', isCollapsed);
+    });
+
+    $('.notification-port-item-header').on('click', function (e) {
+        e.preventDefault();
+
+        const header = $(this);
+        const targetId = header.data('target');
+        const body = $('#' + targetId);
+        const icon = header.find('.section-toggle-icon');
+        const isCollapsed = body.hasClass('is-collapsed');
+
+        body.toggleClass('is-collapsed', !isCollapsed);
+        header.attr('aria-expanded', isCollapsed ? 'true' : 'false');
+        icon.toggleClass('fa-caret-down', !isCollapsed).toggleClass('fa-caret-up', isCollapsed);
+    });
+
+    $('.notification-port-collapsible-header, .notification-port-item-header').on('keydown', function (e) {
+        if (e.which === 13 || e.which === 32) {
+            e.preventDefault();
+            $(this).trigger('click');
+        }
+    });
+
     $('.delete-port-form .delete-link').on('click', function (e) {
         e.preventDefault();
 

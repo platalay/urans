@@ -3,17 +3,37 @@
 .env.*
 !.env.example
 
-# Logs
+# Runtime logs
 storage/logs/*
 !storage/logs/.gitkeep
 
-# Uploads
-storage/uploads/*
-!storage/uploads/.gitkeep
+# Imports and exports generated at runtime
+storage/imports/*
+!storage/imports/.gitkeep
 
-# Exports
 storage/exports/*
 !storage/exports/.gitkeep
+
+# ML runtime artifacts
+storage/ml/datasets/*
+!storage/ml/datasets/.gitkeep
+
+storage/ml/logs/*
+!storage/ml/logs/.gitkeep
+
+storage/ml/models/*
+!storage/ml/models/.gitkeep
+
+storage/ml/tmp/*
+!storage/ml/tmp/.gitkeep
+
+# User uploads
+storage/uploads/profile/*
+!storage/uploads/profile/.gitkeep
+
+# User profile uploads
+public/uploads/profile/*
+!public/uploads/profile/.gitkeep
 
 # Composer
 vendor/

@@ -80,7 +80,19 @@ class NotificationService
         }
 
         if ($recipient_type === 'users') {
-            return $context['recipients'] ?? [];
+            if (!empty($context['recipients']) && is_array($context['recipients'])) {
+                return $context['recipients'];
+            }
+
+            if (!empty($context['recipient_user_ids']) && is_array($context['recipient_user_ids'])) {
+                return $context['recipient_user_ids'];
+            }
+
+            if (!empty($context['recipient_user_id'])) {
+                return [(int)$context['recipient_user_id']];
+            }
+
+            return [];
         }
 
         if ($recipient_type === 'roles') {
@@ -151,7 +163,9 @@ class NotificationService
 
         $system_notification_id = $database->lastInsertId();
 
-        self::notify($system_notification_id, $recipients);
+        if (!self::notify($system_notification_id, $recipients)) {
+            error_log('[NOTIFICATION_CREATE] Failed to create notification recipients | notification_id=' . $system_notification_id . ' | event_code=' . (string)$event_code);
+        }
 
         return $system_notification_id;
     }
@@ -173,15 +187,18 @@ class NotificationService
                     (?, ?, 0, NULL, NOW())";
 
         $stmt = $database->prepare($sql);
+        $all_ok = true;
 
         foreach ($recipient_user_ids as $user_id) {
-            $stmt->execute([
+            if (!$stmt->execute([
                 (int)$system_notification_id,
                 (int)$user_id
-            ]);
+            ])) {
+                $all_ok = false;
+            }
         }
 
-        return true;
+        return $all_ok;
     }
 
     /**
@@ -266,7 +283,8 @@ class NotificationService
                   AND is_read = 0";
 
         $stmt = $database->prepare($sql);
+        $stmt->execute([(int)$user_id]);
 
-        return $stmt->execute([(int)$user_id]);
+        return (int)$stmt->rowCount();
     }
 }

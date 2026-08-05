@@ -31,6 +31,13 @@
     </a>
   </li>
 
+  <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/statistics/index.php'); ?>">
+      <i class="fas fa-fw fa-chart-bar"></i>
+      <span><?php echo t('sidebar', 'menu_statistics_page'); ?></span>
+    </a>
+  </li>
+
   <!-- Vessel Registry -->
     <li class="nav-item <?php echo is_active([
       '/vessel/import.php',

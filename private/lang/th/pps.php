@@ -134,7 +134,7 @@ return [
     'port_call_detail_description' => 'แสดงข้อมูลการเข้าเทียบท่าและรายการสัตว์น้ำที่เกี่ยวข้อง',
     'back_to_port_calls' => 'กลับไปหน้า Port Calls',
     'port_call_not_found' => 'ไม่พบข้อมูล Port Call ที่ระบุ',
-    'port_call_section_entry' => 'ข้อมูลการแจ้งเข้า',
+    'port_call_section_entry' => 'ข้อมูลใบแจ้งเข้าเทียบท่า',
     'port_call_section_vessel' => 'ข้อมูลเรือ',
     'port_call_section_journey' => 'ข้อมูลการเดินทาง',
     'port_call_section_decision' => 'ผลการพิจารณา',

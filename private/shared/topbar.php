@@ -20,6 +20,15 @@ if (!empty($session->get_user_id())) {
     }
 }
 
+$notification_user_id = (int)($session->get_user_id() ?? 0);
+$initial_unread_count = 0;
+$initial_notifications = [];
+
+if ($show_notifications && $notification_user_id > 0) {
+  $initial_unread_count = NotificationService::unread_count($notification_user_id);
+  $initial_notifications = NotificationService::latest($notification_user_id, 5);
+}
+
 ?>
 <!-- Content Wrapper -->
 <div id="content-wrapper" class="d-flex flex-column">
@@ -85,9 +94,10 @@ if (!empty($session->get_user_id())) {
               <i class="fas fa-bell fa-fw"></i>
 
               <span class="badge badge-danger badge-counter"
-                    id="alert-count">
+                  id="alert-count"
+                  style="<?php echo $initial_unread_count > 0 ? 'display:inline-block;' : 'display:none;'; ?>">
 
-                0
+                <?php echo $initial_unread_count > 0 ? (int)$initial_unread_count : ''; ?>
 
               </span>
 
@@ -104,13 +114,44 @@ if (!empty($session->get_user_id())) {
 
               <div id="alert-list">
 
-                <div class="dropdown-item text-gray-500 small">
-
-                  <?php echo t('topbar', 'no_notifications'); ?>
-
-                </div>
+                <?php if(!empty($initial_notifications)) { ?>
+                  <?php foreach($initial_notifications as $notification_item) { ?>
+                    <?php
+                      $notification_id = (int)($notification_item['id'] ?? 0);
+                      $notification_title = $notification_item['title'] ?? t('topbar', 'notification');
+                      $notification_message = $notification_item['message'] ?? '';
+                      $notification_created_at = $notification_item['created_at'] ?? '';
+                      $notification_is_unread = ((int)($notification_item['is_read'] ?? 0) === 0);
+                    ?>
+                    <a class="dropdown-item d-flex align-items-center topbar-notification-item"
+                       href="#"
+                       data-id="<?php echo $notification_id; ?>">
+                      <div>
+                        <div class="small text-gray-500"><?php echo h($notification_created_at); ?></div>
+                        <span class="<?php echo $notification_is_unread ? 'font-weight-bold' : ''; ?>">
+                          <?php echo h($notification_title); ?>
+                        </span>
+                        <div class="small text-gray-700"><?php echo h($notification_message); ?></div>
+                      </div>
+                    </a>
+                  <?php } ?>
+                <?php } else { ?>
+                  <div class="dropdown-item text-gray-500 small">
+                    <?php echo t('topbar', 'no_notifications'); ?>
+                  </div>
+                <?php } ?>
 
               </div>
+
+                    <button type="button"
+                      class="dropdown-item text-center small text-gray-500 js-mark-all-read"
+                      data-action="mark-all-read"
+                      data-source="topbar"
+                      style="<?php echo $initial_unread_count > 0 ? '' : 'display:none;'; ?>">
+
+                <?php echo t('topbar', 'mark_all_read'); ?>
+
+              </button>
 
               <a class="dropdown-item text-center small text-gray-500"
                  href="<?php echo url_for('/notifications/index.php'); ?>">

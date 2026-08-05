@@ -46,6 +46,19 @@
 
   </li>
 
+  <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
+
+    <a class="nav-link"
+       href="<?php echo url_for('/statistics/index.php'); ?>">
+
+      <i class="fas fa-fw fa-chart-bar"></i>
+
+      <span><?php echo t('sidebar', 'menu_statistics_page'); ?></span>
+
+    </a>
+
+  </li>
+
   <!-- Vessel Registry -->
     <li class="nav-item <?php echo is_active([
       '/vessel/import.php',
@@ -147,6 +160,34 @@
       </div>
     </div>
 
+  </li>
+
+  <hr class="sidebar-divider">
+
+  <div class="sidebar-heading">
+    <?php echo h(t('sidebar', 'section_risk_management')); ?>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/compliance_records/index.php']); ?>">
+    <a class="nav-link collapsed"
+       href="#"
+       data-toggle="collapse"
+       data-target="#collapseComplianceRecords"
+       aria-expanded="true"
+       aria-controls="collapseComplianceRecords">
+      <i class="fas fa-fw fa-balance-scale"></i>
+      <span><?php echo t('sidebar', 'menu_compliance_records'); ?></span>
+    </a>
+
+    <div id="collapseComplianceRecords"
+         class="collapse <?php echo is_active(['/compliance_records/index.php'], true); ?>">
+      <div class="bg-white py-2 collapse-inner rounded">
+        <h6 class="collapse-header"><?php echo h(t('sidebar', 'menu_compliance_records')); ?></h6>
+        <a class="collapse-item" href="<?php echo url_for('/compliance_records/index.php'); ?>">
+          <?= h(t('compliance', 'all_records')); ?>
+        </a>
+      </div>
+    </div>
   </li>
  
   <!-- Divider -->

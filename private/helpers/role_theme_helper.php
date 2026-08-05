@@ -45,18 +45,43 @@ function role_theme()
     }
 }
 
-function is_active($patterns = [])
+function is_active($patterns = [], $menuGroup = false, $strict = false)
 {
     $uri = $_SERVER['REQUEST_URI'] ?? '';
     $path = strtolower((string) parse_url($uri, PHP_URL_PATH));
+    $path = '/' . trim($path, '/');
 
     foreach ((array) $patterns as $pattern) {
         $pattern = strtolower((string) $pattern);
+        $pattern = '/' . trim($pattern, '/');
 
-        if ($pattern !== '' && strpos($path, $pattern) !== false) {
-            return 'active';
+        if ($pattern === '/' || $pattern === '') {
+            continue;
+        }
+
+        if (path_matches_pattern($path, $pattern, $strict)) {
+            return $menuGroup ? 'show' : 'active';
         }
     }
 
     return '';
+}
+
+function path_matches_pattern($path, $pattern, $strict = false)
+{
+    if ($path === $pattern) {
+        return true;
+    }
+
+    if ($strict) {
+        return false;
+    }
+
+    if (strpos($path, $pattern) !== 0) {
+        return false;
+    }
+
+    $suffix = substr($path, strlen($pattern));
+
+    return $suffix === '' || $suffix === '/' || strpos($suffix, '/') === 0;
 }

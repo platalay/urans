@@ -47,5 +47,7 @@ $stmt_delete = $database->prepare($sql_delete);
 $stmt_delete->bindValue(':id', $id, PDO::PARAM_INT);
 $stmt_delete->execute();
 
+Audit::log('VESSEL_DELETE', 'vessel_master', $id, 'Vessel soft-deleted');
+
 $_SESSION['success_message'] = t('vessel', 'deleted_success');
 redirect_to(url_for('/vessel/vessel_master.php'));

@@ -45,6 +45,13 @@
     </a>
 
   </li>
+
+  <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/statistics/index.php'); ?>">
+      <i class="fas fa-fw fa-chart-bar"></i>
+      <span><?php echo t('sidebar', 'menu_statistics_page'); ?></span>
+    </a>
+  </li>
   
     <!-- Audit Logs -->
     <li class="nav-item">
@@ -187,6 +194,79 @@
           <a class="collapse-item"
              href="<?php echo url_for('/vessel/statistics/index.php'); ?>">
             <?= h(t('vessel', 'menu_statistics')); ?>
+          </a>
+
+        </div>
+      </div>
+
+    </li>
+
+    <hr class="sidebar-divider">
+
+    <div class="sidebar-heading"><?= h(t('sidebar', 'section_risk_management')); ?></div>
+
+    <li class="nav-item <?php echo is_active(['/admin/models']); ?>">
+      <a class="nav-link collapsed"
+         href="#"
+         data-toggle="collapse"
+         data-target="#collapseMachineLearning"
+         aria-expanded="true"
+         aria-controls="collapseMachineLearning">
+        <i class="fas fa-fw fa-brain"></i>
+        <span><?= h(t('sidebar', 'menu_machine_learning')); ?></span>
+      </a>
+
+      <div id="collapseMachineLearning"
+           class="collapse <?php echo is_active(['/admin/models'], true); ?>">
+
+        <div class="bg-white py-2 collapse-inner rounded">
+
+          <h6 class="collapse-header"><?= h(t('sidebar', 'menu_machine_learning')); ?></h6>
+
+          <a class="collapse-item <?php echo is_active(['/admin/models/index.php']); ?>"
+             href="<?php echo url_for('/admin/models/index.php'); ?>">
+            <?= h(t('sidebar', 'menu_models')); ?>
+          </a>
+
+          <a class="collapse-item <?php echo is_active(['/admin/models/train.php']); ?>"
+             href="<?php echo url_for('/admin/models/train.php'); ?>">
+            <?= h(t('sidebar', 'menu_ml_train')); ?>
+          </a>
+
+        </div>
+      </div>
+
+    </li>
+
+    <li class="nav-item <?php echo is_active(['/compliance_records/index.php', '/compliance_record_types/']); ?>">
+
+      <a class="nav-link collapsed"
+         href="#"
+         data-toggle="collapse"
+         data-target="#collapseComplianceRecords"
+         aria-expanded="true"
+         aria-controls="collapseComplianceRecords">
+
+        <i class="fas fa-fw fa-balance-scale"></i>
+        <span><?= h(t('sidebar', 'menu_compliance_records')); ?></span>
+
+      </a>
+
+       <div id="collapseComplianceRecords"
+         class="collapse <?php echo is_active(['/compliance_records/index.php', '/compliance_record_types/'], true); ?>">
+
+        <div class="bg-white py-2 collapse-inner rounded">
+
+          <h6 class="collapse-header"><?= h(t('sidebar', 'menu_compliance_records')); ?></h6>
+
+          <a class="collapse-item"
+             href="<?php echo url_for('/compliance_records/index.php'); ?>">
+            <?= h(t('compliance', 'all_records')); ?>
+          </a>
+
+          <a class="collapse-item <?php echo is_active(['/compliance_record_types/']); ?>"
+             href="<?php echo url_for('/compliance_record_types/index.php'); ?>">
+            <?= h(t('compliance', 'record_type_management')); ?>
           </a>
 
         </div>

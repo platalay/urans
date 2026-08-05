@@ -53,6 +53,8 @@ $stmt_delete->bindValue(':id', $id);
 
 $stmt_delete->execute();
 
+Audit::log('PORT_DELETE', 'ref_port', (int) $id, 'Port deleted');
+
 $_SESSION['success_message'] = t('port', 'deleted_success');
 
 redirect_to(url_for('/port/index.php'));

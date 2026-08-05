@@ -82,7 +82,8 @@ mark_read.php
       │
       ▼
 
-NotificationService::mark_as_read()
+Update system_notification_reads
+(owner scoped + CSRF verified)
 
       │
       ▼
@@ -264,7 +265,36 @@ Characteristics
 - Badge displays unread count.
 - Clicking a notification marks it as read.
 - Read notifications disappear from the dropdown.
-- Notification History will be implemented separately.
+- Notification History is available at /notifications/index.php.
+
+Runtime contract used by Topbar:
+
+- Fetch endpoint: GET /notifications/fetch.php
+- Mark read endpoint: POST /notifications/mark_read.php
+- Required payload for mark read: system_notification_id, csrf_token
+- Response format: JSON { success: bool, ... }
+
+---
+
+# Event Coverage (Current)
+
+Event codes currently active in Event Matrix include:
+
+- DATA_CORRECTION_CREATE
+- DATA_CORRECTION_REPLY
+- DATA_CORRECTION_STATUS_CHANGE
+- NOTIFICATION_CREATE
+- NOTIFICATION_DELETE
+- NOTIFICATION_UPDATE
+- PASSWORD_CHANGE
+- USER_CREATE
+- USER_DELETE
+- USER_UPDATE
+- VESSEL_IMPORT_COMPLETED
+- VESSEL_IMPORT_FAILED
+- VESSEL_IMPORT_REJECTED
+
+Notification Port add/edit/delete currently dispatches using NOTIFICATION_UPDATE via Event Matrix.
 
 ---
 
@@ -360,3 +390,9 @@ The Notification Engine separates
 - User Read Status
 
 This architecture keeps business logic inside NotificationService while allowing notification behaviour to be configured without modifying application controllers.
+
+เพิ่มเติม
+Topbar unread badge and dropdown use NotificationService as the single source of truth.
+Unread endpoints send no-cache headers and client fetch uses cache: no-store.
+Preliminary Weight Update dispatches NOTIFICATION_UPDATE after successful persistence.
+Preliminary Weight requires at least one importer and one assessor.

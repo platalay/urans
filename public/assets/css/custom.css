@@ -87,6 +87,77 @@ h1.h3 {
     padding-right: 1.2rem !important;
 }
 
+.executive-dashboard-shell {
+    padding-left: 0.9rem !important;
+    padding-right: 0.9rem !important;
+}
+
+.executive-dashboard-shell .dashboard-kpi-value,
+.executive-dashboard-shell .dashboard-active-model-value {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.executive-dashboard-shell .dashboard-card-meta,
+.executive-dashboard-shell .dashboard-active-model-meta {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.executive-dashboard-shell .dashboard-active-model-card .card-body,
+.executive-dashboard-shell .dashboard-overview-card .card-body {
+    padding-top: 0.9rem;
+    padding-bottom: 0.9rem;
+}
+
+.executive-dashboard-shell .dashboard-chart-card .card-body {
+    padding-top: 0.85rem;
+    padding-bottom: 0.95rem;
+}
+
+.executive-dashboard-shell .dashboard-chart-card .chart-shell {
+    height: 300px;
+}
+
+.executive-dashboard-shell .dashboard-chart-card-workflow .chart-shell-workflow {
+    height: 220px;
+    max-width: 280px;
+    margin: 0 auto;
+}
+
+.executive-dashboard-shell .dashboard-login-card .card-body,
+.executive-dashboard-shell .dashboard-audit-card .card-body {
+    padding-top: 0.8rem;
+    padding-bottom: 0.8rem;
+}
+
+.executive-dashboard-shell .dashboard-login-card .chart-shell-condensed {
+    height: 150px;
+}
+
+.executive-dashboard-shell .dashboard-metric-grid .col-4,
+.executive-dashboard-shell .dashboard-metric-grid .col-md-4,
+.executive-dashboard-shell .dashboard-metric-grid .col-md-6 {
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
+}
+
+.executive-dashboard-shell .dashboard-chart-card .chart-shell canvas {
+    max-width: 100%;
+}
+
+.executive-dashboard-shell .row {
+    margin-left: -0.4rem;
+    margin-right: -0.4rem;
+}
+
+.executive-dashboard-shell .row > [class*="col-"] {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+}
+
 /* Cards */
 .card-body {
     font-size: 0.82rem !important;
