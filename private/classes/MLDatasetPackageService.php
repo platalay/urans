@@ -56,7 +56,8 @@ class MLDatasetPackageService
             'completeness_feature_codes' => $normalized['completeness_feature_codes'],
             'required_feature_codes' => $normalized['required_feature_codes'],
             'label_rules' => $normalized['label_rules'],
-            'label_rule_configuration_status' => 'CONFIGURED_NOT_APPLIED_TO_LABEL_EXECUTION',
+            'label_rule_configuration_status' => 'CONFIGURED_AND_APPLIED_TO_LABEL_EXECUTION',
+            'label_rule_configuration_fallback' => 'NEW_RUNS_WITHOUT_LABEL_RULE_CODES_USE_STEP_15_DEFAULTS; OLD_MANIFESTS_RETAIN_LEGACY_LABEL_EXECUTION',
             'missing_weight_policy' => $normalized['missing_weight_policy'],
             'ambiguous_weight_policy' => $normalized['ambiguous_weight_policy'],
             'label_feature_overlap_warnings' => $normalized['label_feature_overlap_warnings'],
@@ -143,7 +144,8 @@ class MLDatasetPackageService
             'null_handling' => 'generated_label=NULL, exclusion_reason=LABEL_SOURCE_MISSING|LABEL_RULE_UNMATCHED',
             'label_version' => self::LABEL_VERSION,
             'label_rules' => $normalized['label_rules'],
-            'label_rule_configuration_status' => 'CONFIGURED_NOT_APPLIED_TO_LABEL_EXECUTION',
+            'label_rule_configuration_status' => 'CONFIGURED_AND_APPLIED_TO_LABEL_EXECUTION',
+            'label_rule_configuration_fallback' => 'NEW_RUNS_WITHOUT_LABEL_RULE_CODES_USE_STEP_15_DEFAULTS; OLD_MANIFESTS_RETAIN_LEGACY_LABEL_EXECUTION',
             'missing_weight_policy' => $normalized['missing_weight_policy'],
             'ambiguous_weight_policy' => $normalized['ambiguous_weight_policy'],
             'feature_overlap_warnings' => $normalized['label_feature_overlap_warnings'],
@@ -534,7 +536,12 @@ class MLDatasetPackageService
 
         foreach ($notificationIds as $notificationId) {
             $featureRow = $this->featureBuilder->build((int)$notificationId, $featureCodes);
-            $labelRow = $this->labelBuilder->build((int)$notificationId);
+            $labelRow = $this->labelBuilder->build(
+                (int)$notificationId,
+                isset($manifest['label_rules']) && is_array($manifest['label_rules']) ? $manifest['label_rules'] : null,
+                isset($manifest['missing_weight_policy']) ? (string)$manifest['missing_weight_policy'] : null,
+                isset($manifest['ambiguous_weight_policy']) ? (string)$manifest['ambiguous_weight_policy'] : null
+            );
 
             $features = $featureRow['features'] ?? [];
             $preparedFeatures = [];
@@ -630,7 +637,13 @@ class MLDatasetPackageService
                 $exclusionReason = 'DUPLICATE_ROW';
             } elseif ($this->isBlank($labelValue)) {
                 $candidateReason = strtoupper(trim((string)($labelRow['exclusion_reason'] ?? 'LABEL_SOURCE_MISSING')));
-                $allowedLabelReasons = ['LABEL_SOURCE_MISSING', 'LABEL_RULE_UNMATCHED', 'LABEL_MISSING'];
+                $allowedLabelReasons = [
+                    'LABEL_SOURCE_MISSING',
+                    'LABEL_RULE_UNMATCHED',
+                    'LABEL_MISSING',
+                    'LABEL_MISSING_WEIGHT_EXCLUDED',
+                    'LABEL_AMBIGUOUS_WEIGHT_EXCLUDED',
+                ];
                 $exclusionReason = in_array($candidateReason, $allowedLabelReasons, true)
                     ? $candidateReason
                     : 'LABEL_SOURCE_MISSING';
@@ -647,13 +660,24 @@ class MLDatasetPackageService
 
             $seenNotificationIds[(string)$notificationId] = true;
 
-            if ($exclusionReason === 'LABEL_SOURCE_MISSING' || $exclusionReason === 'LABEL_RULE_UNMATCHED' || $exclusionReason === 'LABEL_MISSING') {
+            if (in_array($exclusionReason, [
+                'LABEL_SOURCE_MISSING',
+                'LABEL_RULE_UNMATCHED',
+                'LABEL_MISSING',
+                'LABEL_MISSING_WEIGHT_EXCLUDED',
+                'LABEL_AMBIGUOUS_WEIGHT_EXCLUDED',
+            ], true)) {
                 $summary['label_coverage_summary']['unlabeled_rows']++;
             }
 
             if ($exclusionReason !== null) {
                 $summary['rows_excluded']++;
                 $summary['exclusion_breakdown'][$exclusionReason] = (int)($summary['exclusion_breakdown'][$exclusionReason] ?? 0) + 1;
+                if ($exclusionReason === 'LABEL_MISSING_WEIGHT_EXCLUDED') {
+                    $summary['label_coverage_summary']['label_missing_weight_excluded']++;
+                } elseif ($exclusionReason === 'LABEL_AMBIGUOUS_WEIGHT_EXCLUDED') {
+                    $summary['label_coverage_summary']['label_ambiguous_weight_excluded']++;
+                }
 
                 $errorMessage = array_values(array_unique(array_filter(array_merge(
                     (array)($featureRow['metadata']['warnings'] ?? []),
@@ -706,6 +730,7 @@ class MLDatasetPackageService
             $summary['label_distribution'][$labelValue] = (int)($summary['label_distribution'][$labelValue] ?? 0) + 1;
             $summary['label_coverage_summary']['labeled_rows']++;
             $summary['label_coverage_summary']['class_counts'][$labelValue] = (int)($summary['label_coverage_summary']['class_counts'][$labelValue] ?? 0) + 1;
+            $summary['label_coverage_summary']['labelled_' . strtolower($labelValue)]++;
 
             $rowWarnings = array_merge(
                 $featureRow['metadata']['warnings'] ?? [],
@@ -867,7 +892,10 @@ class MLDatasetPackageService
             $dayCoverageClasses = is_array($dayCoverage['class_counts'] ?? null) ? $dayCoverage['class_counts'] : [];
             foreach (['LOW', 'MEDIUM', 'HIGH'] as $labelKey) {
                 $aggregate['label_coverage_summary']['class_counts'][$labelKey] += (int)($dayCoverageClasses[$labelKey] ?? 0);
+                $aggregate['label_coverage_summary']['labelled_' . strtolower($labelKey)] += (int)($dayCoverage['labelled_' . strtolower($labelKey)] ?? 0);
             }
+            $aggregate['label_coverage_summary']['label_missing_weight_excluded'] += (int)($dayCoverage['label_missing_weight_excluded'] ?? 0);
+            $aggregate['label_coverage_summary']['label_ambiguous_weight_excluded'] += (int)($dayCoverage['label_ambiguous_weight_excluded'] ?? 0);
         }
 
         return $aggregate;
@@ -1520,6 +1548,8 @@ class MLDatasetPackageService
             'LABEL_MISSING' => 0,
             'LABEL_SOURCE_MISSING' => 0,
             'LABEL_RULE_UNMATCHED' => 0,
+            'LABEL_MISSING_WEIGHT_EXCLUDED' => 0,
+            'LABEL_AMBIGUOUS_WEIGHT_EXCLUDED' => 0,
             'COMPLETENESS_BELOW_THRESHOLD' => 0,
             'REQUIRED_FIELD_MISSING' => 0,
             'INVALID_FEATURE_VALUE' => 0,
@@ -1594,8 +1624,15 @@ class MLDatasetPackageService
     {
         return [
             'total_candidate_rows' => 0,
+            'activity_matched_candidates' => 0,
             'labeled_rows' => 0,
+            'final_labelled_rows' => 0,
             'unlabeled_rows' => 0,
+            'labelled_low' => 0,
+            'labelled_medium' => 0,
+            'labelled_high' => 0,
+            'label_missing_weight_excluded' => 0,
+            'label_ambiguous_weight_excluded' => 0,
             'label_coverage_percent' => 0.0,
             'class_counts' => [
                 'LOW' => 0,
@@ -1677,6 +1714,7 @@ class MLDatasetPackageService
     private function finalizeLabelCoverageSummary(array $coverage, int $processedRows): array
     {
         $coverage['total_candidate_rows'] = $processedRows;
+        $coverage['activity_matched_candidates'] = $processedRows;
 
         $labeledRows = (int)($coverage['labeled_rows'] ?? 0);
         $unlabeledRows = (int)($coverage['unlabeled_rows'] ?? 0);
@@ -1685,6 +1723,7 @@ class MLDatasetPackageService
         }
 
         $coverage['labeled_rows'] = $labeledRows;
+        $coverage['final_labelled_rows'] = $labeledRows;
         $coverage['unlabeled_rows'] = $unlabeledRows;
         $coverage['label_coverage_percent'] = $processedRows > 0
             ? round(($labeledRows / $processedRows) * 100, 2)
@@ -1693,6 +1732,7 @@ class MLDatasetPackageService
         foreach (['LOW', 'MEDIUM', 'HIGH'] as $labelKey) {
             $count = (int)($coverage['class_counts'][$labelKey] ?? 0);
             $coverage['class_counts'][$labelKey] = $count;
+            $coverage['labelled_' . strtolower($labelKey)] = (int)($coverage['labelled_' . strtolower($labelKey)] ?? $count);
             $coverage['class_percentages'][$labelKey] = $processedRows > 0
                 ? round(($count / $processedRows) * 100, 2)
                 : 0.0;
@@ -1706,6 +1746,9 @@ class MLDatasetPackageService
                 'NO_VALID_SOURCE' => 0,
             ];
         }
+
+        $coverage['label_missing_weight_excluded'] = (int)($coverage['label_missing_weight_excluded'] ?? 0);
+        $coverage['label_ambiguous_weight_excluded'] = (int)($coverage['label_ambiguous_weight_excluded'] ?? 0);
 
         return $coverage;
     }
@@ -2174,6 +2217,7 @@ class MLDatasetPackageService
             'selected_feature_codes' => $manifest['selected_feature_codes'],
             'label_rules' => $manifest['label_rules'] ?? null,
             'label_rule_configuration_status' => $manifest['label_rule_configuration_status'] ?? null,
+            'label_rule_configuration_fallback' => $manifest['label_rule_configuration_fallback'] ?? null,
             'missing_weight_policy' => $manifest['missing_weight_policy'] ?? null,
             'ambiguous_weight_policy' => $manifest['ambiguous_weight_policy'] ?? null,
             'label_feature_overlap_warnings' => $manifest['label_feature_overlap_warnings'] ?? [],

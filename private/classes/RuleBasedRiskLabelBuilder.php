@@ -16,7 +16,7 @@ class RuleBasedRiskLabelBuilder
         $this->database = $database;
     }
 
-    public function build(int $notificationId): array
+    public function build(int $notificationId, ?array $labelRules = null, ?string $missingWeightPolicy = null, ?string $ambiguousWeightPolicy = null): array
     {
         $notification = $this->fetchNotification($notificationId);
 
@@ -45,6 +45,15 @@ class RuleBasedRiskLabelBuilder
 
         $notificationDate = (string)($notification['notification_date'] ?? '');
         $assessmentDateTime = (string)($notification['assessment_datetime'] ?? '');
+
+        if ($labelRules !== null) {
+            return $this->buildConfiguredMlLabel(
+                $notification,
+                $labelRules,
+                $missingWeightPolicy,
+                $ambiguousWeightPolicy
+            );
+        }
 
         $complianceSignals = $this->fetchComplianceSignals($notificationId, $notificationDate, $assessmentDateTime);
         $weightSignal = $this->fetchWeightSignal($notificationId, $notificationDate, $assessmentDateTime);
@@ -160,6 +169,113 @@ class RuleBasedRiskLabelBuilder
             'exclusion_reason' => $exclusionReason,
             'label_source_found' => $hasAnySource,
             'rule_reasons' => array_values(array_unique($reasons)),
+        ];
+    }
+
+    private function buildConfiguredMlLabel(array $notification, array $labelRules, ?string $missingWeightPolicy, ?string $ambiguousWeightPolicy): array
+    {
+        $notificationId = (int)$notification['id'];
+        $notificationDate = (string)($notification['notification_date'] ?? '');
+        $assessmentDateTime = (string)($notification['assessment_datetime'] ?? '');
+        $weightSignal = $this->fetchMlWeightSignal($notificationId, $notificationDate, $assessmentDateTime);
+        $missingWeightPolicy = strtoupper(trim((string)$missingWeightPolicy));
+        $ambiguousWeightPolicy = strtoupper(trim((string)$ambiguousWeightPolicy));
+
+        if ($weightSignal['row_count'] === 0 && $missingWeightPolicy === 'EXCLUDE_FROM_LABELLED_DATASET') {
+            return $this->configuredMlExclusionResult($weightSignal, 'LABEL_MISSING_WEIGHT_EXCLUDED', 'missing_preliminary_weight');
+        }
+        if ($weightSignal['row_count'] > 1 && $ambiguousWeightPolicy === 'EXCLUDE_FROM_LABELLED_DATASET') {
+            return $this->configuredMlExclusionResult($weightSignal, 'LABEL_AMBIGUOUS_WEIGHT_EXCLUDED', 'ambiguous_preliminary_weight');
+        }
+        if ($weightSignal['normalized_value'] === null) {
+            return $this->configuredMlExclusionResult($weightSignal, 'LABEL_SOURCE_MISSING', 'preliminary_weight_excess_percent_missing');
+        }
+
+        $signals = $this->fetchConfiguredRuleSignals($notification, $notificationDate, $assessmentDateTime);
+        $labelValue = !empty($labelRules['base']) ? 'LOW' : null;
+        $matchedRule = $labelValue !== null ? 'BASE' : null;
+        $reasons = $labelValue !== null ? ['base_low_initialized'] : [];
+
+        $applicableRules = [];
+        if (!empty($labelRules['dqf_high']) && $signals['dqf_high_count'] > 0) {
+            $applicableRules[] = ['rule' => 'DQF_HIGH', 'severity' => 'HIGH', 'reason' => 'dqf_high_detected'];
+        }
+        if (!empty($labelRules['rb_006_high']) && $weightSignal['normalized_value'] > self::WEIGHT_MEDIUM_MAX_PERCENT) {
+            $applicableRules[] = ['rule' => 'RB-006_HIGH', 'severity' => 'HIGH', 'reason' => 'confirmed_weight_difference_gt_10_percent'];
+        }
+        if (!empty($labelRules['dqf_warn']) && $signals['dqf_warn_count'] > 0) {
+            $applicableRules[] = ['rule' => 'DQF_WARN', 'severity' => 'MEDIUM', 'reason' => 'dqf_warn_detected'];
+        }
+        if (!empty($labelRules['rb_001']) && $signals['has_vessel_master'] === 0) {
+            $applicableRules[] = ['rule' => 'RB-001', 'severity' => 'MEDIUM', 'reason' => 'vessel_master_missing'];
+        }
+        if (!empty($labelRules['rb_002']) && $signals['cc_count'] >= 2) {
+            $applicableRules[] = ['rule' => 'RB-002', 'severity' => 'MEDIUM', 'reason' => 'multiple_validated_carriers'];
+        }
+        if (!empty($labelRules['rb_003']) && $signals['species_count'] >= 3) {
+            $applicableRules[] = ['rule' => 'RB-003', 'severity' => 'MEDIUM', 'reason' => 'multiple_declared_species'];
+        }
+        if (!empty($labelRules['rb_005']) && $signals['activity_type'] !== 'ICE_SUPPLY' && $signals['species_count'] === 0) {
+            $applicableRules[] = ['rule' => 'RB-005', 'severity' => 'MEDIUM', 'reason' => 'species_missing_for_non_ice_notification'];
+        }
+        if (!empty($labelRules['rb_006_medium']) && $weightSignal['normalized_value'] > self::WEIGHT_LOW_MAX_PERCENT && $weightSignal['normalized_value'] <= self::WEIGHT_MEDIUM_MAX_PERCENT) {
+            $applicableRules[] = ['rule' => 'RB-006_MEDIUM', 'severity' => 'MEDIUM', 'reason' => 'confirmed_weight_difference_gt_5_to_10_percent'];
+        }
+        if (!empty($labelRules['rb_007']) && $signals['declared_port_count'] >= 3) {
+            $applicableRules[] = ['rule' => 'RB-007', 'severity' => 'MEDIUM', 'reason' => 'multiple_declared_ports'];
+        }
+        if (!empty($labelRules['rb_008']) && $signals['declared_port_count'] === 0) {
+            $applicableRules[] = ['rule' => 'RB-008', 'severity' => 'MEDIUM', 'reason' => 'landing_port_missing'];
+        }
+
+        $severityRank = ['LOW' => 1, 'MEDIUM' => 2, 'HIGH' => 3];
+        foreach ($applicableRules as $rule) {
+            $reasons[] = $rule['reason'];
+            if (($severityRank[$rule['severity']] ?? 0) > ($severityRank[$labelValue] ?? 0)) {
+                $labelValue = $rule['severity'];
+                $matchedRule = $rule['rule'];
+            }
+        }
+
+        return [
+            'label_code' => 'RISK_LEVEL',
+            'label_value' => $labelValue,
+            'label_source_value' => 'CONTROL_WEIGHT',
+            'label_source_field' => self::LABEL_SOURCE_FIELD,
+            'label_source_table' => self::LABEL_SOURCE_TABLE,
+            'label_source_service' => self::LABEL_SOURCE_SERVICE,
+            'raw_label_source_value' => $weightSignal['raw_value'],
+            'normalized_source_value' => $weightSignal['normalized_value'],
+            'matched_rule' => $matchedRule,
+            'source_value_type' => 'numeric',
+            'source_bucket' => 'CONTROL_WEIGHT',
+            'thresholds' => $this->thresholds(),
+            'unit_hint' => $weightSignal['unit_hint'],
+            'exclusion_reason' => $labelValue === null ? 'LABEL_RULE_UNMATCHED' : null,
+            'label_source_found' => true,
+            'rule_reasons' => array_values(array_unique($reasons)),
+        ];
+    }
+
+    private function configuredMlExclusionResult(array $weightSignal, string $exclusionReason, string $reason): array
+    {
+        return [
+            'label_code' => 'RISK_LEVEL',
+            'label_value' => null,
+            'label_source_value' => 'CONTROL_WEIGHT',
+            'label_source_field' => self::LABEL_SOURCE_FIELD,
+            'label_source_table' => self::LABEL_SOURCE_TABLE,
+            'label_source_service' => self::LABEL_SOURCE_SERVICE,
+            'raw_label_source_value' => $weightSignal['raw_value'],
+            'normalized_source_value' => $weightSignal['normalized_value'],
+            'matched_rule' => null,
+            'source_value_type' => 'numeric',
+            'source_bucket' => 'CONTROL_WEIGHT',
+            'thresholds' => $this->thresholds(),
+            'unit_hint' => $weightSignal['unit_hint'],
+            'exclusion_reason' => $exclusionReason,
+            'label_source_found' => $weightSignal['row_count'] > 0,
+            'rule_reasons' => [$reason],
         ];
     }
 
@@ -330,6 +446,90 @@ class RuleBasedRiskLabelBuilder
         }
 
         return $this->weightSignalFromStoredPercent($raw);
+    }
+
+    protected function fetchMlWeightSignal(int $notificationId, string $notificationDate, string $assessmentDateTime): array
+    {
+        $windowEnd = $this->resolveWindowEndDate($notificationDate, $assessmentDateTime);
+        if ($notificationDate === '' || $windowEnd === '') {
+            return [
+                'row_count' => 0,
+                'has_source' => false,
+                'raw_value' => null,
+                'normalized_value' => null,
+                'unit_hint' => 'percent',
+            ];
+        }
+
+        $sql = '
+            SELECT excess_percent
+            FROM notification_preliminary_weight
+            WHERE notification_id = :notification_id
+        ';
+        $stmt = $this->database->prepare($sql);
+        $stmt->bindValue(':notification_id', $notificationId, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        if (count($rows) !== 1 || !array_key_exists('excess_percent', $rows[0]) || $rows[0]['excess_percent'] === null) {
+            return [
+                'row_count' => count($rows),
+                'has_source' => false,
+                'raw_value' => null,
+                'normalized_value' => null,
+                'unit_hint' => 'percent',
+            ];
+        }
+
+        return array_merge($this->weightSignalFromStoredPercent((float)$rows[0]['excess_percent']), [
+            'row_count' => 1,
+        ]);
+    }
+
+    protected function fetchConfiguredRuleSignals(array $notification, string $notificationDate, string $assessmentDateTime): array
+    {
+        $notificationId = (int)($notification['id'] ?? 0);
+        $vesselId = (int)($notification['vessel_master_id'] ?? 0);
+        $dqfHighCount = 0;
+        $dqfWarnCount = 0;
+
+        if ($vesselId > 0) {
+            $stmt = $this->database->prepare('
+                SELECT severity, COUNT(*) AS total
+                FROM vessel_dqf_flag
+                WHERE vessel_id = :vessel_id
+                  AND is_active = 1
+                GROUP BY severity
+            ');
+            $stmt->bindValue(':vessel_id', $vesselId, PDO::PARAM_INT);
+            $stmt->execute();
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                if (($row['severity'] ?? '') === 'HIGH') {
+                    $dqfHighCount = (int)($row['total'] ?? 0);
+                } elseif (($row['severity'] ?? '') === 'WARN') {
+                    $dqfWarnCount = (int)($row['total'] ?? 0);
+                }
+            }
+        }
+
+        return [
+            'activity_type' => strtoupper(trim((string)($notification['activity_type'] ?? ''))),
+            'has_vessel_master' => $vesselId > 0 ? 1 : 0,
+            'dqf_high_count' => $dqfHighCount,
+            'dqf_warn_count' => $dqfWarnCount,
+            'cc_count' => $this->countConfiguredRuleRows('notification_cc', $notificationId),
+            'species_count' => $this->countConfiguredRuleRows('notification_species', $notificationId),
+            'declared_port_count' => $this->countConfiguredRuleRows('notification_port', $notificationId),
+        ];
+    }
+
+    private function countConfiguredRuleRows(string $table, int $notificationId): int
+    {
+        $sql = sprintf('SELECT COUNT(*) FROM %s WHERE notification_id = :notification_id', $table);
+        $stmt = $this->database->prepare($sql);
+        $stmt->bindValue(':notification_id', $notificationId, PDO::PARAM_INT);
+        $stmt->execute();
+        return (int)$stmt->fetchColumn();
     }
 
     protected function weightSignalFromStoredPercent(float $raw): array
