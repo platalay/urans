@@ -58,6 +58,7 @@ try {
 }
 
 $featureCatalog = require CONFIG_PATH . '/ml_feature_groups.php';
+$labelRuleCatalog = require CONFIG_PATH . '/ml_label_rules.php';
 $supportedCodes = array_flip($featureBuilder->supportedFeatureCodes());
 $featureGroups = [];
 $totalFeatureCount = 0;
@@ -382,6 +383,70 @@ include(SHARED_PATH . '/topbar.php');
 
                         <div id="featureCatalogContainer"></div>
 
+                        <div class="mt-4">
+                            <h6 class="font-weight-bold text-gray-800">Label Rule Selection</h6>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm mb-2">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:70px;">Use</th>
+                                            <th style="width:180px;">Rule</th>
+                                            <th>Description</th>
+                                            <th style="width:130px;">Risk Level</th>
+                                            <th style="width:300px;">Validation Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($labelRuleCatalog as $ruleCode => $ruleDefinition) { ?>
+                                            <?php
+                                            $ruleKey = (string)($ruleDefinition['key'] ?? strtolower(str_replace('-', '_', $ruleCode)));
+                                            $selectable = (bool)($ruleDefinition['selectable'] ?? true);
+                                            $required = (bool)($ruleDefinition['required'] ?? false);
+                                            $checked = (bool)($ruleDefinition['default_enabled'] ?? false);
+                                            ?>
+                                            <tr>
+                                                <td class="text-center align-middle">
+                                                    <input
+                                                        type="checkbox"
+                                                        class="label-rule-checkbox"
+                                                        id="labelRule_<?php echo h($ruleKey); ?>"
+                                                        value="<?php echo h($ruleCode); ?>"
+                                                        data-rule-key="<?php echo h($ruleKey); ?>"
+                                                        <?php echo $checked ? 'checked' : ''; ?>
+                                                        <?php echo (!$selectable || $required) ? 'disabled' : ''; ?>
+                                                    >
+                                                </td>
+                                                <td><code><?php echo h($ruleCode); ?></code></td>
+                                                <td><?php echo h((string)($ruleDefinition['description'] ?? '')); ?></td>
+                                                <td><?php echo h((string)($ruleDefinition['risk_level'] ?? '-')); ?></td>
+                                                <td class="small text-muted"><?php echo h((string)($ruleDefinition['status_note'] ?? '')); ?></td>
+                                            </tr>
+                                        <?php } ?>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div id="labelFeatureOverlapWarning" class="alert alert-warning small py-2 d-none"></div>
+
+                            <div class="form-row">
+                                <div class="form-group col-md-6">
+                                    <label for="missingWeightPolicy">Missing Weight Policy</label>
+                                    <select id="missingWeightPolicy" name="missing_weight_policy" class="form-control form-control-sm">
+                                        <option value="EXCLUDE_FROM_LABELLED_DATASET" selected>EXCLUDE_FROM_LABELLED_DATASET</option>
+                                        <option value="UNKNOWN">UNKNOWN</option>
+                                        <option value="ASSIGN_LOW">ASSIGN_LOW</option>
+                                    </select>
+                                </div>
+                                <div class="form-group col-md-6">
+                                    <label for="ambiguousWeightPolicy">Ambiguous Weight Policy</label>
+                                    <select id="ambiguousWeightPolicy" name="ambiguous_weight_policy" class="form-control form-control-sm">
+                                        <option value="EXCLUDE_FROM_LABELLED_DATASET" selected>EXCLUDE_FROM_LABELLED_DATASET</option>
+                                    </select>
+                                    <div class="small text-muted mt-1">Notification 11575 remains quarantined for manual review.</div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="mt-3">
                             <button type="button" id="prepareDatasetBtn" class="btn btn-info btn-lg font-weight-bold px-4">
                                 Prepare Dataset
@@ -574,6 +639,7 @@ $(function () {
     const predictNotificationUrl = <?php echo json_encode(url_for('/admin/models/predict_notification.php'), JSON_UNESCAPED_UNICODE); ?>;
 
     const featureGroups = <?php echo json_encode($featureGroups, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+    const labelRuleCatalog = <?php echo json_encode($labelRuleCatalog, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
     const initialActiveModel = <?php echo json_encode($activeModel, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
 
     const stepState = {
@@ -878,6 +944,40 @@ $(function () {
         $('#selectedFeatureCount').text(selectedFeatureCodes.length);
         $('#step1SelectedFeatures').text(selectedFeatureCodes.length);
         localStorage.setItem(LOCAL_FEATURE_KEY, JSON.stringify(selectedFeatureCodes));
+        updateLabelFeatureOverlapWarning();
+    }
+
+    function collectSelectedLabelRuleCodes() {
+        const codes = [];
+        $('.label-rule-checkbox:checked').each(function () {
+            codes.push(String($(this).val()));
+        });
+        return Array.from(new Set(codes));
+    }
+
+    function updateLabelFeatureOverlapWarning() {
+        const selectedRules = collectSelectedLabelRuleCodes();
+        const selectedFeatures = collectSelectedFeatures();
+        const featureSet = {};
+        selectedFeatures.forEach(function (code) { featureSet[code] = true; });
+        const warnings = [];
+
+        selectedRules.forEach(function (ruleCode) {
+            const definition = labelRuleCatalog[ruleCode] || {};
+            const overlaps = (definition.overlap_features || []).filter(function (featureCode) {
+                return featureSet[featureCode] === true;
+            });
+            if (overlaps.length) {
+                warnings.push(ruleCode + ': ' + overlaps.join(', '));
+            }
+        });
+
+        const panel = $('#labelFeatureOverlapWarning');
+        if (!warnings.length) {
+            panel.addClass('d-none').text('');
+            return;
+        }
+        panel.removeClass('d-none').text('Deterministic label/feature overlap warning: ' + warnings.join(' | '));
     }
 
     function bindFeatureEvents() {
@@ -937,6 +1037,8 @@ $(function () {
             syncGroupTogglesFromChildren();
             updateFeatureCounters();
         });
+
+        $('.label-rule-checkbox').off('change').on('change', updateLabelFeatureOverlapWarning);
     }
 
     function restoreExpandedGroupsFromStorage() {
@@ -1058,6 +1160,9 @@ $(function () {
             activity_types: [],
             selected_feature_groups: selectedGroupsFiltered,
             selected_feature_codes: selectedCodes,
+            label_rule_codes: collectSelectedLabelRuleCodes(),
+            missing_weight_policy: $('#missingWeightPolicy').val(),
+            ambiguous_weight_policy: $('#ambiguousWeightPolicy').val(),
             country_ids: []
         };
 
@@ -1810,6 +1915,22 @@ $(function () {
                 });
                 applyFeatureSelectionFromCodes(codes);
             }
+
+            if (summary.label_rules && typeof summary.label_rules === 'object') {
+                $('.label-rule-checkbox').each(function () {
+                    const key = String($(this).data('rule-key'));
+                    if (!$(this).prop('disabled')) {
+                        $(this).prop('checked', summary.label_rules[key] === true);
+                    }
+                });
+            }
+            if (summary.missing_weight_policy) {
+                $('#missingWeightPolicy').val(String(summary.missing_weight_policy));
+            }
+            if (summary.ambiguous_weight_policy) {
+                $('#ambiguousWeightPolicy').val(String(summary.ambiguous_weight_policy));
+            }
+            updateLabelFeatureOverlapWarning();
 
             const status = String(summary.status || '').toUpperCase();
             if (status === 'READY') {

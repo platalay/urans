@@ -55,6 +55,11 @@ class MLDatasetPackageService
             'selected_feature_requirements' => $normalized['selected_feature_requirements'],
             'completeness_feature_codes' => $normalized['completeness_feature_codes'],
             'required_feature_codes' => $normalized['required_feature_codes'],
+            'label_rules' => $normalized['label_rules'],
+            'label_rule_configuration_status' => 'CONFIGURED_NOT_APPLIED_TO_LABEL_EXECUTION',
+            'missing_weight_policy' => $normalized['missing_weight_policy'],
+            'ambiguous_weight_policy' => $normalized['ambiguous_weight_policy'],
+            'label_feature_overlap_warnings' => $normalized['label_feature_overlap_warnings'],
             'minimum_completeness' => $normalized['minimum_completeness'],
             'missing_policy' => $normalized['missing_policy'],
             'total_days' => count($normalized['days']),
@@ -73,9 +78,12 @@ class MLDatasetPackageService
             'trained_classes' => [],
             'missing_classes' => ['LOW', 'MEDIUM', 'HIGH'],
             'model_scope' => 'no_labeled_classes',
-            'warnings' => !empty($normalized['leakage_feature_codes'])
-                ? array_map(static fn(string $code): string => 'DATA_LEAKAGE_EXCLUDED:' . $code, $normalized['leakage_feature_codes'])
-                : [],
+            'warnings' => array_values(array_unique(array_merge(
+                !empty($normalized['leakage_feature_codes'])
+                    ? array_map(static fn(string $code): string => 'DATA_LEAKAGE_EXCLUDED:' . $code, $normalized['leakage_feature_codes'])
+                    : [],
+                $normalized['label_feature_overlap_warnings']
+            ))),
             'exclusion_breakdown' => $this->defaultExclusionBreakdown(),
             'label_debug_summary' => $this->defaultLabelDebugSummary(),
             'label_source_diagnostics' => $this->defaultLabelSourceDiagnostics(),
@@ -134,6 +142,11 @@ class MLDatasetPackageService
             'fallback_label' => null,
             'null_handling' => 'generated_label=NULL, exclusion_reason=LABEL_SOURCE_MISSING|LABEL_RULE_UNMATCHED',
             'label_version' => self::LABEL_VERSION,
+            'label_rules' => $normalized['label_rules'],
+            'label_rule_configuration_status' => 'CONFIGURED_NOT_APPLIED_TO_LABEL_EXECUTION',
+            'missing_weight_policy' => $normalized['missing_weight_policy'],
+            'ambiguous_weight_policy' => $normalized['ambiguous_weight_policy'],
+            'feature_overlap_warnings' => $normalized['label_feature_overlap_warnings'],
             'generated_at' => $now,
         ];
 
@@ -1217,6 +1230,10 @@ class MLDatasetPackageService
         }
 
         $days = $this->dateRangeDays($dateFrom, $dateTo);
+        $labelConfig = $this->normalizeLabelConfiguration(
+            $criteria,
+            array_values(array_unique(array_merge($featureCodes, $detectedLeakageCodes)))
+        );
 
         return [
             'dataset_source' => $datasetSource,
@@ -1231,11 +1248,87 @@ class MLDatasetPackageService
             'completeness_feature_codes' => array_values(array_unique($completenessFeatureCodes)),
             'required_feature_codes' => array_values(array_unique($requiredFeatureCodes)),
             'feature_definitions' => $featureDefinitions,
+            'label_rules' => $labelConfig['label_rules'],
+            'missing_weight_policy' => $labelConfig['missing_weight_policy'],
+            'ambiguous_weight_policy' => $labelConfig['ambiguous_weight_policy'],
+            'label_feature_overlap_warnings' => $labelConfig['overlap_warnings'],
             'minimum_completeness' => $minimumCompleteness,
             'missing_policy' => $missingPolicy,
             'days' => $days,
             'preview_limit' => (int)($criteria['preview_limit'] ?? 20),
             'leakage_feature_codes' => $detectedLeakageCodes,
+        ];
+    }
+
+    private function normalizeLabelConfiguration(array $criteria, array $featureCodes): array
+    {
+        $catalog = require CONFIG_PATH . '/ml_label_rules.php';
+        $selectedCodes = $criteria['label_rule_codes'] ?? null;
+        if ($selectedCodes === null) {
+            $selectedCodes = [];
+            foreach ($catalog as $code => $definition) {
+                if (!empty($definition['default_enabled'])) {
+                    $selectedCodes[] = $code;
+                }
+            }
+        }
+        if (!is_array($selectedCodes)) {
+            throw new InvalidArgumentException('ML_LABEL_RULE_SELECTION_INVALID');
+        }
+
+        $selectedSet = [];
+        foreach ($selectedCodes as $code) {
+            if (!is_scalar($code)) {
+                throw new InvalidArgumentException('ML_LABEL_RULE_SELECTION_INVALID');
+            }
+            $normalizedCode = strtoupper(trim((string)$code));
+            if ($normalizedCode === '' || !isset($catalog[$normalizedCode])) {
+                throw new InvalidArgumentException('ML_LABEL_RULE_UNKNOWN');
+            }
+            if (empty($catalog[$normalizedCode]['selectable'])) {
+                throw new InvalidArgumentException('ML_LABEL_RULE_NOT_SELECTABLE');
+            }
+            $selectedSet[$normalizedCode] = true;
+        }
+        $selectedSet['BASE'] = true;
+
+        $labelRules = [];
+        $overlapWarnings = [];
+        $featureSet = array_flip($featureCodes);
+        foreach ($catalog as $code => $definition) {
+            if (empty($definition['selectable'])) {
+                continue;
+            }
+            $enabled = isset($selectedSet[$code]);
+            $labelRules[(string)$definition['key']] = $enabled;
+            if (!$enabled) {
+                continue;
+            }
+            $overlaps = [];
+            foreach (($definition['overlap_features'] ?? []) as $featureCode) {
+                if (isset($featureSet[$featureCode])) {
+                    $overlaps[] = $featureCode;
+                }
+            }
+            if (!empty($overlaps)) {
+                $overlapWarnings[] = 'LABEL_FEATURE_OVERLAP:' . $code . ':' . implode('|', $overlaps);
+            }
+        }
+
+        $missingWeightPolicy = strtoupper(trim((string)($criteria['missing_weight_policy'] ?? 'EXCLUDE_FROM_LABELLED_DATASET')));
+        if (!in_array($missingWeightPolicy, ['EXCLUDE_FROM_LABELLED_DATASET', 'UNKNOWN', 'ASSIGN_LOW'], true)) {
+            throw new InvalidArgumentException('ML_MISSING_WEIGHT_POLICY_INVALID');
+        }
+        $ambiguousWeightPolicy = strtoupper(trim((string)($criteria['ambiguous_weight_policy'] ?? 'EXCLUDE_FROM_LABELLED_DATASET')));
+        if ($ambiguousWeightPolicy !== 'EXCLUDE_FROM_LABELLED_DATASET') {
+            throw new InvalidArgumentException('ML_AMBIGUOUS_WEIGHT_POLICY_INVALID');
+        }
+
+        return [
+            'label_rules' => $labelRules,
+            'missing_weight_policy' => $missingWeightPolicy,
+            'ambiguous_weight_policy' => $ambiguousWeightPolicy,
+            'overlap_warnings' => array_values(array_unique($overlapWarnings)),
         ];
     }
 
@@ -2079,6 +2172,11 @@ class MLDatasetPackageService
             'activity_types' => $manifest['activity_types'],
             'selected_feature_groups' => $manifest['selected_feature_groups'],
             'selected_feature_codes' => $manifest['selected_feature_codes'],
+            'label_rules' => $manifest['label_rules'] ?? null,
+            'label_rule_configuration_status' => $manifest['label_rule_configuration_status'] ?? null,
+            'missing_weight_policy' => $manifest['missing_weight_policy'] ?? null,
+            'ambiguous_weight_policy' => $manifest['ambiguous_weight_policy'] ?? null,
+            'label_feature_overlap_warnings' => $manifest['label_feature_overlap_warnings'] ?? [],
             'minimum_completeness' => $manifest['minimum_completeness'],
             'missing_policy' => $manifest['missing_policy'],
             'total_days' => (int)$manifest['total_days'],
