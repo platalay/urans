@@ -80,11 +80,11 @@ label_eval AS (
         ls.notification_id,
         CASE
             WHEN ls.severe_count > 0 THEN 'HIGH'
-            WHEN (CASE WHEN ls.raw_excess_percent IS NULL THEN NULL WHEN ABS(ls.raw_excess_percent) <= 1 THEN ls.raw_excess_percent * 100 ELSE ls.raw_excess_percent END) > 10 THEN 'HIGH'
-            WHEN (CASE WHEN ls.raw_excess_percent IS NULL THEN NULL WHEN ABS(ls.raw_excess_percent) <= 1 THEN ls.raw_excess_percent * 100 ELSE ls.raw_excess_percent END) > 5 THEN 'MEDIUM'
+            WHEN ls.raw_excess_percent > 10 THEN 'HIGH'
+            WHEN ls.raw_excess_percent > 5 THEN 'MEDIUM'
             WHEN ls.admin_warning_count > 0 THEN 'MEDIUM'
             WHEN ls.control_completed_count > 0
-              AND (CASE WHEN ls.raw_excess_percent IS NULL THEN NULL WHEN ABS(ls.raw_excess_percent) <= 1 THEN ls.raw_excess_percent * 100 ELSE ls.raw_excess_percent END) <= 5
+              AND ls.raw_excess_percent <= 5
               AND ls.severe_count = 0
               AND ls.admin_warning_count = 0
             THEN 'LOW'

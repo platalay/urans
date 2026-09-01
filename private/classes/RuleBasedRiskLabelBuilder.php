@@ -163,7 +163,7 @@ class RuleBasedRiskLabelBuilder
         ];
     }
 
-    private function fetchNotification(int $notificationId): ?array
+    protected function fetchNotification(int $notificationId): ?array
     {
         $sql = '
             SELECT
@@ -186,7 +186,7 @@ class RuleBasedRiskLabelBuilder
         return $row ?: null;
     }
 
-    private function fetchComplianceSignals(int $notificationId, string $notificationDate, string $assessmentDateTime): array
+    protected function fetchComplianceSignals(int $notificationId, string $notificationDate, string $assessmentDateTime): array
     {
         $windowEnd = $this->resolveWindowEndDate($notificationDate, $assessmentDateTime);
         if ($notificationDate === '' || $windowEnd === '') {
@@ -245,7 +245,7 @@ class RuleBasedRiskLabelBuilder
         ];
     }
 
-    private function fetchControlSignal(int $notificationId, string $notificationDate, string $assessmentDateTime): array
+    protected function fetchControlSignal(int $notificationId, string $notificationDate, string $assessmentDateTime): array
     {
         $windowEnd = $this->resolveWindowEndDate($notificationDate, $assessmentDateTime);
         if ($notificationDate === '' || $windowEnd === '') {
@@ -279,7 +279,7 @@ class RuleBasedRiskLabelBuilder
         ];
     }
 
-    private function fetchWeightSignal(int $notificationId, string $notificationDate, string $assessmentDateTime): array
+    protected function fetchWeightSignal(int $notificationId, string $notificationDate, string $assessmentDateTime): array
     {
         $windowEnd = $this->resolveWindowEndDate($notificationDate, $assessmentDateTime);
         if ($notificationDate === '' || $windowEnd === '') {
@@ -329,14 +329,16 @@ class RuleBasedRiskLabelBuilder
             ];
         }
 
-        $unitHint = abs($raw) <= 1.0 ? 'ratio_0_to_1' : 'percent';
-        $normalized = $unitHint === 'ratio_0_to_1' ? $raw * 100.0 : $raw;
+        return $this->weightSignalFromStoredPercent($raw);
+    }
 
+    protected function weightSignalFromStoredPercent(float $raw): array
+    {
         return [
             'has_source' => true,
             'raw_value' => $raw,
-            'normalized_value' => $normalized,
-            'unit_hint' => $unitHint,
+            'normalized_value' => $raw,
+            'unit_hint' => 'percent',
         ];
     }
 

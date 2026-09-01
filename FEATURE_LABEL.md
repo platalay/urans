@@ -941,10 +941,7 @@ feature_label_export AS (
             ) > 0 THEN 'HIGH'
 
             WHEN (
-                SELECT CASE
-                           WHEN ABS(npw.excess_percent) <= 1 THEN ABS(npw.excess_percent) * 100
-                           ELSE ABS(npw.excess_percent)
-                       END
+                SELECT npw.excess_percent
                 FROM notification_preliminary_weight npw
                 WHERE npw.notification_id = b.notification_id
                   AND npw.assessment_date >= b.notification_date
@@ -955,10 +952,7 @@ feature_label_export AS (
             ) > 10 THEN 'HIGH'
 
             WHEN (
-                SELECT CASE
-                           WHEN ABS(npw.excess_percent) <= 1 THEN ABS(npw.excess_percent) * 100
-                           ELSE ABS(npw.excess_percent)
-                       END
+                SELECT npw.excess_percent
                 FROM notification_preliminary_weight npw
                 WHERE npw.notification_id = b.notification_id
                   AND npw.assessment_date >= b.notification_date
@@ -996,10 +990,7 @@ feature_label_export AS (
                       AND UPPER(COALESCE(tc.control_status, '')) IN ('COMPLETED', 'COMPLIANT', 'CLOSED')
                 ) > 0
                 AND COALESCE((
-                    SELECT CASE
-                               WHEN ABS(npw.excess_percent) <= 1 THEN ABS(npw.excess_percent) * 100
-                               ELSE ABS(npw.excess_percent)
-                           END
+                    SELECT npw.excess_percent
                     FROM notification_preliminary_weight npw
                     WHERE npw.notification_id = b.notification_id
                       AND npw.assessment_date >= b.notification_date

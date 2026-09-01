@@ -73,11 +73,7 @@ WITH base AS (
 ), sig AS (
   SELECT b.notification_id,
     (
-      SELECT CASE
-        WHEN npw.excess_percent IS NULL THEN NULL
-        WHEN ABS(npw.excess_percent) <= 1 THEN npw.excess_percent * 100
-        ELSE npw.excess_percent
-      END
+      SELECT npw.excess_percent
       FROM notification_preliminary_weight npw
       WHERE npw.notification_id = b.notification_id
         AND npw.assessment_date >= b.notification_date
