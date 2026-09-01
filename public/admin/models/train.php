@@ -1132,8 +1132,7 @@ $(function () {
             url: createRunUrl,
             method: 'POST',
             dataType: 'json',
-            data: payload,
-            traditional: true
+            data: payload
         }).done(function (response) {
             if (!response || !response.success || !response.data || !response.data.summary) {
                 setStep(1, 'FAILED');

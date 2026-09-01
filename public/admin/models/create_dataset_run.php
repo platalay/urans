@@ -43,6 +43,10 @@ $criteria = [
     'preview_limit' => $_POST['preview_limit'] ?? 20,
 ];
 
+if (array_key_exists('selected_feature_codes', $_POST)) {
+    $criteria['selected_feature_codes'] = $_POST['selected_feature_codes'];
+}
+
 try {
     $result = $service->createRun($criteria, (int)($session->user_id ?? 0));
 

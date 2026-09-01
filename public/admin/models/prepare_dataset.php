@@ -62,6 +62,8 @@ $previewLimit = (int)($_POST['preview_limit'] ?? 20);
 $countryIds = $_POST['country_ids'] ?? [];
 $activityTypes = $_POST['activity_types'] ?? [];
 $selectedGroups = $_POST['selected_feature_groups'] ?? [];
+$hasSelectedFeatureCodes = array_key_exists('selected_feature_codes', $_POST);
+$selectedFeatureCodes = $hasSelectedFeatureCodes ? $_POST['selected_feature_codes'] : null;
 
 $allowedDatasetSources = ['notification_records', 'inspection_history', 'combined_dataset'];
 $allowedMissingPolicies = ['KEEP_NULL', 'DROP_INCOMPLETE_ROW', 'ZERO_FOR_COUNT_FLAG'];
@@ -123,18 +125,7 @@ foreach ($selectedGroups as $groupKey) {
 }
 $normalizedGroups = array_values(array_unique($normalizedGroups));
 
-if (empty($normalizedGroups)) {
-    $message = ml_feature_selection_required_message();
-    ml_prepare_dataset_respond([
-        'success' => false,
-        'message' => $message,
-        'error' => $message,
-    ], 422);
-}
-
-$selectedFeatureCodes = $featureBuilder->expandFeatureGroups($normalizedGroups);
-
-if (empty($selectedFeatureCodes)) {
+if (!$hasSelectedFeatureCodes && empty($normalizedGroups)) {
     $message = ml_feature_selection_required_message();
     ml_prepare_dataset_respond([
         'success' => false,
@@ -144,7 +135,7 @@ if (empty($selectedFeatureCodes)) {
 }
 
 try {
-    $result = $datasetService->prepare([
+    $criteria = [
         'dataset_source' => $datasetSource,
         'date_from' => $dateFrom,
         'date_to' => $dateTo,
@@ -154,7 +145,12 @@ try {
         'minimum_completeness' => $minimumCompleteness,
         'missing_policy' => in_array($missingPolicy, $allowedMissingPolicies, true) ? $missingPolicy : 'KEEP_NULL',
         'preview_limit' => max(1, min(20, $previewLimit)),
-    ]);
+    ];
+    if ($hasSelectedFeatureCodes) {
+        $criteria['selected_feature_codes'] = $selectedFeatureCodes;
+    }
+
+    $result = $datasetService->prepare($criteria);
 
     if (empty($result['summary']['total_notifications'])) {
         ml_prepare_dataset_respond([
@@ -170,12 +166,18 @@ try {
         'data' => $result,
     ]);
 } catch (Throwable $exception) {
-    if ($exception instanceof InvalidArgumentException && $exception->getMessage() === 'ML_FEATURE_SELECTION_REQUIRED') {
+    if ($exception instanceof InvalidArgumentException && in_array($exception->getMessage(), [
+        'ML_FEATURE_SELECTION_REQUIRED',
+        'ML_FEATURE_SELECTION_INVALID',
+        'ML_FEATURE_CODE_UNKNOWN',
+        'ML_FEATURE_CODE_UNAVAILABLE',
+    ], true)) {
         $message = ml_feature_selection_required_message();
         ml_prepare_dataset_respond([
             'success' => false,
             'message' => $message,
             'error' => $message,
+            'error_code' => $exception->getMessage(),
         ], 422);
     }
 

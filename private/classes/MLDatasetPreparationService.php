@@ -33,7 +33,10 @@ class MLDatasetPreparationService
             $previewLimit = 20;
         }
 
-        $featureCodes = $this->featureBuilder->expandFeatureGroups($selectedFeatureGroups);
+        $featureCodes = array_key_exists('selected_feature_codes', $criteria)
+            ? $this->validateExplicitFeatureCodes($criteria['selected_feature_codes'])
+            : $this->featureBuilder->expandFeatureGroups($selectedFeatureGroups);
+        $featureCodes = array_values(array_diff($featureCodes, $this->featureBuilder->labelLeakageFeatureCodes()));
         if (empty($featureCodes)) {
             throw new InvalidArgumentException('ML_FEATURE_SELECTION_REQUIRED');
         }
@@ -165,6 +168,52 @@ class MLDatasetPreparationService
             'warnings' => array_values(array_unique($warnings)),
             'dataset_source' => $datasetSource,
         ];
+    }
+
+    private function validateExplicitFeatureCodes($values): array
+    {
+        if (!is_array($values)) {
+            throw new InvalidArgumentException('ML_FEATURE_SELECTION_INVALID');
+        }
+
+        $requestedCodes = [];
+        foreach ($values as $value) {
+            if (!is_scalar($value)) {
+                throw new InvalidArgumentException('ML_FEATURE_SELECTION_INVALID');
+            }
+            $code = trim((string)$value);
+            if ($code !== '') {
+                $requestedCodes[] = $code;
+            }
+        }
+        $requestedCodes = array_values(array_unique($requestedCodes));
+
+        if (empty($requestedCodes)) {
+            throw new InvalidArgumentException('ML_FEATURE_SELECTION_REQUIRED');
+        }
+
+        $supportedCodes = array_flip($this->featureBuilder->supportedFeatureCodes());
+        foreach ($requestedCodes as $code) {
+            if (!isset($supportedCodes[$code])) {
+                throw new InvalidArgumentException('ML_FEATURE_CODE_UNKNOWN');
+            }
+        }
+
+        $definitionsByCode = [];
+        foreach ($this->featureBuilder->describeFeatures($requestedCodes) as $definition) {
+            $definitionsByCode[(string)($definition['code'] ?? '')] = $definition;
+        }
+        foreach ($requestedCodes as $code) {
+            $definition = $definitionsByCode[$code] ?? null;
+            if ($definition === null) {
+                throw new InvalidArgumentException('ML_FEATURE_CODE_UNKNOWN');
+            }
+            if (empty($definition['is_active']) || trim((string)($definition['unavailable_reason'] ?? '')) !== '') {
+                throw new InvalidArgumentException('ML_FEATURE_CODE_UNAVAILABLE');
+            }
+        }
+
+        return $requestedCodes;
     }
 
     private function fetchCandidateNotificationIds(string $dateFrom, string $dateTo, array $countryIds, array $activityTypes): array

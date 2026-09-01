@@ -30,6 +30,16 @@ class NotificationFeatureBuilder
         return count($this->featureIndex);
     }
 
+    public function labelLeakageFeatureCodes(): array
+    {
+        return [
+            'excess_percent',
+            'excess_weight_kg',
+            'weight_excess_over_5_flag',
+            'weight_excess_over_10_flag',
+        ];
+    }
+
     public function expandFeatureGroups(array $selectedGroups): array
     {
         $selectedGroups = array_values(array_unique(array_filter(array_map('strval', $selectedGroups))));
@@ -65,10 +75,11 @@ class NotificationFeatureBuilder
                 'label_key' => $this->featureIndex[$code]['label_key'],
                 'type' => $this->featureIndex[$code]['type'],
                 'group' => $this->featureIndex[$code]['group'],
-                    'is_active' => $this->featureIndex[$code]['is_active'],
-                    'participates_in_completeness' => $this->featureIndex[$code]['participates_in_completeness'],
-                    'required_for_training' => $this->featureIndex[$code]['required_for_training'],
-                    'nullable' => $this->featureIndex[$code]['nullable'],
+                'is_active' => $this->featureIndex[$code]['is_active'],
+                'unavailable_reason' => $this->featureIndex[$code]['unavailable_reason'],
+                'participates_in_completeness' => $this->featureIndex[$code]['participates_in_completeness'],
+                'required_for_training' => $this->featureIndex[$code]['required_for_training'],
+                'nullable' => $this->featureIndex[$code]['nullable'],
             ];
         }
 
@@ -155,6 +166,7 @@ class NotificationFeatureBuilder
                     'label_key' => (string)($feature['label_key'] ?? $code),
                     'type' => (string)($feature['type'] ?? 'count'),
                     'is_active' => ((int)($feature['is_active'] ?? 1) === 1),
+                    'unavailable_reason' => trim((string)($feature['unavailable_reason'] ?? '')),
                     'participates_in_completeness' => ((int)($feature['participates_in_completeness'] ?? 0) === 1),
                     'required_for_training' => ((int)($feature['required_for_training'] ?? 0) === 1),
                     'nullable' => isset($feature['nullable']) ? ((int)$feature['nullable'] === 1) : ((int)($feature['required_for_training'] ?? 0) !== 1),

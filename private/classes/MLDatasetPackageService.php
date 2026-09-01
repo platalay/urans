@@ -1147,8 +1147,12 @@ class MLDatasetPackageService
             }
         }
 
-        $featureCodes = $this->featureBuilder->expandFeatureGroups($selectedGroups);
-        $leakageCodes = $this->labelLeakageFeatureCodes();
+        // Explicit feature codes are authoritative. Group expansion is retained only for legacy callers
+        // that do not supply the selected_feature_codes field at all.
+        $featureCodes = array_key_exists('selected_feature_codes', $criteria)
+            ? $this->validateExplicitFeatureCodes($criteria['selected_feature_codes'])
+            : $this->featureBuilder->expandFeatureGroups($selectedGroups);
+        $leakageCodes = $this->featureBuilder->labelLeakageFeatureCodes();
         $detectedLeakageCodes = array_values(array_intersect($featureCodes, $leakageCodes));
         if (!empty($detectedLeakageCodes)) {
             $featureCodes = array_values(array_diff($featureCodes, $detectedLeakageCodes));
@@ -1844,14 +1848,52 @@ class MLDatasetPackageService
         return array_values(array_unique($normalized));
     }
 
-    private function labelLeakageFeatureCodes(): array
+    private function validateExplicitFeatureCodes($values): array
     {
-        return [
-            'excess_percent',
-            'excess_weight_kg',
-            'weight_excess_over_5_flag',
-            'weight_excess_over_10_flag',
-        ];
+        if (!is_array($values)) {
+            throw new InvalidArgumentException('ML_FEATURE_SELECTION_INVALID');
+        }
+
+        $requestedCodes = [];
+        foreach ($values as $value) {
+            if (!is_scalar($value)) {
+                throw new InvalidArgumentException('ML_FEATURE_SELECTION_INVALID');
+            }
+
+            $code = trim((string)$value);
+            if ($code !== '') {
+                $requestedCodes[] = $code;
+            }
+        }
+        $requestedCodes = array_values(array_unique($requestedCodes));
+
+        if (empty($requestedCodes)) {
+            throw new InvalidArgumentException('ML_FEATURE_SELECTION_REQUIRED');
+        }
+
+        $supportedCodes = array_flip($this->featureBuilder->supportedFeatureCodes());
+        foreach ($requestedCodes as $code) {
+            if (!isset($supportedCodes[$code])) {
+                throw new InvalidArgumentException('ML_FEATURE_CODE_UNKNOWN');
+            }
+        }
+
+        $definitionsByCode = [];
+        foreach ($this->featureBuilder->describeFeatures($requestedCodes) as $definition) {
+            $definitionsByCode[(string)($definition['code'] ?? '')] = $definition;
+        }
+
+        foreach ($requestedCodes as $code) {
+            $definition = $definitionsByCode[$code] ?? null;
+            if ($definition === null) {
+                throw new InvalidArgumentException('ML_FEATURE_CODE_UNKNOWN');
+            }
+            if (empty($definition['is_active']) || trim((string)($definition['unavailable_reason'] ?? '')) !== '') {
+                throw new InvalidArgumentException('ML_FEATURE_CODE_UNAVAILABLE');
+            }
+        }
+
+        return $requestedCodes;
     }
 
     private function dateRangeDays(string $dateFrom, string $dateTo): array
