@@ -37,23 +37,7 @@ class MLLabelDefinitionResolver
                 throw new InvalidArgumentException('DUPLICATE_RULE_REFERENCE');
             }
             $seenRuleReferences[$ruleReference] = true;
-
-            $rule = $this->ruleDefinitions[$ruleReference] ?? null;
-            if ($rule === null) {
-                throw new InvalidArgumentException('UNKNOWN_RULE_REFERENCE');
-            }
-            $this->assertRuleKeyMatches($ruleReference, $rule);
-            if (($rule['status'] ?? '') !== 'VALIDATED') {
-                throw new InvalidArgumentException('RULE_STATUS_NOT_VALIDATED');
-            }
-
-            $resolvedRules[] = [
-                'rule_code' => $rule['rule_code'] ?? null,
-                'rule_version' => $rule['rule_version'] ?? null,
-                'parameters' => $rule['parameters'] ?? [],
-                'output_mapping' => $rule['output_mapping'] ?? [],
-                'escalation_semantics' => $rule['escalation_semantics'] ?? null,
-            ];
+            $resolvedRules[] = $this->resolveRule($ruleReference);
         }
 
         $snapshot = [
@@ -90,6 +74,42 @@ class MLLabelDefinitionResolver
     public function canonicalHash(string $definitionReference): string
     {
         return hash('sha256', $this->canonicalSerialize($definitionReference));
+    }
+
+    public function resolveRule(string $ruleReference): array
+    {
+        $ruleReference = $this->assertVersionedReference($ruleReference, 'RULE_REFERENCE');
+        $rule = $this->ruleDefinitions[$ruleReference] ?? null;
+        if ($rule === null) {
+            throw new InvalidArgumentException('UNKNOWN_RULE_REFERENCE');
+        }
+        $this->assertRuleKeyMatches($ruleReference, $rule);
+        if (($rule['status'] ?? '') !== 'VALIDATED') {
+            throw new InvalidArgumentException('RULE_STATUS_NOT_VALIDATED');
+        }
+
+        return [
+            'rule_code' => $rule['rule_code'] ?? null,
+            'rule_version' => $rule['rule_version'] ?? null,
+            'parameters' => $rule['parameters'] ?? [],
+            'output_mapping' => $rule['output_mapping'] ?? [],
+            'escalation_semantics' => $rule['escalation_semantics'] ?? null,
+        ];
+    }
+
+    public function canonicalSerializeRule(string $ruleReference): string
+    {
+        $payload = $this->canonicalizeValue($this->resolveRule($ruleReference));
+        $encoded = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($encoded === false) {
+            throw new RuntimeException('CANONICAL_SERIALIZATION_FAILED');
+        }
+        return $encoded;
+    }
+
+    public function canonicalHashRule(string $ruleReference): string
+    {
+        return hash('sha256', $this->canonicalSerializeRule($ruleReference));
     }
 
     private function canonicalizeValue($value)
