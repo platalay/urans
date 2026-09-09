@@ -17,17 +17,44 @@ class MLDatasetPackageService
     private PDO $database;
     private NotificationFeatureBuilder $featureBuilder;
     private RuleBasedRiskLabelBuilder $labelBuilder;
+    private ?MLLabelDefinitionResolver $labelDefinitionResolver = null;
+    private ?MLLabelDefinitionEvaluator $labelDefinitionEvaluator = null;
 
-    public function __construct(PDO $database, ?NotificationFeatureBuilder $featureBuilder = null, ?RuleBasedRiskLabelBuilder $labelBuilder = null)
+    public function __construct(
+        PDO $database,
+        ?NotificationFeatureBuilder $featureBuilder = null,
+        ?RuleBasedRiskLabelBuilder $labelBuilder = null,
+        ?MLLabelDefinitionResolver $labelDefinitionResolver = null,
+        ?MLLabelDefinitionEvaluator $labelDefinitionEvaluator = null
+    )
     {
         $this->database = $database;
         $this->featureBuilder = $featureBuilder ?? new NotificationFeatureBuilder($database);
         $this->labelBuilder = $labelBuilder ?? new RuleBasedRiskLabelBuilder($database);
+        $this->labelDefinitionResolver = $labelDefinitionResolver;
+        $this->labelDefinitionEvaluator = $labelDefinitionEvaluator;
     }
 
     public function createRun(array $criteria, int $createdBy): array
     {
         $normalized = $this->normalizeCriteria($criteria);
+        $shadowParityEnabled = (bool)($normalized['shadow_parity_enabled'] ?? false);
+        $shadowDefinitionRef = (string)($normalized['shadow_definition_ref'] ?? 'LD-RISK-001:v1.0');
+        $shadowDefinition = null;
+        $shadowDefinitionHash = null;
+        $shadowDefinitionSnapshot = null;
+
+        if ($shadowParityEnabled) {
+            try {
+                $shadowDefinition = $this->labelDefinitionResolver()->resolve($shadowDefinitionRef);
+                $shadowDefinitionSnapshot = $this->labelDefinitionResolver()->canonicalSerialize($shadowDefinitionRef);
+                $shadowDefinitionHash = $this->labelDefinitionResolver()->canonicalHash($shadowDefinitionRef);
+            } catch (Throwable $exception) {
+                $shadowDefinition = null;
+                $shadowDefinitionSnapshot = null;
+                $shadowDefinitionHash = null;
+            }
+        }
         $this->ensureStorageDirectories();
 
         $runId = $this->generateRunId();
@@ -40,6 +67,7 @@ class MLDatasetPackageService
         $this->createDirectory($tmpRunDir);
 
         $now = gmdate('c');
+        $labelDefinitionHash = $this->labelDefinitionHash($normalized);
 
         $manifest = [
             'dataset_run_id' => $runId,
@@ -61,6 +89,14 @@ class MLDatasetPackageService
             'missing_weight_policy' => $normalized['missing_weight_policy'],
             'ambiguous_weight_policy' => $normalized['ambiguous_weight_policy'],
             'label_feature_overlap_warnings' => $normalized['label_feature_overlap_warnings'],
+            'shadow_parity_enabled' => $shadowParityEnabled,
+            'shadow_definition_ref' => $shadowParityEnabled ? $shadowDefinitionRef : null,
+            'shadow_definition_hash' => $shadowDefinitionHash,
+            'shadow_definition_snapshot' => $shadowDefinitionSnapshot,
+            'shadow_parity_status' => $shadowParityEnabled ? 'NOT_STARTED' : 'DISABLED',
+            'shadow_match_count' => 0,
+            'shadow_mismatch_count' => 0,
+            'shadow_error_count' => 0,
             'minimum_completeness' => $normalized['minimum_completeness'],
             'missing_policy' => $normalized['missing_policy'],
             'total_days' => count($normalized['days']),
@@ -103,6 +139,8 @@ class MLDatasetPackageService
             'exclusion_report_file' => 'exclusion_report.csv',
             'feature_file' => 'features.json',
             'label_file' => 'label.json',
+            'label_audit_file' => 'label_audit.csv',
+            'label_definition_hash' => $labelDefinitionHash,
             'days' => $normalized['days'],
             'preview_limit' => max(1, min(20, (int)$normalized['preview_limit'])),
         ];
@@ -143,6 +181,7 @@ class MLDatasetPackageService
             'fallback_label' => null,
             'null_handling' => 'generated_label=NULL, exclusion_reason=LABEL_SOURCE_MISSING|LABEL_RULE_UNMATCHED',
             'label_version' => self::LABEL_VERSION,
+            'label_definition_hash' => $labelDefinitionHash,
             'label_rules' => $normalized['label_rules'],
             'label_rule_configuration_status' => 'CONFIGURED_AND_APPLIED_TO_LABEL_EXECUTION',
             'label_rule_configuration_fallback' => 'NEW_RUNS_WITHOUT_LABEL_RULE_CODES_USE_STEP_15_DEFAULTS; OLD_MANIFESTS_RETAIN_LEGACY_LABEL_EXECUTION',
@@ -154,6 +193,7 @@ class MLDatasetPackageService
 
         $this->writeCsvRow($runDir . DIRECTORY_SEPARATOR . 'dataset.csv.part', $this->csvHeader($manifest), true);
         $this->writeCsvRow($runDir . DIRECTORY_SEPARATOR . 'exclusion_report.csv.part', $this->exclusionCsvHeader(), true);
+        $this->writeCsvRow($runDir . DIRECTORY_SEPARATOR . 'label_audit.csv.part', $this->labelAuditCsvHeader(), true);
         $this->writeJson($runDir . DIRECTORY_SEPARATOR . 'manifest.json.part', $manifest);
         $this->writeJson($runDir . DIRECTORY_SEPARATOR . 'features.json.part', $featuresMetadata);
         $this->writeJson($runDir . DIRECTORY_SEPARATOR . 'label.json.part', $labelMetadata);
@@ -189,9 +229,10 @@ class MLDatasetPackageService
 
         $readyDayPath = $this->dayReadyFilePath($runId, $processDate);
         $readyExclusionPath = $this->dayExclusionReadyFilePath($runId, $processDate);
+        $readyLabelAuditPath = $this->dayLabelAuditReadyFilePath($runId, $processDate);
         $summaryPath = $this->daySummaryPath($runId, $processDate);
 
-        if (is_file($readyDayPath) && is_file($readyExclusionPath) && is_file($summaryPath)) {
+        if (is_file($readyDayPath) && is_file($readyExclusionPath) && is_file($readyLabelAuditPath) && is_file($summaryPath)) {
             $aggregate = $this->rebuildAggregate($manifest, $runId);
             $manifest = $this->applyAggregateToManifest($manifest, $aggregate);
             $manifest['status'] = self::STATUS_PREPARING;
@@ -231,11 +272,17 @@ class MLDatasetPackageService
             if (is_file($readyExclusionPath)) {
                 @unlink($readyExclusionPath);
             }
+            if (is_file($readyLabelAuditPath)) {
+                @unlink($readyLabelAuditPath);
+            }
             if (!@rename($dayPartPath, $readyDayPath)) {
                 throw new RuntimeException('DAY_FILE_FINALIZE_FAILED');
             }
             if (!@rename($dayExclusionPartPath, $readyExclusionPath)) {
                 throw new RuntimeException('DAY_EXCLUSION_FILE_FINALIZE_FAILED');
+            }
+            if (!@rename($this->dayLabelAuditPartFilePath($runId, $processDate), $readyLabelAuditPath)) {
+                throw new RuntimeException('DAY_LABEL_AUDIT_FILE_FINALIZE_FAILED');
             }
 
             $this->writeJson($summaryPath, $daySummary);
@@ -283,9 +330,19 @@ class MLDatasetPackageService
         $runDir = $this->runDatasetDir($runId);
         $datasetPartPath = $runDir . DIRECTORY_SEPARATOR . 'dataset.csv.part';
         $exclusionPartPath = $runDir . DIRECTORY_SEPARATOR . 'exclusion_report.csv.part';
+        $labelAuditPartPath = $runDir . DIRECTORY_SEPARATOR . 'label_audit.csv.part';
 
         $this->mergeDailyFiles($runId, $manifest, $datasetPartPath);
         $this->mergeDailyExclusionFiles($runId, $manifest, $exclusionPartPath);
+        $this->mergeDailyLabelAuditFiles($runId, $manifest, $labelAuditPartPath);
+        if (!empty($manifest['shadow_parity_enabled'])) {
+            try {
+                $this->mergeDailyShadowParityArtifacts($runId, $manifest);
+            } catch (Throwable $exception) {
+                $manifest['shadow_error_count'] = (int)($manifest['shadow_error_count'] ?? 0) + 1;
+                $manifest['shadow_parity_status'] = 'SHADOW_ERROR';
+            }
+        }
 
         $now = gmdate('c');
         $distinctClassCount = $this->countDistinctLabelClasses($manifest['label_distribution'] ?? []);
@@ -443,6 +500,7 @@ class MLDatasetPackageService
             'manifest.json',
             'features.json',
             'label.json',
+            'label_audit.csv',
             'preparation.log',
         ];
 
@@ -473,6 +531,61 @@ class MLDatasetPackageService
         ];
     }
 
+    public function readLabelAudit(string $runId, ?string $label = null, int $page = 1, int $pageSize = 25, ?int $notificationId = null): array
+    {
+        $this->assertValidRunId($runId);
+        $manifest = $this->loadManifest($runId);
+        $auditPath = $this->runDatasetDir($runId) . DIRECTORY_SEPARATOR . 'label_audit.csv';
+        if (!is_file($auditPath)) {
+            return ['available' => false, 'rows' => [], 'total_rows' => 0, 'page' => 1, 'page_size' => 0];
+        }
+
+        $label = strtoupper(trim((string)$label));
+        if ($label !== '' && !in_array($label, ['LOW', 'MEDIUM', 'HIGH'], true)) {
+            throw new InvalidArgumentException('LABEL_AUDIT_LABEL_INVALID');
+        }
+        $page = max(1, $page);
+        $pageSize = max(1, min(100, $pageSize));
+        $handle = @fopen($auditPath, 'rb');
+        if ($handle === false) {
+            throw new RuntimeException('LABEL_AUDIT_READ_FAILED');
+        }
+        $header = fgetcsv($handle);
+        if (!is_array($header)) {
+            fclose($handle);
+            throw new RuntimeException('LABEL_AUDIT_INVALID');
+        }
+
+        $matches = [];
+        while (($csvRow = fgetcsv($handle)) !== false) {
+            $row = [];
+            foreach ($header as $index => $column) {
+                $row[$column] = $csvRow[$index] ?? '';
+            }
+            if (($label !== '' && strtoupper((string)($row['final_label'] ?? '')) !== $label)
+                || ($notificationId !== null && (int)($row['notification_id'] ?? 0) !== $notificationId)) {
+                continue;
+            }
+            foreach (['triggered_rules', 'rule_severities', 'rule_evidence'] as $jsonField) {
+                $decoded = json_decode((string)($row[$jsonField] ?? ''), true);
+                $row[$jsonField] = is_array($decoded) ? $decoded : [];
+            }
+            $matches[] = $row;
+        }
+        fclose($handle);
+
+        $offset = ($page - 1) * $pageSize;
+        return [
+            'available' => true,
+            'dataset_run_id' => $runId,
+            'label_definition_hash' => $manifest['label_definition_hash'] ?? null,
+            'rows' => array_slice($matches, $offset, $pageSize),
+            'total_rows' => count($matches),
+            'page' => $page,
+            'page_size' => $pageSize,
+        ];
+    }
+
     private function processDayRows(string $dayPartPath, array $notificationIds, array $manifest): array
     {
         $header = $this->csvHeader($manifest);
@@ -487,6 +600,7 @@ class MLDatasetPackageService
         }
 
         $dayExclusionPartPath = str_replace('.csv.part', '.exclusion.csv.part', $dayPartPath);
+        $dayLabelAuditPartPath = str_replace('.csv.part', '.label_audit.csv.part', $dayPartPath);
         $exclusionHandle = @fopen($dayExclusionPartPath, 'wb');
         if ($exclusionHandle === false) {
             fclose($handle);
@@ -497,6 +611,19 @@ class MLDatasetPackageService
             fclose($handle);
             fclose($exclusionHandle);
             throw new RuntimeException('DAY_EXCLUSION_HEADER_WRITE_FAILED');
+        }
+
+        $labelAuditHandle = @fopen($dayLabelAuditPartPath, 'wb');
+        if ($labelAuditHandle === false) {
+            fclose($handle);
+            fclose($exclusionHandle);
+            throw new RuntimeException('DAY_LABEL_AUDIT_FILE_CREATE_FAILED');
+        }
+        if (fputcsv($labelAuditHandle, $this->labelAuditCsvHeader()) === false) {
+            fclose($handle);
+            fclose($exclusionHandle);
+            fclose($labelAuditHandle);
+            throw new RuntimeException('DAY_LABEL_AUDIT_HEADER_WRITE_FAILED');
         }
 
         $featureCodes = $manifest['selected_feature_codes'];
@@ -528,7 +655,23 @@ class MLDatasetPackageService
             'label_debug_summary' => $this->defaultLabelDebugSummary(),
             'label_source_diagnostics' => $this->defaultLabelSourceDiagnostics(),
             'label_coverage_summary' => $this->defaultLabelCoverageSummary(),
+            'shadow_match_count' => 0,
+            'shadow_mismatch_count' => 0,
+            'shadow_error_count' => 0,
+            'shadow_parity_rows' => [],
         ];
+
+        $shadowDefinition = null;
+        $shadowDefinitionHash = null;
+        $shadowDefinitionError = null;
+        if (!empty($manifest['shadow_parity_enabled'])) {
+            try {
+                $shadowDefinition = $this->resolveShadowDefinition($manifest);
+                $shadowDefinitionHash = (string)($manifest['shadow_definition_hash'] ?? '');
+            } catch (Throwable $exception) {
+                $shadowDefinitionError = $exception->getMessage();
+            }
+        }
 
         $minimumCompleteness = (float)$manifest['minimum_completeness'];
         $missingPolicy = (string)$manifest['missing_policy'];
@@ -542,6 +685,49 @@ class MLDatasetPackageService
                 isset($manifest['missing_weight_policy']) ? (string)$manifest['missing_weight_policy'] : null,
                 isset($manifest['ambiguous_weight_policy']) ? (string)$manifest['ambiguous_weight_policy'] : null
             );
+
+            $labelValueRaw = $labelRow['label_value'] ?? null;
+            $labelValue = is_string($labelValueRaw) ? strtoupper(trim($labelValueRaw)) : '';
+            $rawSourceValue = $labelRow['raw_label_source_value'] ?? null;
+            $normalizedSourceValue = $labelRow['normalized_source_value'] ?? null;
+
+            if (!empty($manifest['shadow_parity_enabled'])) {
+                $shadowResult = null;
+                $shadowParityStatus = 'SHADOW_ERROR';
+                $shadowError = $shadowDefinitionError;
+                if ($shadowDefinition !== null) {
+                    try {
+                    $shadowInput = [
+                        'weight_row_count' => (int)($labelRow['label_source_found'] ?? 0),
+                        'excess_percent' => $normalizedSourceValue ?? $rawSourceValue,
+                    ];
+                    $shadowResult = $this->labelDefinitionEvaluator()->evaluate($shadowDefinition, $shadowInput);
+                    $shadowParityStatus = $this->compareShadowResult($labelRow, $shadowResult);
+                    } catch (Throwable $exception) {
+                        $shadowError = $exception->getMessage();
+                    }
+                }
+                $summary['shadow_match_count'] = (int)($summary['shadow_match_count'] ?? 0) + ($shadowParityStatus === 'MATCH' ? 1 : 0);
+                $summary['shadow_mismatch_count'] = (int)($summary['shadow_mismatch_count'] ?? 0) + ($shadowParityStatus === 'MISMATCH' ? 1 : 0);
+                $summary['shadow_error_count'] = (int)($summary['shadow_error_count'] ?? 0) + ($shadowParityStatus === 'SHADOW_ERROR' ? 1 : 0);
+                $summary['shadow_parity_rows'][] = [
+                    'dataset_run_id' => (string)$manifest['dataset_run_id'],
+                    'notification_id' => (int)$notificationId,
+                    'current_label' => $labelValue !== '' ? $labelValue : null,
+                    'shadow_label' => $shadowResult['label_value'] ?? null,
+                    'current_matched_rule' => $labelRow['matched_rule'] ?? null,
+                    'shadow_matched_rule' => $shadowResult['matched_rule'] ?? null,
+                    'current_exclusion_reason' => $labelRow['exclusion_reason'] ?? null,
+                    'shadow_exclusion_reason' => $shadowResult['exclusion_reason'] ?? null,
+                    'parity_status' => $shadowParityStatus,
+                    'resolved_definition_code' => $shadowDefinition['label_definition_code'] ?? null,
+                    'resolved_definition_version' => $shadowDefinition['label_definition_version'] ?? null,
+                    'canonical_definition_hash' => $shadowDefinitionHash,
+                    'excess_percent' => $labelRow['normalized_source_value'] ?? null,
+                    'weight_row_count' => (int)($labelRow['label_source_found'] ?? 0),
+                    'mismatch_reason' => $shadowError,
+                ];
+            }
 
             $features = $featureRow['features'] ?? [];
             $preparedFeatures = [];
@@ -565,15 +751,11 @@ class MLDatasetPackageService
                 }
             }
 
-            $labelValueRaw = $labelRow['label_value'] ?? null;
-            $labelValue = is_string($labelValueRaw) ? strtoupper(trim($labelValueRaw)) : '';
             $labelSourceFound = (bool)($labelRow['label_source_found'] ?? false);
             $summary['label_debug_summary']['source_rows_found'] += $labelSourceFound ? 1 : 0;
             $summary['label_debug_summary']['rows_with_label_source'] += $labelSourceFound ? 1 : 0;
             $summary['label_debug_summary']['rows_without_label_source'] += $labelSourceFound ? 0 : 1;
 
-            $rawSourceValue = $labelRow['raw_label_source_value'] ?? null;
-            $normalizedSourceValue = $labelRow['normalized_source_value'] ?? null;
             $matchedRule = (string)($labelRow['matched_rule'] ?? '');
             $labelSourceField = (string)($labelRow['label_source_field'] ?? 'event_outcome_score');
             $sourceBucket = strtoupper(trim((string)($labelRow['source_bucket'] ?? 'NO_VALID_SOURCE')));
@@ -701,6 +883,7 @@ class MLDatasetPackageService
                 if (fputcsv($exclusionHandle, $exclusionRow) === false) {
                     fclose($handle);
                     fclose($exclusionHandle);
+                    fclose($labelAuditHandle);
                     throw new RuntimeException('DAY_EXCLUSION_ROW_WRITE_FAILED');
                 }
 
@@ -723,7 +906,22 @@ class MLDatasetPackageService
             if (fputcsv($handle, $row) === false) {
                 fclose($handle);
                 fclose($exclusionHandle);
+                fclose($labelAuditHandle);
                 throw new RuntimeException('DAY_ROW_WRITE_FAILED');
+            }
+
+            $auditRow = $this->buildLabelAuditRow(
+                (int)$notificationId,
+                $featureRow,
+                $labelRow,
+                $labelValue,
+                (string)($manifest['label_definition_hash'] ?? '')
+            );
+            if (fputcsv($labelAuditHandle, $auditRow) === false) {
+                fclose($handle);
+                fclose($exclusionHandle);
+                fclose($labelAuditHandle);
+                throw new RuntimeException('DAY_LABEL_AUDIT_ROW_WRITE_FAILED');
             }
 
             $summary['rows_built']++;
@@ -739,6 +937,19 @@ class MLDatasetPackageService
             if (!empty($rowWarnings)) {
                 $summary['warnings'] = array_values(array_unique(array_merge($summary['warnings'], $rowWarnings)));
             }
+        }
+
+        if (!empty($manifest['shadow_parity_enabled'])) {
+            $shadowRows = is_array($summary['shadow_parity_rows'] ?? null) ? $summary['shadow_parity_rows'] : [];
+            try {
+                $this->writeShadowParityDayArtifact((string)$manifest['dataset_run_id'], (string)$manifest['current_processing_date'], $shadowRows);
+            } catch (Throwable $exception) {
+                $summary['shadow_error_count']++;
+            }
+            $summary['shadow_parity_status'] = ($summary['shadow_error_count'] ?? 0) > 0
+                ? 'SHADOW_ERROR'
+                : ((($summary['shadow_mismatch_count'] ?? 0) > 0) ? 'MISMATCH' : 'MATCH');
+            unset($summary['shadow_parity_rows']);
         }
 
         $summary['label_source_diagnostics'] = $this->finalizeLabelSourceDiagnostics(
@@ -758,6 +969,7 @@ class MLDatasetPackageService
 
         fclose($handle);
         fclose($exclusionHandle);
+        fclose($labelAuditHandle);
 
         return $summary;
     }
@@ -785,6 +997,9 @@ class MLDatasetPackageService
             'label_debug_summary' => $this->defaultLabelDebugSummary(),
             'label_source_diagnostics' => $this->defaultLabelSourceDiagnostics(),
             'label_coverage_summary' => $this->defaultLabelCoverageSummary(),
+            'shadow_match_count' => 0,
+            'shadow_mismatch_count' => 0,
+            'shadow_error_count' => 0,
             'next_date' => null,
         ];
 
@@ -806,6 +1021,9 @@ class MLDatasetPackageService
             $aggregate['rows_built'] += (int)($daySummary['rows_built'] ?? 0);
             $aggregate['rows_excluded'] += (int)($daySummary['rows_excluded'] ?? 0);
             $aggregate['completeness_total'] += (float)($daySummary['completeness_total'] ?? 0.0);
+            $aggregate['shadow_match_count'] += (int)($daySummary['shadow_match_count'] ?? 0);
+            $aggregate['shadow_mismatch_count'] += (int)($daySummary['shadow_mismatch_count'] ?? 0);
+            $aggregate['shadow_error_count'] += (int)($daySummary['shadow_error_count'] ?? 0);
 
             foreach (['LOW', 'MEDIUM', 'HIGH'] as $labelKey) {
                 $aggregate['label_distribution'][$labelKey] += (int)($daySummary['label_distribution'][$labelKey] ?? 0);
@@ -908,6 +1126,14 @@ class MLDatasetPackageService
         $manifest['total_notifications'] = $aggregate['total_notifications'];
         $manifest['rows_built'] = $aggregate['rows_built'];
         $manifest['rows_excluded'] = $aggregate['rows_excluded'];
+        $manifest['shadow_match_count'] = $aggregate['shadow_match_count'];
+        $manifest['shadow_mismatch_count'] = $aggregate['shadow_mismatch_count'];
+        $manifest['shadow_error_count'] = $aggregate['shadow_error_count'];
+        $manifest['shadow_parity_status'] = empty($manifest['shadow_parity_enabled'])
+            ? 'DISABLED'
+            : ($aggregate['shadow_error_count'] > 0
+                ? 'SHADOW_ERROR'
+                : ($aggregate['shadow_mismatch_count'] > 0 ? 'MISMATCH' : 'MATCH'));
         $manifest['label_distribution'] = $aggregate['label_distribution'];
         $manifest['warnings'] = $aggregate['warnings'];
         $manifest['next_date'] = $aggregate['next_date'];
@@ -1084,11 +1310,83 @@ class MLDatasetPackageService
         fclose($targetHandle);
     }
 
+    private function mergeDailyLabelAuditFiles(string $runId, array $manifest, string $targetAuditPartPath): void
+    {
+        $targetHandle = @fopen($targetAuditPartPath, 'wb');
+        if ($targetHandle === false) {
+            throw new RuntimeException('LABEL_AUDIT_PART_CREATE_FAILED');
+        }
+        if (fputcsv($targetHandle, $this->labelAuditCsvHeader()) === false) {
+            fclose($targetHandle);
+            throw new RuntimeException('LABEL_AUDIT_PART_HEADER_WRITE_FAILED');
+        }
+
+        foreach ($manifest['days'] as $day) {
+            $sourceHandle = @fopen($this->dayLabelAuditReadyFilePath($runId, $day), 'rb');
+            if ($sourceHandle === false) {
+                fclose($targetHandle);
+                throw new RuntimeException('LABEL_AUDIT_DAY_FILE_OPEN_FAILED');
+            }
+            $lineIndex = 0;
+            while (($line = fgets($sourceHandle)) !== false) {
+                if ($lineIndex++ === 0) {
+                    continue;
+                }
+                if (fwrite($targetHandle, $line) === false) {
+                    fclose($sourceHandle);
+                    fclose($targetHandle);
+                    throw new RuntimeException('LABEL_AUDIT_PART_WRITE_FAILED');
+                }
+            }
+            fclose($sourceHandle);
+        }
+
+        fclose($targetHandle);
+    }
+
+    protected function mergeDailyShadowParityArtifacts(string $runId, array $manifest): void
+    {
+        $targetPath = $this->runDatasetDir($runId) . DIRECTORY_SEPARATOR . 'label_shadow_parity.csv';
+        $targetHandle = @fopen($targetPath, 'wb');
+        if ($targetHandle === false) {
+            throw new RuntimeException('LABEL_SHADOW_PARITY_WRITE_FAILED');
+        }
+        if (fputcsv($targetHandle, $this->shadowParityCsvHeader()) === false) {
+            fclose($targetHandle);
+            throw new RuntimeException('LABEL_SHADOW_PARITY_HEADER_WRITE_FAILED');
+        }
+        foreach ($manifest['days'] as $day) {
+            $sourcePath = $this->dayShadowParityReadyFilePath($runId, $day);
+            if (!is_file($sourcePath)) {
+                continue;
+            }
+            $sourceHandle = @fopen($sourcePath, 'rb');
+            if ($sourceHandle === false) {
+                fclose($targetHandle);
+                throw new RuntimeException('LABEL_SHADOW_PARITY_DAY_FILE_OPEN_FAILED');
+            }
+            $lineIndex = 0;
+            while (($line = fgets($sourceHandle)) !== false) {
+                if ($lineIndex++ === 0) {
+                    continue;
+                }
+                if (fwrite($targetHandle, $line) === false) {
+                    fclose($sourceHandle);
+                    fclose($targetHandle);
+                    throw new RuntimeException('LABEL_SHADOW_PARITY_WRITE_FAILED');
+                }
+            }
+            fclose($sourceHandle);
+        }
+        fclose($targetHandle);
+    }
+
     private function finalizePackageFiles(string $runDir): void
     {
         $mapping = [
             'dataset.csv.part' => 'dataset.csv',
             'exclusion_report.csv.part' => 'exclusion_report.csv',
+            'label_audit.csv.part' => 'label_audit.csv',
             'manifest.json.part' => 'manifest.json',
             'features.json.part' => 'features.json',
             'label.json.part' => 'label.json',
@@ -1285,6 +1583,8 @@ class MLDatasetPackageService
             'days' => $days,
             'preview_limit' => (int)($criteria['preview_limit'] ?? 20),
             'leakage_feature_codes' => $detectedLeakageCodes,
+            'shadow_parity_enabled' => (bool)($criteria['shadow_parity_enabled'] ?? false),
+            'shadow_definition_ref' => trim((string)($criteria['shadow_definition_ref'] ?? 'LD-RISK-001:v1.0')),
         ];
     }
 
@@ -1540,6 +1840,81 @@ class MLDatasetPackageService
             'generated_label',
             'error_message',
         ];
+    }
+
+    private function labelAuditCsvHeader(): array
+    {
+        return ['notification_id', 'vessel_master_id', 'vessel_name_snapshot', 'assessment_datetime', 'final_label', 'winning_rule', 'winning_severity', 'triggered_rules', 'rule_severities', 'rule_evidence', 'label_definition_hash'];
+    }
+
+    private function buildLabelAuditRow(int $notificationId, array $featureRow, array $labelRow, string $labelValue, string $labelDefinitionHash): array
+    {
+        $ruleDetails = $this->auditRuleDetails($labelRow);
+        return [
+            $notificationId,
+            $featureRow['vessel_master_id'] ?? null,
+            $this->fetchVesselNameSnapshot($notificationId),
+            (string)($featureRow['assessment_datetime'] ?? ''),
+            $labelValue,
+            (string)($labelRow['matched_rule'] ?? ''),
+            $labelValue,
+            $this->deterministicJson(array_column($ruleDetails, 'rule')),
+            $this->deterministicJson(array_column($ruleDetails, 'severity')),
+            $this->deterministicJson($ruleDetails),
+            $labelDefinitionHash,
+        ];
+    }
+
+    private function auditRuleDetails(array $labelRow): array
+    {
+        $reasonMap = [
+            'base_low_initialized' => ['BASE', 'LOW'], 'dqf_high_detected' => ['DQF_HIGH', 'HIGH'], 'dqf_warn_detected' => ['DQF_WARN', 'MEDIUM'],
+            'vessel_master_missing' => ['RB-001', 'MEDIUM'], 'multiple_validated_carriers' => ['RB-002', 'MEDIUM'],
+            'multiple_declared_species' => ['RB-003', 'MEDIUM'], 'species_missing_for_non_ice_notification' => ['RB-005', 'MEDIUM'],
+            'confirmed_weight_difference_gt_5_to_10_percent' => ['RB-006_MEDIUM', 'MEDIUM'], 'confirmed_weight_difference_gt_10_percent' => ['RB-006_HIGH', 'HIGH'],
+            'multiple_declared_ports' => ['RB-007', 'MEDIUM'], 'landing_port_missing' => ['RB-008', 'MEDIUM'],
+        ];
+        $sourceValues = ['raw_label_source_value' => $labelRow['raw_label_source_value'] ?? null, 'normalized_source_value' => $labelRow['normalized_source_value'] ?? null, 'source_bucket' => $labelRow['source_bucket'] ?? null, 'label_source_value' => $labelRow['label_source_value'] ?? null];
+        $details = [];
+        foreach ((array)($labelRow['rule_reasons'] ?? []) as $reason) {
+            if (isset($reasonMap[$reason])) {
+                [$rule, $severity] = $reasonMap[$reason];
+                $evidence = ['source_values' => $sourceValues];
+                if ($rule === 'RB-006_HIGH' || $rule === 'RB-006_MEDIUM') {
+                    $percent = $labelRow['normalized_source_value'] ?? null;
+                    $evidence = array_merge((array)($labelRow['weight_evidence'] ?? []), [
+                        'formula' => '(estimated_weight_kg - cc_weight_kg) / estimated_weight_kg * 100',
+                        'threshold' => $rule === 'RB-006_HIGH' ? '> 10%' : '> 5% AND <= 10%',
+                        'comparison' => $rule === 'RB-006_HIGH' ? (string)$percent . ' > 10' : (string)$percent . ' > 5 AND ' . (string)$percent . ' <= 10',
+                        'result' => true,
+                    ]);
+                }
+                $details[] = ['rule' => $rule, 'severity' => $severity, 'reason' => $reason, 'evidence' => $evidence];
+            }
+        }
+        return $details;
+    }
+
+    private function fetchVesselNameSnapshot(int $notificationId): string
+    {
+        $stmt = $this->database->prepare('SELECT COALESCE(NULLIF(TRIM(n.vessel_name), ""), NULLIF(TRIM(vm.vessel_name), ""), NULLIF(TRIM(vm.registry_id), ""), NULLIF(TRIM(vm.license_no), ""), "") FROM notifications n LEFT JOIN vessel_master vm ON vm.id = n.vessel_master_id WHERE n.id = :notification_id LIMIT 1');
+        $stmt->bindValue(':notification_id', $notificationId, PDO::PARAM_INT);
+        $stmt->execute();
+        return (string)($stmt->fetchColumn() ?: '');
+    }
+
+    private function deterministicJson(array $value): string
+    {
+        $json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($json === false) {
+            throw new RuntimeException('LABEL_AUDIT_JSON_ENCODE_FAILED');
+        }
+        return $json;
+    }
+
+    private function labelDefinitionHash(array $normalized): string
+    {
+        return hash('sha256', $this->deterministicJson(['label_version' => self::LABEL_VERSION, 'label_rules' => $normalized['label_rules'], 'missing_weight_policy' => $normalized['missing_weight_policy'], 'ambiguous_weight_policy' => $normalized['ambiguous_weight_policy'], 'thresholds' => ['low_max_percent' => 5, 'medium_max_percent' => 10, 'high_gt_percent' => 10]]));
     }
 
     private function defaultExclusionBreakdown(): array
@@ -2135,6 +2510,21 @@ class MLDatasetPackageService
         return $this->runTmpDir($runId) . DIRECTORY_SEPARATOR . $processDate . '.exclusion.csv.ready';
     }
 
+    private function dayLabelAuditPartFilePath(string $runId, string $processDate): string
+    {
+        return $this->runTmpDir($runId) . DIRECTORY_SEPARATOR . $processDate . '.label_audit.csv.part';
+    }
+
+    private function dayLabelAuditReadyFilePath(string $runId, string $processDate): string
+    {
+        return $this->runTmpDir($runId) . DIRECTORY_SEPARATOR . $processDate . '.label_audit.csv.ready';
+    }
+
+    private function dayShadowParityReadyFilePath(string $runId, string $processDate): string
+    {
+        return $this->runTmpDir($runId) . DIRECTORY_SEPARATOR . $processDate . '.label_shadow_parity.csv.ready';
+    }
+
     private function generateRunId(): string
     {
         for ($attempt = 0; $attempt < 10; $attempt++) {
@@ -2262,6 +2652,13 @@ class MLDatasetPackageService
             'label_debug_summary' => $manifest['label_debug_summary'] ?? $this->defaultLabelDebugSummary(),
             'label_source_diagnostics' => $manifest['label_source_diagnostics'] ?? $this->defaultLabelSourceDiagnostics(),
             'label_coverage_summary' => $manifest['label_coverage_summary'] ?? $this->defaultLabelCoverageSummary(),
+            'shadow_parity_enabled' => (bool)($manifest['shadow_parity_enabled'] ?? false),
+            'shadow_definition_ref' => $manifest['shadow_definition_ref'] ?? null,
+            'shadow_definition_hash' => $manifest['shadow_definition_hash'] ?? null,
+            'shadow_parity_status' => $manifest['shadow_parity_status'] ?? 'DISABLED',
+            'shadow_match_count' => (int)($manifest['shadow_match_count'] ?? 0),
+            'shadow_mismatch_count' => (int)($manifest['shadow_mismatch_count'] ?? 0),
+            'shadow_error_count' => (int)($manifest['shadow_error_count'] ?? 0),
         ];
 
         return [
@@ -2285,5 +2682,85 @@ class MLDatasetPackageService
         }
 
         audit_log($action, 'ml_dataset_runs', $runId, $description);
+    }
+
+    private function labelDefinitionResolver(): MLLabelDefinitionResolver
+    {
+        if ($this->labelDefinitionResolver === null) {
+            $this->labelDefinitionResolver = new MLLabelDefinitionResolver();
+        }
+        return $this->labelDefinitionResolver;
+    }
+
+    private function labelDefinitionEvaluator(): MLLabelDefinitionEvaluator
+    {
+        if ($this->labelDefinitionEvaluator === null) {
+            $this->labelDefinitionEvaluator = new MLLabelDefinitionEvaluator();
+        }
+        return $this->labelDefinitionEvaluator;
+    }
+
+    private function resolveShadowDefinition(array $manifest): array
+    {
+        $reference = (string)($manifest['shadow_definition_ref'] ?? 'LD-RISK-001:v1.0');
+        return $this->labelDefinitionResolver()->resolve($reference);
+    }
+
+    private function compareShadowResult(array $labelRow, array $shadowResult): string
+    {
+        $current = [
+            'label_value' => $labelRow['label_value'] ?? null,
+            'matched_rule' => $labelRow['matched_rule'] ?? null,
+            'exclusion_reason' => $labelRow['exclusion_reason'] ?? null,
+            'rule_reasons' => array_values((array)($labelRow['rule_reasons'] ?? [])),
+        ];
+        $shadow = [
+            'label_value' => $shadowResult['label_value'] ?? null,
+            'matched_rule' => $shadowResult['matched_rule'] ?? null,
+            'exclusion_reason' => $shadowResult['exclusion_reason'] ?? null,
+            'rule_reasons' => array_values((array)($shadowResult['rule_reasons'] ?? [])),
+        ];
+        return $current === $shadow ? 'MATCH' : 'MISMATCH';
+    }
+
+    protected function writeShadowParityDayArtifact(string $runId, string $processDate, array $rows): void
+    {
+        $path = $this->dayShadowParityReadyFilePath($runId, $processDate);
+        $temporaryPath = $path . '.part';
+        $handle = @fopen($temporaryPath, 'wb');
+        if ($handle === false) {
+            throw new RuntimeException('LABEL_SHADOW_PARITY_WRITE_FAILED');
+        }
+        if (fputcsv($handle, $this->shadowParityCsvHeader()) === false) {
+            fclose($handle);
+            @unlink($temporaryPath);
+            throw new RuntimeException('LABEL_SHADOW_PARITY_HEADER_WRITE_FAILED');
+        }
+        foreach ($rows as $row) {
+            if (fputcsv($handle, [
+                $row['dataset_run_id'], $row['notification_id'], $row['current_label'], $row['shadow_label'],
+                $row['current_matched_rule'], $row['shadow_matched_rule'], $row['current_exclusion_reason'], $row['shadow_exclusion_reason'],
+                $row['parity_status'], $row['resolved_definition_code'], $row['resolved_definition_version'], $row['canonical_definition_hash'],
+                $row['excess_percent'], $row['weight_row_count'], $row['mismatch_reason'],
+            ]) === false) {
+                fclose($handle);
+                @unlink($temporaryPath);
+                throw new RuntimeException('LABEL_SHADOW_PARITY_WRITE_FAILED');
+            }
+        }
+        fclose($handle);
+        if (is_file($path) && !@unlink($path)) {
+            @unlink($temporaryPath);
+            throw new RuntimeException('LABEL_SHADOW_PARITY_OVERWRITE_FAILED');
+        }
+        if (!@rename($temporaryPath, $path)) {
+            @unlink($temporaryPath);
+            throw new RuntimeException('LABEL_SHADOW_PARITY_FINALIZE_FAILED');
+        }
+    }
+
+    private function shadowParityCsvHeader(): array
+    {
+        return ['dataset_run_id', 'notification_id', 'current_label', 'shadow_label', 'current_matched_rule', 'shadow_matched_rule', 'current_exclusion_reason', 'shadow_exclusion_reason', 'parity_status', 'resolved_definition_code', 'resolved_definition_version', 'canonical_definition_hash', 'excess_percent', 'weight_row_count', 'mismatch_reason'];
     }
 }
