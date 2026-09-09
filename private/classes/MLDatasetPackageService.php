@@ -10,6 +10,7 @@ class MLDatasetPackageService
 
     private const FEATURE_SET_VERSION = 'FS-1.0';
     private const LABEL_VERSION = 'RULE_BASED_V1';
+    private const GOVERNANCE_LABEL_DEFINITION_REF = 'LD-RISK-001:v1.0';
 
     private const RUN_ID_PATTERN = '/\ADS-\d{8}-\d{6}-[A-F0-9]{4,8}\z/';
     private const MAX_DATE_RANGE_DAYS = 366;
@@ -18,6 +19,7 @@ class MLDatasetPackageService
     private NotificationFeatureBuilder $featureBuilder;
     private RuleBasedRiskLabelBuilder $labelBuilder;
     private ?MLLabelDefinitionResolver $labelDefinitionResolver = null;
+    private ?MLLabelDefinitionResolver $governanceDefinitionResolver = null;
     private ?MLLabelDefinitionEvaluator $labelDefinitionEvaluator = null;
 
     public function __construct(
@@ -25,7 +27,8 @@ class MLDatasetPackageService
         ?NotificationFeatureBuilder $featureBuilder = null,
         ?RuleBasedRiskLabelBuilder $labelBuilder = null,
         ?MLLabelDefinitionResolver $labelDefinitionResolver = null,
-        ?MLLabelDefinitionEvaluator $labelDefinitionEvaluator = null
+        ?MLLabelDefinitionEvaluator $labelDefinitionEvaluator = null,
+        ?MLLabelDefinitionResolver $governanceDefinitionResolver = null
     )
     {
         $this->database = $database;
@@ -33,11 +36,16 @@ class MLDatasetPackageService
         $this->labelBuilder = $labelBuilder ?? new RuleBasedRiskLabelBuilder($database);
         $this->labelDefinitionResolver = $labelDefinitionResolver;
         $this->labelDefinitionEvaluator = $labelDefinitionEvaluator;
+        $this->governanceDefinitionResolver = $governanceDefinitionResolver;
     }
 
     public function createRun(array $criteria, int $createdBy): array
     {
         $normalized = $this->normalizeCriteria($criteria);
+        $governanceDefinitionRef = self::GOVERNANCE_LABEL_DEFINITION_REF;
+        $governanceDefinition = $this->governanceDefinitionResolver()->resolve($governanceDefinitionRef);
+        $governanceDefinitionSnapshot = $this->governanceDefinitionResolver()->canonicalSerialize($governanceDefinitionRef);
+        $governanceDefinitionHash = $this->governanceDefinitionResolver()->canonicalHash($governanceDefinitionRef);
         $shadowParityEnabled = (bool)($normalized['shadow_parity_enabled'] ?? false);
         $shadowDefinitionRef = (string)($normalized['shadow_definition_ref'] ?? 'LD-RISK-001:v1.0');
         $shadowDefinition = null;
@@ -89,6 +97,12 @@ class MLDatasetPackageService
             'missing_weight_policy' => $normalized['missing_weight_policy'],
             'ambiguous_weight_policy' => $normalized['ambiguous_weight_policy'],
             'label_feature_overlap_warnings' => $normalized['label_feature_overlap_warnings'],
+            'label_definition_ref' => $governanceDefinitionRef,
+            'label_definition_code' => $governanceDefinition['label_definition_code'],
+            'label_definition_version' => $governanceDefinition['label_definition_version'],
+            'label_definition_snapshot' => $governanceDefinitionSnapshot,
+            'governance_definition_hash' => $governanceDefinitionHash,
+            'governance_definition_hash_algorithm_version' => $governanceDefinition['hash_algorithm_version'],
             'shadow_parity_enabled' => $shadowParityEnabled,
             'shadow_definition_ref' => $shadowParityEnabled ? $shadowDefinitionRef : null,
             'shadow_definition_hash' => $shadowDefinitionHash,
@@ -182,6 +196,13 @@ class MLDatasetPackageService
             'null_handling' => 'generated_label=NULL, exclusion_reason=LABEL_SOURCE_MISSING|LABEL_RULE_UNMATCHED',
             'label_version' => self::LABEL_VERSION,
             'label_definition_hash' => $labelDefinitionHash,
+            'label_definition_ref' => $governanceDefinitionRef,
+            'label_definition_code' => $governanceDefinition['label_definition_code'],
+            'label_definition_version' => $governanceDefinition['label_definition_version'],
+            'governance_definition_hash' => $governanceDefinitionHash,
+            'governance_definition_hash_algorithm_version' => $governanceDefinition['hash_algorithm_version'],
+            'governance_definition_snapshot' => $governanceDefinitionSnapshot,
+            'governance_resolved_rules' => $governanceDefinition['ordered_rules'],
             'label_rules' => $normalized['label_rules'],
             'label_rule_configuration_status' => 'CONFIGURED_AND_APPLIED_TO_LABEL_EXECUTION',
             'label_rule_configuration_fallback' => 'NEW_RUNS_WITHOUT_LABEL_RULE_CODES_USE_STEP_15_DEFAULTS; OLD_MANIFESTS_RETAIN_LEGACY_LABEL_EXECUTION',
@@ -2652,6 +2673,12 @@ class MLDatasetPackageService
             'label_debug_summary' => $manifest['label_debug_summary'] ?? $this->defaultLabelDebugSummary(),
             'label_source_diagnostics' => $manifest['label_source_diagnostics'] ?? $this->defaultLabelSourceDiagnostics(),
             'label_coverage_summary' => $manifest['label_coverage_summary'] ?? $this->defaultLabelCoverageSummary(),
+            'label_definition_ref' => $manifest['label_definition_ref'] ?? null,
+            'label_definition_code' => $manifest['label_definition_code'] ?? null,
+            'label_definition_version' => $manifest['label_definition_version'] ?? null,
+            'governance_definition_hash' => $manifest['governance_definition_hash'] ?? null,
+            'governance_definition_hash_algorithm_version' => $manifest['governance_definition_hash_algorithm_version'] ?? null,
+            'label_definition_snapshot' => $manifest['label_definition_snapshot'] ?? null,
             'shadow_parity_enabled' => (bool)($manifest['shadow_parity_enabled'] ?? false),
             'shadow_definition_ref' => $manifest['shadow_definition_ref'] ?? null,
             'shadow_definition_hash' => $manifest['shadow_definition_hash'] ?? null,
@@ -2690,6 +2717,14 @@ class MLDatasetPackageService
             $this->labelDefinitionResolver = new MLLabelDefinitionResolver();
         }
         return $this->labelDefinitionResolver;
+    }
+
+    private function governanceDefinitionResolver(): MLLabelDefinitionResolver
+    {
+        if ($this->governanceDefinitionResolver === null) {
+            $this->governanceDefinitionResolver = new MLLabelDefinitionResolver();
+        }
+        return $this->governanceDefinitionResolver;
     }
 
     private function labelDefinitionEvaluator(): MLLabelDefinitionEvaluator
