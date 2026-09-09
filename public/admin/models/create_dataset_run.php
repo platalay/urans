@@ -41,6 +41,7 @@ $criteria = [
     'minimum_completeness' => $_POST['minimum_completeness'] ?? 0,
     'missing_policy' => $_POST['missing_data_policy'] ?? 'KEEP_NULL',
     'preview_limit' => $_POST['preview_limit'] ?? 20,
+    'label_definition_ref' => $_POST['label_definition_ref'] ?? null,
     'label_rule_codes' => $_POST['label_rule_codes'] ?? null,
     'missing_weight_policy' => $_POST['missing_weight_policy'] ?? null,
     'ambiguous_weight_policy' => $_POST['ambiguous_weight_policy'] ?? null,

@@ -59,6 +59,35 @@ try {
 
 $featureCatalog = require CONFIG_PATH . '/ml_feature_groups.php';
 $labelRuleCatalog = require CONFIG_PATH . '/ml_label_rules.php';
+$labelDefinitions = require CONFIG_PATH . '/ml_label_definitions.php';
+$governanceRuleDefinitions = require CONFIG_PATH . '/ml_rule_definitions.php';
+$labelDefinitionOptions = [];
+foreach ($labelDefinitions as $reference => $definition) {
+    if (($definition['status'] ?? '') !== 'CURRENT_BEHAVIOR_BASELINE') {
+        continue;
+    }
+
+    $rules = [];
+    foreach (($definition['ordered_rules'] ?? []) as $ruleReference) {
+        $rule = $governanceRuleDefinitions[$ruleReference] ?? null;
+        if (($rule['status'] ?? '') !== 'VALIDATED') {
+            continue 2;
+        }
+        $rules[] = ['ref' => $ruleReference, 'parameters' => $rule['parameters'] ?? []];
+    }
+
+    $labelDefinitionOptions[] = [
+        'ref' => $reference,
+        'code' => $definition['label_definition_code'] ?? '',
+        'version' => $definition['label_definition_version'] ?? '',
+        'status' => $definition['status'] ?? '',
+        'label_code' => $definition['label_code'] ?? '',
+        'rules' => $rules,
+        'source_policies' => $definition['source_policies'] ?? [],
+        'escalation_semantics' => $definition['escalation_semantics'] ?? '',
+        'hash_algorithm_version' => $definition['hash_algorithm_version'] ?? '',
+    ];
+}
 $supportedCodes = array_flip($featureBuilder->supportedFeatureCodes());
 $featureGroups = [];
 $totalFeatureCount = 0;
@@ -77,6 +106,7 @@ foreach ($featureCatalog as $groupKey => $groupDefinition) {
             'label_key' => (string)($feature['label_key'] ?? $code),
             'type' => (string)($feature['type'] ?? 'count'),
             'description' => admin_feature_type_hint((string)($feature['type'] ?? 'count')),
+            'help_text' => trim((string)($feature['help_text'] ?? '')),
         ];
     }
 
@@ -90,6 +120,7 @@ foreach ($featureCatalog as $groupKey => $groupDefinition) {
         'key' => (string)$groupKey,
         'label' => t('admin', (string)($groupDefinition['label_key'] ?? $groupKey)),
         'label_key' => (string)($groupDefinition['label_key'] ?? $groupKey),
+        'description' => trim((string)($groupDefinition['description'] ?? '')),
         'features' => $groupFeatures,
     ];
 }
@@ -296,6 +327,16 @@ include(SHARED_PATH . '/topbar.php');
                     <span id="step1Badge" class="badge badge-secondary">Not Started</span>
                 </div>
                 <div class="card-body">
+                    <div class="alert alert-info small mb-3" role="note">
+                        <div class="font-weight-bold">ใช้หน้านี้เพื่อกำหนดขอบเขตข้อมูลและคุณลักษณะ (Features) สำหรับสร้าง Dataset สำหรับงาน Machine Learning</div>
+                        <div class="mt-1">
+                            เลือกช่วงข้อมูล ประเทศ ประเภทกิจกรรม และ Feature Groups ที่ระบบรองรับ ระบบจะสร้าง Dataset Run จาก criteria และ feature contract ที่เลือก เพื่อใช้ตรวจสอบและ Train Model ต่อไป
+                        </div>
+                        <div class="mt-1">
+                            <strong>Feature</strong> = ข้อมูลที่ใช้เป็นตัวแปรให้ Model เรียนรู้
+                            <strong class="ml-2">Label / Risk Level</strong> = ผล LOW / MEDIUM / HIGH ที่ใช้เป็นคำตอบเป้าหมายในการฝึก Model และมีกระบวนการกำหนดแยกจาก Feature
+                        </div>
+                    </div>
                     <form id="workflowForm" onsubmit="return false;">
                         <?php echo csrf_field(); ?>
                         <input type="hidden" name="dataset_source" value="notification_records">
@@ -384,7 +425,26 @@ include(SHARED_PATH . '/topbar.php');
                         <div id="featureCatalogContainer"></div>
 
                         <div class="mt-4">
+                            <h6 class="font-weight-bold text-gray-800">Label Definition</h6>
+                            <div class="border rounded p-3 small mb-3">
+                                <div class="form-group mb-2">
+                                    <label for="labelDefinitionRef" class="font-weight-bold">Approved version</label>
+                                    <select id="labelDefinitionRef" name="label_definition_ref" class="form-control form-control-sm" <?php echo count($labelDefinitionOptions) <= 1 ? 'disabled' : ''; ?>>
+                                        <?php foreach ($labelDefinitionOptions as $option) { ?>
+                                            <option value="<?php echo h((string)$option['ref']); ?>"><?php echo h((string)$option['code'] . ' ' . (string)$option['version']); ?></option>
+                                        <?php } ?>
+                                    </select>
+                                </div>
+                                <div id="labelDefinitionSummary" class="text-muted"></div>
+                                <div class="mt-2">
+                                    <strong>Feature</strong> = variables the model learns from.
+                                    <strong class="ml-2">Label Definition</strong> = rules that set LOW, MEDIUM, or HIGH.
+                                    <strong class="ml-2">Version</strong> = changed criteria require a new version; existing datasets are unchanged.
+                                </div>
+                            </div>
+
                             <h6 class="font-weight-bold text-gray-800">Label Rule Selection</h6>
+                            <div class="small text-muted mb-2">Current rule controls remain available for the existing builder path. The selected definition records versioned governance provenance and does not change label execution in this phase.</div>
                             <div class="table-responsive">
                                 <table class="table table-bordered table-sm mb-2">
                                     <thead>
@@ -619,6 +679,30 @@ include(SHARED_PATH . '/topbar.php');
     </div>
 </div>
 
+<div class="modal fade" id="labelAuditModal" tabindex="-1" role="dialog" aria-labelledby="labelAuditModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="labelAuditModalTitle">Label Audit</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="btn-group btn-group-sm mb-3" role="group" id="labelAuditFilters">
+                    <button type="button" class="btn btn-outline-secondary" data-label="LOW">LOW</button>
+                    <button type="button" class="btn btn-outline-secondary" data-label="MEDIUM">MEDIUM</button>
+                    <button type="button" class="btn btn-outline-secondary" data-label="HIGH">HIGH</button>
+                </div>
+                <div id="labelAuditContent" class="small"></div>
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <button type="button" id="labelAuditPrevious" class="btn btn-outline-secondary btn-sm">Previous</button>
+                    <span id="labelAuditPageInfo" class="small text-muted"></span>
+                    <button type="button" id="labelAuditNext" class="btn btn-outline-secondary btn-sm">Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?php
 include(SHARED_PATH . '/footer.php');
 include(SHARED_PATH . '/footer_script.php');
@@ -630,6 +714,7 @@ $(function () {
     const processDayUrl = <?php echo json_encode(url_for('/admin/models/process_dataset_day.php'), JSON_UNESCAPED_UNICODE); ?>;
     const finalizeRunUrl = <?php echo json_encode(url_for('/admin/models/finalize_dataset_run.php'), JSON_UNESCAPED_UNICODE); ?>;
     const datasetRunStatusUrl = <?php echo json_encode(url_for('/admin/models/dataset_run_status.php'), JSON_UNESCAPED_UNICODE); ?>;
+    const labelAuditUrl = <?php echo json_encode(url_for('/admin/models/label_audit.php'), JSON_UNESCAPED_UNICODE); ?>;
     const trainModelUrl = <?php echo json_encode(url_for('/admin/models/train_model.php'), JSON_UNESCAPED_UNICODE); ?>;
     const modelRunStatusUrl = <?php echo json_encode(url_for('/admin/models/model_run_status.php'), JSON_UNESCAPED_UNICODE); ?>;
     const modelResultBundleUrl = <?php echo json_encode(url_for('/admin/models/model_result_bundle.php'), JSON_UNESCAPED_UNICODE); ?>;
@@ -640,6 +725,7 @@ $(function () {
 
     const featureGroups = <?php echo json_encode($featureGroups, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
     const labelRuleCatalog = <?php echo json_encode($labelRuleCatalog, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+    const labelDefinitionOptions = <?php echo json_encode($labelDefinitionOptions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
     const initialActiveModel = <?php echo json_encode($activeModel, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
 
     const stepState = {
@@ -676,6 +762,7 @@ $(function () {
     let currentActiveModel = initialActiveModel || null;
     let selectedNotificationId = null;
     let expandedGroupKeys = [];
+    let labelAuditState = { label: 'HIGH', page: 1, pageSize: 25, totalRows: 0 };
 
     const LOCAL_FEATURE_KEY = 'urans_ml_selected_feature_codes';
 
@@ -844,6 +931,7 @@ $(function () {
                 + '<input type="checkbox" class="custom-control-input feature-group-toggle" id="' + escapeHtml(groupHeaderId) + '" data-group="' + escapeHtml(group.key) + '">'
                 + '<label class="custom-control-label font-weight-bold" for="' + escapeHtml(groupHeaderId) + '">' + escapeHtml(group.label) + '</label>'
                 + '<div class="small text-muted mt-1" id="groupCount_' + escapeHtml(group.key) + '">0 / 0 selected</div>'
+                + (group.description ? ('<div class="small text-muted mt-1">' + escapeHtml(group.description) + '</div>') : '')
                 + '</div>'
                 + '<button type="button" class="feature-group-toggle-btn" data-group-collapse="' + escapeHtml(group.key) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-controls="' + escapeHtml(bodyId) + '">'
                 + '<span class="feature-group-toggle-icon">&#9660;</span>'
@@ -860,7 +948,7 @@ $(function () {
                     + '<div class="feature-item py-2">'
                     + '<div class="custom-control custom-checkbox">'
                     + '<input type="checkbox" class="custom-control-input feature-checkbox" id="' + escapeHtml(featureId) + '" data-group="' + escapeHtml(group.key) + '" data-code="' + escapeHtml(feature.code) + '" name="selected_feature_codes[]" value="' + escapeHtml(feature.code) + '" ' + (isDisabled ? 'disabled' : '') + '>'
-                    + '<label class="custom-control-label" for="' + escapeHtml(featureId) + '">'
+                    + '<label class="custom-control-label" for="' + escapeHtml(featureId) + '" ' + (feature.help_text ? ('title="' + escapeHtml(feature.help_text) + '"') : '') + '>'
                     + '<span>' + escapeHtml(feature.label) + '</span><br>'
                     + '<span class="small text-muted">' + escapeHtml(feature.code) + '</span>'
                     + '</label>'
@@ -1109,13 +1197,63 @@ $(function () {
             + '<tr><th>Total Rows</th><td>' + escapeHtml(toText(summary.rows_built)) + '</td></tr>'
             + '<tr><th>Total Feature Count</th><td>' + escapeHtml(toText(summary.feature_count || summary.selected_feature_count)) + '</td></tr>'
             + '<tr><th>Label Definition</th><td class="ml-wrap-text">' + escapeHtml(toText(summary.label_definition || 'RISK_LEVEL (RULE_BASED_RISK)')) + '</td></tr>'
-            + '<tr><th>Label Distribution</th><td class="ml-wrap-text">LOW=' + escapeHtml(toText(labels.LOW || 0)) + ', MEDIUM=' + escapeHtml(toText(labels.MEDIUM || 0)) + ', HIGH=' + escapeHtml(toText(labels.HIGH || 0)) + '</td></tr>'
+            + '<tr><th>Label Distribution</th><td class="ml-wrap-text">'
+            + '<button type="button" class="btn btn-outline-success btn-sm label-audit-open" data-label="LOW">LOW=' + escapeHtml(toText(labels.LOW || 0)) + '</button> '
+            + '<button type="button" class="btn btn-outline-warning btn-sm label-audit-open" data-label="MEDIUM">MEDIUM=' + escapeHtml(toText(labels.MEDIUM || 0)) + '</button> '
+            + '<button type="button" class="btn btn-outline-danger btn-sm label-audit-open" data-label="HIGH">HIGH=' + escapeHtml(toText(labels.HIGH || 0)) + '</button>'
+            + '</td></tr>'
             + '<tr><th>Preparation Elapsed Time</th><td>' + escapeHtml(toText(elapsed)) + '</td></tr>'
             + '<tr><th>Created Date/Time</th><td>' + escapeHtml(toText(created)) + '</td></tr>'
             + '</tbody>'
             + '</table>'
             + '</div>';
     }
+
+    function renderLabelAudit(response) {
+        const data = response && response.data ? response.data : {};
+        labelAuditState.totalRows = Number(data.total_rows || 0);
+        if (!data.available) {
+            $('#labelAuditContent').html('<div class="alert alert-secondary mb-0">Audit unavailable for this historical Dataset Run. Labels will not be recomputed.</div>');
+            $('#labelAuditPageInfo').text('');
+            $('#labelAuditPrevious, #labelAuditNext').prop('disabled', true);
+            return;
+        }
+        const rows = Array.isArray(data.rows) ? data.rows : [];
+        let html = '<div class="table-responsive"><table class="table table-bordered table-sm"><thead><tr><th>Event ID</th><th>Vessel</th><th>Date</th><th>Final Label</th><th>Winning Rule</th><th></th></tr></thead><tbody>';
+        rows.forEach(function (row, index) {
+            html += '<tr><td><code>' + escapeHtml(toText(row.notification_id)) + '</code></td><td>' + escapeHtml(toText(row.vessel_name_snapshot || row.vessel_master_id)) + '</td><td>' + escapeHtml(toText(row.assessment_datetime)) + '</td><td>' + escapeHtml(toText(row.final_label)) + '</td><td><code>' + escapeHtml(toText(row.winning_rule)) + '</code></td><td><button type="button" class="btn btn-outline-primary btn-sm label-audit-detail" data-index="' + index + '">Details</button></td></tr>';
+        });
+        html += rows.length ? '</tbody></table></div>' : '<tr><td colspan="6" class="text-center text-muted">No matching labelled records.</td></tr></tbody></table></div>';
+        $('#labelAuditContent').html(html).data('rows', rows);
+        const page = Number(data.page || 1);
+        const pageSize = Number(data.page_size || labelAuditState.pageSize);
+        $('#labelAuditPageInfo').text('Page ' + page + ' of ' + Math.max(1, Math.ceil(labelAuditState.totalRows / pageSize)) + ' (' + labelAuditState.totalRows + ' records)');
+        $('#labelAuditPrevious').prop('disabled', page <= 1);
+        $('#labelAuditNext').prop('disabled', page * pageSize >= labelAuditState.totalRows);
+    }
+
+    function loadLabelAudit() {
+        if (!currentDatasetRun) return;
+        $('#labelAuditContent').html('<div class="text-muted">Loading persisted audit records...</div>');
+        $.ajax({ url: labelAuditUrl, method: 'POST', dataType: 'json', data: { csrf_token: $('input[name="csrf_token"]').val(), dataset_run_id: currentDatasetRun, label: labelAuditState.label, page: labelAuditState.page, page_size: labelAuditState.pageSize } })
+            .done(renderLabelAudit)
+            .fail(function () { $('#labelAuditContent').html('<div class="alert alert-danger mb-0">Unable to read the persisted audit artifact.</div>'); });
+    }
+
+    $(document).on('click', '.label-audit-open', function () {
+        labelAuditState.label = String($(this).data('label'));
+        labelAuditState.page = 1;
+        $('#labelAuditModal').modal('show');
+        loadLabelAudit();
+    });
+    $('#labelAuditFilters').on('click', 'button', function () { labelAuditState.label = String($(this).data('label')); labelAuditState.page = 1; loadLabelAudit(); });
+    $('#labelAuditPrevious').on('click', function () { if (labelAuditState.page > 1) { labelAuditState.page--; loadLabelAudit(); } });
+    $('#labelAuditNext').on('click', function () { labelAuditState.page++; loadLabelAudit(); });
+    $(document).on('click', '.label-audit-detail', function () {
+        const rows = $('#labelAuditContent').data('rows') || [];
+        const row = rows[Number($(this).data('index'))] || {};
+        Swal.fire({ title: 'Label Audit Record', width: 900, html: '<pre class="text-left small mb-0">' + escapeHtml(JSON.stringify(row, null, 2)) + '</pre>' });
+    });
 
     function updateStep2DatasetSummary() {
         if (!latestDatasetSummary) {
@@ -1160,6 +1298,7 @@ $(function () {
             activity_types: [],
             selected_feature_groups: selectedGroupsFiltered,
             selected_feature_codes: selectedCodes,
+            label_definition_ref: $('#labelDefinitionRef').val(),
             label_rule_codes: collectSelectedLabelRuleCodes(),
             missing_weight_policy: $('#missingWeightPolicy').val(),
             ambiguous_weight_policy: $('#ambiguousWeightPolicy').val(),
@@ -1171,6 +1310,26 @@ $(function () {
         });
 
         return payload;
+    }
+
+    function renderLabelDefinitionSummary() {
+        const reference = String($('#labelDefinitionRef').val() || '');
+        const definition = labelDefinitionOptions.find(function (option) { return option.ref === reference; });
+        if (!definition) {
+            $('#labelDefinitionSummary').text('No approved label definition is available.');
+            return;
+        }
+
+        const rb006 = (definition.rules || []).find(function (rule) { return rule.ref === 'RB-006:v1.0'; }) || {};
+        const parameters = rb006.parameters || {};
+        const ruleSummary = (definition.rules || []).map(function (rule) { return String(rule.ref).replace(':', ' '); }).join(', ');
+        const policies = definition.source_policies || {};
+        $('#labelDefinitionSummary').html(''
+            + '<div><strong>' + escapeHtml(definition.label_code) + '</strong> | Status: ' + escapeHtml(definition.status) + '</div>'
+            + '<div>Rules: ' + escapeHtml(ruleSummary) + '</div>'
+            + '<div>MEDIUM: &gt;' + escapeHtml(String(parameters.medium_threshold_percent || '')) + '% to &lt;=' + escapeHtml(String(parameters.high_threshold_percent || '')) + '% | HIGH: &gt;' + escapeHtml(String(parameters.high_threshold_percent || '')) + '%</div>'
+            + '<div>Missing weight: ' + escapeHtml(String(policies.missing_weight_policy || '').replace(/_/g, ' ')) + ' | Ambiguous weight: ' + escapeHtml(String(policies.ambiguous_weight_policy || '').replace(/_/g, ' ')) + '</div>'
+            + '<details class="mt-1"><summary>Governance details</summary>Hash algorithm: ' + escapeHtml(definition.hash_algorithm_version) + '; escalation: ' + escapeHtml(definition.escalation_semantics) + '</details>');
     }
 
     function processDatasetLoop(runId, nextDate) {
@@ -1930,6 +2089,10 @@ $(function () {
             if (summary.ambiguous_weight_policy) {
                 $('#ambiguousWeightPolicy').val(String(summary.ambiguous_weight_policy));
             }
+            if (summary.label_definition_ref && labelDefinitionOptions.some(function (option) { return option.ref === String(summary.label_definition_ref); })) {
+                $('#labelDefinitionRef').val(String(summary.label_definition_ref));
+                renderLabelDefinitionSummary();
+            }
             updateLabelFeatureOverlapWarning();
 
             const status = String(summary.status || '').toUpperCase();
@@ -1994,8 +2157,10 @@ $(function () {
     $('#activateModelBtn').on('click', activateSelectedModel);
     $('#searchNotificationBtn').on('click', searchNotifications);
     $('#trainSplit').on('change', updateStep2DatasetSummary);
+    $('#labelDefinitionRef').on('change', renderLabelDefinitionSummary);
 
     renderProgress();
+    renderLabelDefinitionSummary();
     restoreExpandedGroupsFromStorage();
     renderFeatureCatalog();
     bindFeatureEvents();

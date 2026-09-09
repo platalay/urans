@@ -42,7 +42,7 @@ class MLDatasetPackageService
     public function createRun(array $criteria, int $createdBy): array
     {
         $normalized = $this->normalizeCriteria($criteria);
-        $governanceDefinitionRef = self::GOVERNANCE_LABEL_DEFINITION_REF;
+        $governanceDefinitionRef = (string)$normalized['label_definition_ref'];
         $governanceDefinition = $this->governanceDefinitionResolver()->resolve($governanceDefinitionRef);
         $governanceDefinitionSnapshot = $this->governanceDefinitionResolver()->canonicalSerialize($governanceDefinitionRef);
         $governanceDefinitionHash = $this->governanceDefinitionResolver()->canonicalHash($governanceDefinitionRef);
@@ -1606,7 +1606,27 @@ class MLDatasetPackageService
             'leakage_feature_codes' => $detectedLeakageCodes,
             'shadow_parity_enabled' => (bool)($criteria['shadow_parity_enabled'] ?? false),
             'shadow_definition_ref' => trim((string)($criteria['shadow_definition_ref'] ?? 'LD-RISK-001:v1.0')),
+            'label_definition_ref' => $this->normalizeGovernanceDefinitionReference($criteria),
         ];
+    }
+
+    private function normalizeGovernanceDefinitionReference(array $criteria): string
+    {
+        $reference = array_key_exists('label_definition_ref', $criteria)
+            ? trim((string)$criteria['label_definition_ref'])
+            : self::GOVERNANCE_LABEL_DEFINITION_REF;
+
+        if ($reference === '') {
+            throw new InvalidArgumentException('LABEL_DEFINITION_REFERENCE');
+        }
+
+        $this->governanceDefinitionResolver()->resolve($reference);
+        $definitions = require CONFIG_PATH . '/ml_label_definitions.php';
+        if (($definitions[$reference]['status'] ?? null) !== 'CURRENT_BEHAVIOR_BASELINE') {
+            throw new InvalidArgumentException('LABEL_DEFINITION_NOT_APPROVED');
+        }
+
+        return $reference;
     }
 
     private function normalizeLabelConfiguration(array $criteria, array $featureCodes): array
