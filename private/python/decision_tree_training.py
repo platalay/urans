@@ -139,6 +139,66 @@ def build_result_error(model_run_id: str, status: str, message: str, warnings=No
     }
 
 
+def feature_metadata_by_code(feature_definitions):
+    metadata = {}
+    for row in feature_definitions or []:
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get("code", "")).strip()
+        if code:
+            metadata[code] = row
+    return metadata
+
+
+def encoded_base_feature(encoded_name: str, numeric_features, categorical_features):
+    if encoded_name.startswith("num__"):
+        return encoded_name.split("__", 1)[1]
+    if encoded_name.startswith("cat__"):
+        tail = encoded_name.split("__", 1)[1]
+        for feature in sorted(categorical_features, key=len, reverse=True):
+            prefix = f"{feature}_"
+            if tail == feature or tail.startswith(prefix):
+                return feature
+        return tail.split("_", 1)[0]
+    return encoded_name
+
+
+def build_feature_importance_rows(actual_trained_features, encoded_feature_names, importances, numeric_features, categorical_features, feature_definitions, warnings):
+    if len(encoded_feature_names) != len(importances):
+        warnings.append(f"FEATURE_IMPORTANCE_LENGTH_MISMATCH:encoded={len(encoded_feature_names)}:importance={len(importances)}")
+
+    metadata = feature_metadata_by_code(feature_definitions)
+    raw_importances = {feature: 0.0 for feature in actual_trained_features}
+    for encoded_name, importance in zip(encoded_feature_names, importances):
+        base = encoded_base_feature(str(encoded_name), numeric_features, categorical_features)
+        if base in raw_importances:
+            raw_importances[base] += float(importance)
+
+    total = float(sum(raw_importances.values()))
+    ranked_features = sorted(enumerate(actual_trained_features), key=lambda item: (-raw_importances[item[1]], item[0]))
+    ranks = {feature: rank for rank, (_, feature) in enumerate(ranked_features, start=1)}
+
+    rows = []
+    for order, feature in enumerate(actual_trained_features, start=1):
+        info = metadata.get(feature, {})
+        raw = float(raw_importances[feature])
+        rows.append({
+            "rank": int(ranks[feature]),
+            "training_feature_order": int(order),
+            "feature_code": feature,
+            "feature_display_name": str(info.get("display_name") or info.get("label") or info.get("label_key") or feature),
+            "feature_group": str(info.get("group") or ""),
+            "raw_importance": raw,
+            "normalized_percent": float((raw / total) * 100.0) if total > 0 else 0.0,
+        })
+
+    if len(rows) != len(actual_trained_features):
+        warnings.append(f"FEATURE_IMPORTANCE_RAW_LENGTH_MISMATCH:features={len(actual_trained_features)}:rows={len(rows)}")
+
+    rows.sort(key=lambda row: (row["rank"], row["training_feature_order"]))
+    return rows
+
+
 def train_mode(input_path: str, result_path: str, progress_path: str):
     train_input = read_json(input_path)
     model_run_id = str(train_input.get("model_run_id", ""))
@@ -161,10 +221,13 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
 
         dataset_csv_path = train_input["dataset_csv_path"]
         label_col = str(train_input.get("label_column", "RISK_LEVEL"))
-        metadata_fields = list(train_input.get("metadata_fields") or ["notification_id", "vessel_master_id", "assessment_datetime"])
+        metadata_fields = list(train_input.get("metadata_fields") or ["notification_id", "vessel_master_id", "assessment_datetime", "completeness_percent"])
+        if "completeness_percent" not in metadata_fields:
+            metadata_fields.append("completeness_percent")
         leakage_features = list(train_input.get("leakage_features") or [])
         label_source_like_features = list(train_input.get("label_source_like_features") or [])
         raw_selected_features = list(train_input.get("raw_selected_features") or [])
+        feature_definitions = list(train_input.get("feature_definitions") or [])
 
         df = pd.read_csv(dataset_csv_path)
         if label_col not in df.columns:
@@ -412,16 +475,17 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
         classifier_fitted = pipeline.named_steps["classifier"]
         encoded_feature_names = preprocessor_fitted.get_feature_names_out().tolist()
         importances = classifier_fitted.feature_importances_.tolist()
+        raw_feature_importance_rows = build_feature_importance_rows(actual_trained_features, encoded_feature_names, importances, numeric_features, categorical_features, feature_definitions, warnings)
 
-        fi_rows = []
+        encoded_fi_rows = []
         for i, feature_name in enumerate(encoded_feature_names):
-            fi_rows.append(
+            encoded_fi_rows.append(
                 {
                     "feature": feature_name,
                     "importance": float(importances[i]) if i < len(importances) else 0.0,
                 }
             )
-        fi_rows.sort(key=lambda x: x["importance"], reverse=True)
+        encoded_fi_rows.sort(key=lambda x: x["importance"], reverse=True)
 
         model_path = os.path.join(artifact_dir, "model.joblib")
         metadata_path = os.path.join(artifact_dir, "model_metadata.json")
@@ -431,6 +495,7 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
         cmn_path = os.path.join(artifact_dir, "confusion_matrix_normalized.json")
         fi_json_path = os.path.join(artifact_dir, "feature_importance.json")
         fi_csv_path = os.path.join(artifact_dir, "feature_importance.csv")
+        fi_encoded_json_path = os.path.join(artifact_dir, "feature_importance_encoded.json")
         rules_path = os.path.join(artifact_dir, "decision_tree_rules.txt")
         tree_png_path = os.path.join(artifact_dir, "decision_tree.png")
         tree_simple_png_path = os.path.join(artifact_dir, "decision_tree_simplified.png")
@@ -455,11 +520,12 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
 
         with open(fi_csv_path, "w", encoding="utf-8", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["feature", "importance"])
-            for row in fi_rows:
-                writer.writerow([row["feature"], row["importance"]])
+            writer.writerow(["rank", "training_feature_order", "feature_code", "feature_display_name", "feature_group", "raw_importance", "normalized_percent"])
+            for row in raw_feature_importance_rows:
+                writer.writerow([row["rank"], row["training_feature_order"], row["feature_code"], row["feature_display_name"], row["feature_group"], row["raw_importance"], row["normalized_percent"]])
 
-        write_json(fi_json_path, fi_rows)
+        write_json(fi_json_path, raw_feature_importance_rows)
+        write_json(fi_encoded_json_path, encoded_fi_rows)
 
         rules_text = export_text(classifier_fitted, feature_names=encoded_feature_names)
         with open(rules_path, "w", encoding="utf-8") as f:
@@ -561,6 +627,7 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
             "model_run_id": model_run_id,
             "dataset_run_id": str(train_input.get("dataset_run_id", "")),
             "algorithm": "DecisionTreeClassifier",
+            "algorithm_code": "DECISION_TREE",
             "algorithm_version": sklearn_version,
             "created_at": now_iso(),
             "created_by": train_input.get("created_by"),
@@ -582,6 +649,7 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
             "categorical_features": categorical_features,
             "encoded_feature_names": encoded_feature_names,
             "encoded_feature_count": len(encoded_feature_names),
+            "feature_importance_count": len(raw_feature_importance_rows),
             "label_code": label_col,
             "expected_classes": expected_classes,
             "trained_classes": trained_classes,
@@ -644,6 +712,7 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
             "confusion_matrix_normalized.json",
             "feature_importance.json",
             "feature_importance.csv",
+                "feature_importance_encoded.json",
             "decision_tree_rules.txt",
             "decision_tree.png",
             "decision_tree.svg",
@@ -677,6 +746,7 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
                 "confusion_matrix_normalized": "confusion_matrix_normalized.json",
                 "feature_importance_json": "feature_importance.json",
                 "feature_importance_csv": "feature_importance.csv",
+                "feature_importance_encoded_json": "feature_importance_encoded.json",
                 "decision_tree_rules": "decision_tree_rules.txt",
                 "decision_tree_image": "decision_tree.png",
                 "decision_tree_image_svg": "decision_tree.svg",
@@ -690,7 +760,7 @@ def train_mode(input_path: str, result_path: str, progress_path: str):
                 "test": {k: int(v) for k, v in test_class_dist.items()},
                 "full": {k: int(v) for k, v in y.value_counts().to_dict().items()},
             },
-            "top_feature_importance": fi_rows[:20],
+            "top_feature_importance": raw_feature_importance_rows[:20],
             "tree_depth": int(classifier_fitted.get_depth()),
             "leaf_count": int(classifier_fitted.get_n_leaves()),
         }

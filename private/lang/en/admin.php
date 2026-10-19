@@ -28,6 +28,7 @@ return [
   'inactive_label' => 'Inactive',
   'not_trained' => 'Not trained',
   'model_management_note' => 'Model management supports model versioning, active model selection, training status tracking, and future integration with Random Forest and ANN models.',
+  'rule_catalog_rb009_note' => 'Reserved for future use of historical legal/compliance evidence. Not active until data completeness, point-in-time validity, and threshold criteria are validated.',
   'model_status_prototype' => 'Prototype',
   'model_status_production' => 'Production',
   'model_status_planned' => 'Planned',

@@ -251,6 +251,7 @@ class RuleBasedRiskLabelBuilder
             'source_bucket' => 'CONTROL_WEIGHT',
             'thresholds' => $this->thresholds(),
             'unit_hint' => $weightSignal['unit_hint'],
+            'weight_evidence' => $weightSignal['weight_evidence'] ?? [],
             'exclusion_reason' => $labelValue === null ? 'LABEL_RULE_UNMATCHED' : null,
             'label_source_found' => true,
             'rule_reasons' => array_values(array_unique($reasons)),
@@ -273,6 +274,7 @@ class RuleBasedRiskLabelBuilder
             'source_bucket' => 'CONTROL_WEIGHT',
             'thresholds' => $this->thresholds(),
             'unit_hint' => $weightSignal['unit_hint'],
+            'weight_evidence' => $weightSignal['weight_evidence'] ?? [],
             'exclusion_reason' => $exclusionReason,
             'label_source_found' => $weightSignal['row_count'] > 0,
             'rule_reasons' => [$reason],
@@ -404,6 +406,7 @@ class RuleBasedRiskLabelBuilder
                 'raw_value' => null,
                 'normalized_value' => null,
                 'unit_hint' => 'percent',
+                'weight_evidence' => [],
             ];
         }
 
@@ -462,7 +465,7 @@ class RuleBasedRiskLabelBuilder
         }
 
         $sql = '
-            SELECT excess_percent
+            SELECT cc_weight_kg, estimated_weight_kg, excess_weight_kg, excess_percent
             FROM notification_preliminary_weight
             WHERE notification_id = :notification_id
         ';
@@ -478,11 +481,21 @@ class RuleBasedRiskLabelBuilder
                 'raw_value' => null,
                 'normalized_value' => null,
                 'unit_hint' => 'percent',
+                'weight_evidence' => [],
             ];
         }
 
         return array_merge($this->weightSignalFromStoredPercent((float)$rows[0]['excess_percent']), [
             'row_count' => 1,
+            'weight_evidence' => [
+                'source_table' => 'notification_preliminary_weight',
+                'source_fields' => [
+                    'cc_weight_kg' => $rows[0]['cc_weight_kg'] === null ? null : (float)$rows[0]['cc_weight_kg'],
+                    'estimated_weight_kg' => $rows[0]['estimated_weight_kg'] === null ? null : (float)$rows[0]['estimated_weight_kg'],
+                    'excess_weight_kg' => $rows[0]['excess_weight_kg'] === null ? null : (float)$rows[0]['excess_weight_kg'],
+                    'excess_percent' => (float)$rows[0]['excess_percent'],
+                ],
+            ],
         ]);
     }
 

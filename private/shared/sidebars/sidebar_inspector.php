@@ -93,22 +93,22 @@
     </a>
   </li>
 
-  <li class="nav-item <?php echo is_active(['/compliance_records/index.php']); ?>">
-    <a class="nav-link collapsed"
+  <li class="nav-item <?php echo is_active(['/compliance_records']); ?>">
+    <a class="nav-link <?php echo is_menu_expanded(['/compliance_records']) ? '' : 'collapsed'; ?>"
        href="#"
        data-toggle="collapse"
        data-target="#collapseComplianceRecords"
-       aria-expanded="true"
+      aria-expanded="<?php echo is_menu_expanded(['/compliance_records']) ? 'true' : 'false'; ?>"
        aria-controls="collapseComplianceRecords">
       <i class="fas fa-fw fa-balance-scale"></i>
       <span><?= h(t('sidebar', 'menu_compliance_records')); ?></span>
     </a>
 
     <div id="collapseComplianceRecords"
-         class="collapse <?php echo is_active(['/compliance_records/index.php'], true); ?>">
+         class="collapse <?php echo is_active(['/compliance_records'], true); ?>">
       <div class="bg-white py-2 collapse-inner rounded">
         <h6 class="collapse-header"><?= h(t('sidebar', 'menu_compliance_records')); ?></h6>
-        <a class="collapse-item" href="<?php echo url_for('/compliance_records/index.php'); ?>">
+        <a class="collapse-item <?php echo is_active(['/compliance_records']); ?>" href="<?php echo url_for('/compliance_records/index.php'); ?>">
           <?= h(t('compliance', 'all_records')); ?>
         </a>
       </div>

@@ -73,7 +73,18 @@ class ControlledRiskLabelBuilder extends RuleBasedRiskLabelBuilder
         if ($this->weightRowCount !== 1) {
             return ['row_count' => $this->weightRowCount, 'has_source' => false, 'raw_value' => null, 'normalized_value' => null, 'unit_hint' => 'percent'];
         }
-        return array_merge($this->weightSignalFromStoredPercent($this->excessPercent), ['row_count' => 1]);
+        return array_merge($this->weightSignalFromStoredPercent($this->excessPercent), [
+            'row_count' => 1,
+            'weight_evidence' => [
+                'source_table' => 'notification_preliminary_weight',
+                'source_fields' => [
+                    'cc_weight_kg' => 6400.0,
+                    'estimated_weight_kg' => 7200.0,
+                    'excess_weight_kg' => 800.0,
+                    'excess_percent' => $this->excessPercent,
+                ],
+            ],
+        ]);
     }
 
     protected function fetchConfiguredRuleSignals(array $notification, string $notificationDate, string $assessmentDateTime): array
@@ -212,6 +223,22 @@ add_result($results, 'U_base_only_is_low', $baseOnly['label_value'] === 'LOW' &&
 
 $mediumWithHighDisabled = build_configured_label($database, 12.0, ['base' => true, 'rb_002' => true, 'rb_006_high' => false], 1, ['cc_count' => 2]);
 add_result($results, 'V_disabled_high_with_enabled_medium_is_medium', $mediumWithHighDisabled['label_value'] === 'MEDIUM' && $mediumWithHighDisabled['matched_rule'] === 'RB-002', $mediumWithHighDisabled);
+
+$evidenceHigh = build_configured_label($database, 11.1111, $defaultRules);
+$highEvidenceFields = $evidenceHigh['weight_evidence']['source_fields'] ?? [];
+add_result($results, 'W_high_weight_evidence_preserves_label_and_source_fields', $evidenceHigh['label_value'] === 'HIGH'
+    && $evidenceHigh['matched_rule'] === 'RB-006_HIGH'
+    && ($highEvidenceFields['cc_weight_kg'] ?? null) === 6400.0
+    && ($highEvidenceFields['estimated_weight_kg'] ?? null) === 7200.0
+    && ($highEvidenceFields['excess_weight_kg'] ?? null) === 800.0
+    && ($highEvidenceFields['excess_percent'] ?? null) === 11.1111, $evidenceHigh);
+
+$evidenceMedium = build_configured_label($database, 8.0, $defaultRules);
+$mediumEvidenceFields = $evidenceMedium['weight_evidence']['source_fields'] ?? [];
+add_result($results, 'X_medium_weight_evidence_uses_same_structure', $evidenceMedium['label_value'] === 'MEDIUM'
+    && $evidenceMedium['matched_rule'] === 'RB-006_MEDIUM'
+    && ($mediumEvidenceFields['excess_percent'] ?? null) === 8.0
+    && isset($mediumEvidenceFields['cc_weight_kg'], $mediumEvidenceFields['estimated_weight_kg'], $mediumEvidenceFields['excess_weight_kg']), $evidenceMedium);
 
 $overallPass = !in_array(false, array_column($results, 'pass'), true);
 echo json_encode([

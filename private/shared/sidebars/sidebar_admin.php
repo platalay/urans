@@ -69,11 +69,11 @@
 
   <!-- Machine Learning -->
   <li class="nav-item <?php echo is_active(['/admin/models']); ?>">
-    <a class="nav-link collapsed"
+    <a class="nav-link <?php echo is_menu_expanded(['/admin/models']) ? '' : 'collapsed'; ?>"
        href="#"
        data-toggle="collapse"
        data-target="#collapseMachineLearning"
-       aria-expanded="true"
+       aria-expanded="<?php echo is_menu_expanded(['/admin/models']) ? 'true' : 'false'; ?>"
        aria-controls="collapseMachineLearning">
       <i class="fas fa-fw fa-brain"></i>
       <span><?php echo t('sidebar', 'menu_machine_learning'); ?></span>
@@ -90,6 +90,10 @@
            href="<?php echo url_for('/admin/models/train.php'); ?>">
           <?php echo h(t('sidebar', 'menu_ml_train')); ?>
         </a>
+          <a class="collapse-item <?php echo is_active(['/admin/models/definitions.php']); ?>"
+             href="<?php echo url_for('/admin/models/definitions.php'); ?>">
+            <?php echo h(t('sidebar', 'menu_ml_definitions')); ?>
+          </a>
       </div>
     </div>
   </li>
@@ -104,11 +108,17 @@
       '/vessel/statistics'
   ]); ?>">
 
-    <a class="nav-link collapsed"
+    <a class="nav-link <?php echo is_menu_expanded([
+      '/vessel/import.php', '/vessel/upload_registry.php', '/vessel/batch_history.php',
+      '/vessel/batches', '/vessel/vessel_master.php', '/vessel/statistics'
+    ]) ? '' : 'collapsed'; ?>"
        href="#"
        data-toggle="collapse"
        data-target="#collapseVesselRegistry"
-       aria-expanded="true"
+       aria-expanded="<?php echo is_menu_expanded([
+         '/vessel/import.php', '/vessel/upload_registry.php', '/vessel/batch_history.php',
+         '/vessel/batches', '/vessel/vessel_master.php', '/vessel/statistics'
+       ]) ? 'true' : 'false'; ?>"
        aria-controls="collapseVesselRegistry">
 
       <i class="fas fa-fw fa-ship"></i>
@@ -132,22 +142,22 @@
           <?= h(t('vessel', 'menu_registry')); ?>
         </h6>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/vessel/import.php', '/vessel/upload_registry.php']); ?>"
         href="<?php echo url_for('/vessel/import.php'); ?>">
           <?= h(t('vessel', 'menu_import_registry')); ?>
         </a>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/vessel/batches', '/vessel/batch_history.php']); ?>"
            href="<?php echo url_for('/vessel/batches/index.php'); ?>">
           <?= h(t('vessel', 'menu_batch_history')); ?>
         </a>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/vessel/vessel_master.php', '/vessel/view.php', '/vessel/edit.php']); ?>"
            href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
           <?= h(t('vessel', 'menu_vessel_master')); ?>
         </a>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/vessel/statistics']); ?>"
            href="<?php echo url_for('/vessel/statistics/index.php'); ?>">
           <?= h(t('vessel', 'menu_statistics')); ?>
         </a>
@@ -162,13 +172,13 @@
 
   <div class="sidebar-heading"><?php echo h(t('sidebar', 'section_risk_management')); ?></div>
 
-  <li class="nav-item <?php echo is_active(['/compliance_records/index.php', '/compliance_record_types/']); ?>">
+  <li class="nav-item <?php echo is_active(['/compliance_records', '/compliance_record_types']); ?>">
 
-    <a class="nav-link collapsed"
+    <a class="nav-link <?php echo is_menu_expanded(['/compliance_records', '/compliance_record_types']) ? '' : 'collapsed'; ?>"
        href="#"
        data-toggle="collapse"
        data-target="#collapseComplianceRecords"
-       aria-expanded="true"
+      aria-expanded="<?php echo is_menu_expanded(['/compliance_records', '/compliance_record_types']) ? 'true' : 'false'; ?>"
        aria-controls="collapseComplianceRecords">
 
       <i class="fas fa-fw fa-balance-scale"></i>
@@ -177,18 +187,18 @@
     </a>
 
         <div id="collapseComplianceRecords"
-          class="collapse <?php echo is_active(['/compliance_records/index.php', '/compliance_record_types/'], true); ?>">
+          class="collapse <?php echo is_active(['/compliance_records', '/compliance_record_types'], true); ?>">
 
       <div class="bg-white py-2 collapse-inner rounded">
 
         <h6 class="collapse-header"><?= h(t('sidebar', 'menu_compliance_records')); ?></h6>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/compliance_records']); ?>"
            href="<?php echo url_for('/compliance_records/index.php'); ?>">
           <?= h(t('compliance', 'all_records')); ?>
         </a>
 
-        <a class="collapse-item <?php echo is_active(['/compliance_record_types/']); ?>"
+        <a class="collapse-item <?php echo is_active(['/compliance_record_types']); ?>"
            href="<?php echo url_for('/compliance_record_types/index.php'); ?>">
           <?= h(t('compliance', 'record_type_management')); ?>
         </a>
@@ -257,7 +267,7 @@
 
 
   <!-- Audit Logs -->
-    <li class="nav-item">
+    <li class="nav-item <?php echo is_active(['/audit_logs']); ?>">
       <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
         <i class="fas fa-clipboard-list"></i>
         <span><?= h(t('sidebar', 'menu_audit_logs')); ?></span>
@@ -265,22 +275,13 @@
     </li>
 
   <!-- PPS -->
-  <li class="nav-item <?php echo is_active([
-      '/pps/import.php',
-      '/pps/batches/index.php',
-      '/pps/statistics/index.php',
-      '/pps/data/port_calls.php',
-      '/pps/data/port_call_view.php',
-      '/pps/data/catch_items.php',
-      '/pps_vessel_mapping/index.php',
-      '/pps_vessel_mapping/edit.php'
-  ]); ?>">
+  <li class="nav-item <?php echo is_active(['/pps', '/pps_vessel_mapping']); ?>">
 
-    <a class="nav-link collapsed"
+    <a class="nav-link <?php echo is_menu_expanded(['/pps', '/pps_vessel_mapping']) ? '' : 'collapsed'; ?>"
        href="#"
        data-toggle="collapse"
        data-target="#collapsePPS"
-       aria-expanded="true"
+      aria-expanded="<?php echo is_menu_expanded(['/pps', '/pps_vessel_mapping']) ? 'true' : 'false'; ?>"
        aria-controls="collapsePPS">
 
       <i class="fas fa-fw fa-file-excel"></i>
@@ -289,16 +290,7 @@
     </a>
 
     <div id="collapsePPS"
-         class="collapse <?php echo is_active([
-             '/pps/import.php',
-             '/pps/batches/index.php',
-         '/pps/statistics/index.php',
-         '/pps/data/port_calls.php',
-         '/pps/data/port_call_view.php',
-         '/pps/data/catch_items.php',
-         '/pps_vessel_mapping/index.php',
-         '/pps_vessel_mapping/edit.php'
-         ], true); ?>">
+         class="collapse <?php echo is_active(['/pps', '/pps_vessel_mapping'], true); ?>">
 
       <div class="bg-white py-2 collapse-inner rounded">
 
@@ -306,32 +298,32 @@
           <?= h(t('sidebar', 'menu_pps_data')); ?>
         </h6>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/pps/import.php']); ?>"
            href="<?php echo url_for('/pps/import.php'); ?>">
           <?= h(t('pps', 'import_title')); ?>
         </a>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/pps/batches']); ?>"
            href="<?php echo url_for('/pps/batches/index.php'); ?>">
           <?= h(t('pps', 'batch_history')); ?>
         </a>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/pps/statistics']); ?>"
            href="<?php echo url_for('/pps/statistics/index.php'); ?>">
           <?= h(t('pps', 'statistics_title')); ?>
         </a>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/pps/data/port_calls.php', '/pps/data/port_call_view.php']); ?>"
             href="<?php echo url_for('/pps/data/port_calls.php'); ?>">
             <?= h(t('pps', 'pps_port_calls')); ?>
           </a>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/pps/data/catch_items.php']); ?>"
             href="<?php echo url_for('/pps/data/catch_items.php'); ?>">
             <?= h(t('pps', 'pps_catch_items')); ?>
           </a>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/pps_vessel_mapping']); ?>"
            href="<?php echo url_for('/pps_vessel_mapping/index.php'); ?>">
             <?= h(t('pps', 'pps_vessel_mapping')); ?>
         </a>

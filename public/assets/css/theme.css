@@ -148,6 +148,24 @@ a:hover {
     background: var(--primary-light);
 }
 
+/* Long TH/EN submenu labels must wrap instead of overflowing the sidebar */
+.sidebar .nav-item .collapse .collapse-inner,
+.sidebar .nav-item .collapsing .collapse-inner {
+    max-width: 14rem;
+    box-sizing: border-box;
+}
+
+.sidebar .nav-item .collapse .collapse-inner .collapse-header,
+.sidebar .nav-item .collapsing .collapse-inner .collapse-header,
+.sidebar .nav-item .collapse .collapse-inner .collapse-item,
+.sidebar .nav-item .collapsing .collapse-inner .collapse-item {
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    line-height: 1.3;
+}
+
 .topbar {
     background: var(--surface);
 }

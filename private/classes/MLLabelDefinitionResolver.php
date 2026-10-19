@@ -63,7 +63,13 @@ class MLLabelDefinitionResolver
 
     public function canonicalSerialize(string $definitionReference): string
     {
-        $snapshot = $this->canonicalizeValue($this->resolve($definitionReference));
+        return $this->canonicalSerializeResolvedDefinition($this->resolve($definitionReference));
+    }
+
+    public function canonicalSerializeResolvedDefinition(array $resolvedDefinition): string
+    {
+        $this->assertRequiredSemanticFields($resolvedDefinition);
+        $snapshot = $this->canonicalizeValue($resolvedDefinition);
         $encoded = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($encoded === false) {
             throw new RuntimeException('CANONICAL_SERIALIZATION_FAILED');
@@ -74,6 +80,11 @@ class MLLabelDefinitionResolver
     public function canonicalHash(string $definitionReference): string
     {
         return hash('sha256', $this->canonicalSerialize($definitionReference));
+    }
+
+    public function canonicalHashResolvedDefinition(array $resolvedDefinition): string
+    {
+        return hash('sha256', $this->canonicalSerializeResolvedDefinition($resolvedDefinition));
     }
 
     public function resolveRule(string $ruleReference): array
@@ -99,7 +110,17 @@ class MLLabelDefinitionResolver
 
     public function canonicalSerializeRule(string $ruleReference): string
     {
-        $payload = $this->canonicalizeValue($this->resolveRule($ruleReference));
+        return $this->canonicalSerializeResolvedRule($this->resolveRule($ruleReference));
+    }
+
+    public function canonicalSerializeResolvedRule(array $resolvedRule): string
+    {
+        foreach (['rule_code', 'rule_version', 'parameters', 'output_mapping', 'escalation_semantics'] as $field) {
+            if (!array_key_exists($field, $resolvedRule)) {
+                throw new InvalidArgumentException('MISSING_REQUIRED_SEMANTIC_FIELD:' . $field);
+            }
+        }
+        $payload = $this->canonicalizeValue($resolvedRule);
         $encoded = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($encoded === false) {
             throw new RuntimeException('CANONICAL_SERIALIZATION_FAILED');
@@ -110,6 +131,11 @@ class MLLabelDefinitionResolver
     public function canonicalHashRule(string $ruleReference): string
     {
         return hash('sha256', $this->canonicalSerializeRule($ruleReference));
+    }
+
+    public function canonicalHashResolvedRule(array $resolvedRule): string
+    {
+        return hash('sha256', $this->canonicalSerializeResolvedRule($resolvedRule));
     }
 
     private function canonicalizeValue($value)

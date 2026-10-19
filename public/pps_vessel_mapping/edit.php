@@ -103,6 +103,35 @@ if (is_post_request()) {
     $mapping_identity = trim((string) ($mapping['source_vessel_name'] ?? '') . ' ' . (string) ($mapping['source_registration_no'] ?? ''));
 
     try {
+        if ($action === 'change_mapping') {
+            $new_vessel_id = filter_var($_POST['vessel_id'] ?? null, FILTER_VALIDATE_INT);
+            $change_reason = trim((string) ($_POST['change_reason'] ?? ''));
+
+            if ($new_vessel_id === false || $new_vessel_id === null || $new_vessel_id <= 0) {
+                $_SESSION['message'] = t('pps', 'invalid_vessel_id');
+                $_SESSION['message_type'] = 'warning';
+                redirect_to(url_for('/pps_vessel_mapping/edit.php?mapping_id=' . $mapping_id));
+            }
+
+            if ($change_reason === '' || (function_exists('mb_strlen') ? mb_strlen($change_reason, 'UTF-8') : strlen($change_reason)) > 500) {
+                $_SESSION['message'] = t('pps', 'mapping_reason_required');
+                $_SESSION['message_type'] = 'warning';
+                redirect_to(url_for('/pps_vessel_mapping/edit.php?mapping_id=' . $mapping_id));
+            }
+
+            PpsVesselMappingService::changeMapping(
+                $database,
+                $mapping_id,
+                (int) $new_vessel_id,
+                $verified_by,
+                $change_reason
+            );
+
+            $_SESSION['message'] = t('pps', 'mapping_update_success');
+            $_SESSION['message_type'] = 'success';
+            redirect_to(url_for('/pps_vessel_mapping/index.php'));
+        }
+
         if ($action === 'confirm_name_exact') {
             $is_confirmable = (
                 (string) ($mapping['match_method'] ?? '') === 'NAME_EXACT'
@@ -158,12 +187,57 @@ if (is_post_request()) {
         $_SESSION['message'] = t('pps', 'invalid_request_action');
         $_SESSION['message_type'] = 'warning';
         redirect_to(url_for('/pps_vessel_mapping/edit.php?mapping_id=' . $mapping_id));
+    } catch (DomainException $e) {
+        $_SESSION['message'] = t('pps', $e->getMessage());
+        $_SESSION['message_type'] = 'warning';
+        redirect_to(url_for('/pps_vessel_mapping/edit.php?mapping_id=' . $mapping_id));
     } catch (Throwable $e) {
         error_log($e->getMessage());
         $_SESSION['message'] = t('pps', 'mapping_update_failed');
         $_SESSION['message_type'] = 'danger';
         redirect_to(url_for('/pps_vessel_mapping/edit.php?mapping_id=' . $mapping_id));
     }
+}
+
+$vessel_search = trim((string) ($_GET['vessel_search'] ?? ''));
+$vessel_results = [];
+$selected_vessel = null;
+
+if ($vessel_search !== '') {
+    $stmt_vessels = $database->prepare(
+        "SELECT id, vessel_name, registry_id, license_no, vessel_type, flag_country, owner_name
+         FROM vessel_master
+         WHERE deleted_at IS NULL
+           AND is_active = 1
+           AND (
+               vessel_name LIKE :vessel_name
+               OR COALESCE(registry_id, '') LIKE :registry_id
+               OR license_no LIKE :license_no
+           )
+         ORDER BY vessel_name ASC, id ASC
+         LIMIT 30"
+    );
+    $search_pattern = '%' . $vessel_search . '%';
+    $stmt_vessels->execute([
+        ':vessel_name' => $search_pattern,
+        ':registry_id' => $search_pattern,
+        ':license_no' => $search_pattern,
+    ]);
+    $vessel_results = $stmt_vessels->fetchAll(PDO::FETCH_ASSOC);
+}
+
+$selected_vessel_id = filter_input(INPUT_GET, 'selected_vessel_id', FILTER_VALIDATE_INT);
+if ($selected_vessel_id !== false && $selected_vessel_id !== null && $selected_vessel_id > 0) {
+    $stmt_selected_vessel = $database->prepare(
+        "SELECT id, vessel_name, registry_id, license_no, vessel_type, flag_country, owner_name
+         FROM vessel_master
+         WHERE id = :vessel_id
+           AND deleted_at IS NULL
+           AND is_active = 1
+         LIMIT 1"
+    );
+    $stmt_selected_vessel->execute([':vessel_id' => $selected_vessel_id]);
+    $selected_vessel = $stmt_selected_vessel->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
 $flash_message = $_SESSION['message'] ?? '';
@@ -320,6 +394,127 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
             <?php } else { ?>
                 <div class="alert alert-secondary mb-0"><?= h(t('pps', 'no_current_mapping')); ?></div>
+            <?php } ?>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary"><?= h(t('pps', 'mapping_change_title')); ?></h6>
+        </div>
+        <div class="card-body">
+            <p class="text-muted"><?= h(t('pps', 'mapping_change_description')); ?></p>
+
+            <form method="get" class="form-row align-items-end mb-4">
+                <input type="hidden" name="mapping_id" value="<?= (int) $mapping_id; ?>">
+                <div class="col-md-9 mb-2">
+                    <label for="vesselSearch"><?= h(t('pps', 'search_vessel_master')); ?></label>
+                    <input
+                        type="search"
+                        class="form-control"
+                        id="vesselSearch"
+                        name="vessel_search"
+                        value="<?= h($vessel_search); ?>"
+                        placeholder="<?= h(t('pps', 'vessel_master_search_placeholder')); ?>"
+                    >
+                </div>
+                <div class="col-md-3 mb-2">
+                    <button type="submit" class="btn btn-outline-primary btn-block">
+                        <i class="fas fa-search mr-1"></i><?= h(t('pps', 'search')); ?>
+                    </button>
+                </div>
+            </form>
+
+            <?php if ($vessel_search !== '') { ?>
+                <?php if (!empty($vessel_results)) { ?>
+                    <div class="table-responsive mb-4">
+                        <table class="table table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th><?= h(t('pps', 'vessel_id')); ?></th>
+                                    <th><?= h(t('pps', 'master_vessel_name')); ?></th>
+                                    <th><?= h(t('pps', 'master_registry_id')); ?></th>
+                                    <th><?= h(t('pps', 'master_license')); ?></th>
+                                    <th><?= h(t('pps', 'master_vessel_type')); ?></th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($vessel_results as $vessel) { ?>
+                                    <?php
+                                    $compare_url = url_for('/pps_vessel_mapping/edit.php') . '?' . http_build_query([
+                                        'mapping_id' => $mapping_id,
+                                        'vessel_search' => $vessel_search,
+                                        'selected_vessel_id' => (int) $vessel['id'],
+                                    ]);
+                                    ?>
+                                    <tr>
+                                        <td><?= h($vessel['id']); ?></td>
+                                        <td><?= h($vessel['vessel_name']); ?></td>
+                                        <td><?= h($vessel['registry_id'] ?? '-'); ?></td>
+                                        <td><?= h($vessel['license_no']); ?></td>
+                                        <td><?= h($vessel['vessel_type']); ?></td>
+                                        <td class="text-nowrap">
+                                            <a class="btn btn-sm btn-outline-secondary" href="<?= h($compare_url); ?>">
+                                                <?= h(t('pps', 'compare_vessel')); ?>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                <?php } ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php } else { ?>
+                    <div class="alert alert-secondary"><?= h(t('pps', 'no_vessel_master_results')); ?></div>
+                <?php } ?>
+            <?php } ?>
+
+            <?php if ($selected_vessel) { ?>
+                <h6 class="font-weight-bold mb-3"><?= h(t('pps', 'compare_mapping_title')); ?></h6>
+                <div class="row mb-4">
+                    <div class="col-md-6 mb-3">
+                        <div class="border rounded p-3 h-100">
+                            <h6 class="font-weight-bold"><?= h(t('pps', 'source_pps_section')); ?></h6>
+                            <div><?= h(t('pps', 'source_vessel_name')); ?>: <?= h($mapping['source_vessel_name'] ?? '-'); ?></div>
+                            <div><?= h(t('pps', 'source_registration_no')); ?>: <?= h($mapping['source_registration_no'] ?? '-'); ?></div>
+                            <div><?= h(t('pps', 'normalized_vessel_name')); ?>: <?= h($mapping['normalized_vessel_name'] ?? '-'); ?></div>
+                            <div><?= h(t('pps', 'normalized_registration_no')); ?>: <?= h($mapping['normalized_registration_no'] ?? '-'); ?></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="border rounded p-3 h-100">
+                            <h6 class="font-weight-bold"><?= h(t('pps', 'selected_vessel_section')); ?></h6>
+                            <div><?= h(t('pps', 'vessel_id')); ?>: <?= h($selected_vessel['id']); ?></div>
+                            <div><?= h(t('pps', 'master_vessel_name')); ?>: <?= h($selected_vessel['vessel_name']); ?></div>
+                            <div><?= h(t('pps', 'master_registry_id')); ?>: <?= h($selected_vessel['registry_id'] ?? '-'); ?></div>
+                            <div><?= h(t('pps', 'master_license')); ?>: <?= h($selected_vessel['license_no']); ?></div>
+                            <div><?= h(t('pps', 'master_vessel_type')); ?>: <?= h($selected_vessel['vessel_type']); ?></div>
+                            <div><?= h(t('pps', 'master_flag_country')); ?>: <?= h($selected_vessel['flag_country'] ?? '-'); ?></div>
+                            <div><?= h(t('pps', 'master_owner_name')); ?>: <?= h($selected_vessel['owner_name'] ?? '-'); ?></div>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="post" class="border-top pt-3">
+                    <?= csrf_field(); ?>
+                    <input type="hidden" name="mapping_id" value="<?= (int) $mapping_id; ?>">
+                    <input type="hidden" name="action" value="change_mapping">
+                    <input type="hidden" name="vessel_id" value="<?= (int) $selected_vessel['id']; ?>">
+                    <div class="form-group">
+                        <label for="changeReason"><?= h(t('pps', 'mapping_change_reason')); ?></label>
+                        <textarea
+                            class="form-control"
+                            id="changeReason"
+                            name="change_reason"
+                            rows="3"
+                            maxlength="500"
+                            required
+                        ></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fas fa-exchange-alt mr-1"></i><?= h(t('pps', 'save_mapping_change')); ?>
+                    </button>
+                </form>
             <?php } ?>
         </div>
     </div>

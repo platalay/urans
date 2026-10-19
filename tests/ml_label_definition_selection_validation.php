@@ -45,20 +45,16 @@ $definitions = require CONFIG_PATH . '/ml_label_definitions.php';
 $rules = require CONFIG_PATH . '/ml_rule_definitions.php';
 $resolver = new MLLabelDefinitionResolver($definitions, $rules);
 $service = new MLDatasetPackageService($database);
+$registryService = new MLDefinitionRegistryService($database);
 
-$approved = [];
-foreach ($definitions as $reference => $definition) {
-    if (($definition['status'] ?? '') === 'CURRENT_BEHAVIOR_BASELINE') {
-        $approved[] = $reference;
-    }
-}
-selection_result($results, 'A_approved_option_includes_baseline', $approved === ['LD-RISK-001:v1.0']);
-selection_result($results, 'B_ui_derives_options_from_definition_catalog', strpos($uiSource, "require CONFIG_PATH . '/ml_label_definitions.php'") !== false && strpos($uiSource, '$labelDefinitionOptions') !== false && strpos($uiSource, "CURRENT_BEHAVIOR_BASELINE") !== false);
-selection_result($results, 'C_ui_exposes_version_and_status_only_for_approved_rules', strpos($uiSource, "'version' =>") !== false && strpos($uiSource, "'status' =>") !== false && strpos($uiSource, "'VALIDATED'") !== false);
-selection_result($results, 'C2_backend_rejects_non_approved_definition_status', strpos(file_get_contents(ROOT_PATH . '/private/classes/MLDatasetPackageService.php'), "LABEL_DEFINITION_NOT_APPROVED") !== false && strpos(file_get_contents(ROOT_PATH . '/private/classes/MLDatasetPackageService.php'), "CURRENT_BEHAVIOR_BASELINE") !== false);
+$approved = array_column($registryService->approvedLabelOptions(), 'ref');
+selection_result($results, 'A_approved_options_include_baseline_only_when_v2_is_not_approved', in_array('LD-RISK-001:v1.0', $approved, true) && array_reduce($registryService->approvedLabelOptions(), static fn(bool $valid, array $option): bool => $valid && $option['status'] === 'APPROVED', true));
+selection_result($results, 'B_ui_derives_options_from_approved_registry', strpos($uiSource, 'MLDefinitionRegistryService') !== false && strpos($uiSource, 'approvedLabelOptions()') !== false);
+selection_result($results, 'C_ui_exposes_version_and_status_from_approved_registry', strpos(file_get_contents(ROOT_PATH . '/private/classes/MLDefinitionRegistryService.php'), "'status' => \$label['status']") !== false && strpos(file_get_contents(ROOT_PATH . '/private/classes/MLDefinitionRegistryService.php'), "!== 'APPROVED'") !== false);
+selection_result($results, 'C2_backend_rejects_non_approved_definition_status', strpos(file_get_contents(ROOT_PATH . '/private/classes/MLDefinitionRegistryService.php'), "LABEL_DEFINITION_NOT_APPROVED") !== false && strpos(file_get_contents(ROOT_PATH . '/private/classes/MLDefinitionRegistryService.php'), 'resolveApprovedLabel') !== false);
 selection_result($results, 'D_ui_uses_select_without_threshold_input', strpos($uiSource, 'id="labelDefinitionRef"') !== false && strpos($uiSource, 'name="label_definition_ref"') !== false && strpos($uiSource, 'name="label_definition_threshold"') === false);
 selection_result($results, 'E_request_sends_explicit_definition_ref', strpos($uiSource, "label_definition_ref: \$('#labelDefinitionRef').val()") !== false && strpos($endpointSource, "'label_definition_ref' => \$_POST['label_definition_ref'] ?? null") !== false);
-selection_result($results, 'F_rule_selector_is_explicitly_non_governing_in_phase_5a', strpos($uiSource, 'does not change label execution in this phase') !== false);
+selection_result($results, 'F_rule_selector_is_read_only_and_execution_fields_remain', strpos($uiSource, 'Resolved Rules / Rule Details') !== false && strpos($uiSource, 'label-rule-checkbox') === false && strpos($uiSource, 'label-rule-execution-input') !== false && strpos($uiSource, 'label_rule_codes: collectSelectedLabelRuleCodes()') !== false);
 
 $created = $service->createRun(selection_criteria(), 0);
 $runId = (string)$created['summary']['dataset_run_id'];

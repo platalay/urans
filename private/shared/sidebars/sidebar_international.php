@@ -12,7 +12,7 @@
     <div class="sidebar-brand-icon">
 
       <img src="<?php echo url_for('/assets/imgs/logos/png/white/logo-white.png'); ?>"
-           alt="URANS Logo"
+           alt="<?php echo h(t('sidebar', 'brand_logo_alt')); ?>"
            style="width:48px;height:48px;object-fit:contain;">
 
     </div>
@@ -22,7 +22,7 @@
       URANS <br>
 
       <small style="font-size:0.75rem;letter-spacing:1px;">
-        INTERNATIONAL
+        <?php echo h(t('sidebar', 'brand_role_international')); ?>
       </small>
 
     </div>
@@ -65,22 +65,22 @@
     <?php echo h(t('sidebar', 'section_risk_management')); ?>
   </div>
 
-  <li class="nav-item <?php echo is_active(['/compliance_records/index.php']); ?>">
-    <a class="nav-link collapsed"
+  <li class="nav-item <?php echo is_active(['/compliance_records']); ?>">
+    <a class="nav-link <?php echo is_menu_expanded(['/compliance_records']) ? '' : 'collapsed'; ?>"
        href="#"
        data-toggle="collapse"
        data-target="#collapseComplianceRecords"
-       aria-expanded="true"
+      aria-expanded="<?php echo is_menu_expanded(['/compliance_records']) ? 'true' : 'false'; ?>"
        aria-controls="collapseComplianceRecords">
       <i class="fas fa-fw fa-balance-scale"></i>
       <span><?php echo t('sidebar', 'menu_compliance_records'); ?></span>
     </a>
 
     <div id="collapseComplianceRecords"
-         class="collapse <?php echo is_active(['/compliance_records/index.php'], true); ?>">
+         class="collapse <?php echo is_active(['/compliance_records'], true); ?>">
       <div class="bg-white py-2 collapse-inner rounded">
         <h6 class="collapse-header"><?php echo h(t('sidebar', 'menu_compliance_records')); ?></h6>
-        <a class="collapse-item" href="<?php echo url_for('/compliance_records/index.php'); ?>">
+        <a class="collapse-item <?php echo is_active(['/compliance_records']); ?>" href="<?php echo url_for('/compliance_records/index.php'); ?>">
           <?= h(t('compliance', 'all_records')); ?>
         </a>
       </div>
@@ -88,10 +88,10 @@
   </li>
 
   <!-- Audit Logs -->
-    <li class="nav-item">
+    <li class="nav-item <?php echo is_active(['/audit_logs']); ?>">
       <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
         <i class="fas fa-clipboard-list"></i>
-        <span>Audit Logs</span>
+        <span><?= h(t('sidebar', 'menu_audit_logs')); ?></span>
       </a>
     </li>
 

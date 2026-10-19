@@ -43,9 +43,9 @@ class MLDatasetPackageService
     {
         $normalized = $this->normalizeCriteria($criteria);
         $governanceDefinitionRef = (string)$normalized['label_definition_ref'];
-        $governanceDefinition = $this->governanceDefinitionResolver()->resolve($governanceDefinitionRef);
-        $governanceDefinitionSnapshot = $this->governanceDefinitionResolver()->canonicalSerialize($governanceDefinitionRef);
-        $governanceDefinitionHash = $this->governanceDefinitionResolver()->canonicalHash($governanceDefinitionRef);
+        $governanceDefinition = (new MLDefinitionRegistryService($this->database))->resolveApprovedLabel($governanceDefinitionRef);
+        $governanceDefinitionSnapshot = $this->governanceDefinitionResolver()->canonicalSerializeResolvedDefinition($governanceDefinition);
+        $governanceDefinitionHash = $this->governanceDefinitionResolver()->canonicalHashResolvedDefinition($governanceDefinition);
         $shadowParityEnabled = (bool)($normalized['shadow_parity_enabled'] ?? false);
         $shadowDefinitionRef = (string)($normalized['shadow_definition_ref'] ?? 'LD-RISK-001:v1.0');
         $shadowDefinition = null;
@@ -1620,11 +1620,7 @@ class MLDatasetPackageService
             throw new InvalidArgumentException('LABEL_DEFINITION_REFERENCE');
         }
 
-        $this->governanceDefinitionResolver()->resolve($reference);
-        $definitions = require CONFIG_PATH . '/ml_label_definitions.php';
-        if (($definitions[$reference]['status'] ?? null) !== 'CURRENT_BEHAVIOR_BASELINE') {
-            throw new InvalidArgumentException('LABEL_DEFINITION_NOT_APPROVED');
-        }
+        (new MLDefinitionRegistryService($this->database))->resolveApprovedLabel($reference);
 
         return $reference;
     }

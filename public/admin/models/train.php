@@ -59,35 +59,7 @@ try {
 
 $featureCatalog = require CONFIG_PATH . '/ml_feature_groups.php';
 $labelRuleCatalog = require CONFIG_PATH . '/ml_label_rules.php';
-$labelDefinitions = require CONFIG_PATH . '/ml_label_definitions.php';
-$governanceRuleDefinitions = require CONFIG_PATH . '/ml_rule_definitions.php';
-$labelDefinitionOptions = [];
-foreach ($labelDefinitions as $reference => $definition) {
-    if (($definition['status'] ?? '') !== 'CURRENT_BEHAVIOR_BASELINE') {
-        continue;
-    }
-
-    $rules = [];
-    foreach (($definition['ordered_rules'] ?? []) as $ruleReference) {
-        $rule = $governanceRuleDefinitions[$ruleReference] ?? null;
-        if (($rule['status'] ?? '') !== 'VALIDATED') {
-            continue 2;
-        }
-        $rules[] = ['ref' => $ruleReference, 'parameters' => $rule['parameters'] ?? []];
-    }
-
-    $labelDefinitionOptions[] = [
-        'ref' => $reference,
-        'code' => $definition['label_definition_code'] ?? '',
-        'version' => $definition['label_definition_version'] ?? '',
-        'status' => $definition['status'] ?? '',
-        'label_code' => $definition['label_code'] ?? '',
-        'rules' => $rules,
-        'source_policies' => $definition['source_policies'] ?? [],
-        'escalation_semantics' => $definition['escalation_semantics'] ?? '',
-        'hash_algorithm_version' => $definition['hash_algorithm_version'] ?? '',
-    ];
-}
+$labelDefinitionOptions = (new MLDefinitionRegistryService($database))->approvedLabelOptions();
 $supportedCodes = array_flip($featureBuilder->supportedFeatureCodes());
 $featureGroups = [];
 $totalFeatureCount = 0;
@@ -280,6 +252,10 @@ include(SHARED_PATH . '/topbar.php');
     gap: 0.75rem;
 }
 
+.ml-workflow-page .feature-importance-comparison-card {
+    grid-column: 1 / -1;
+}
+
 @media (max-width: 1199.98px) {
     .ml-workflow-page .workflow-step-indicator {
         min-width: 240px;
@@ -443,46 +419,26 @@ include(SHARED_PATH . '/topbar.php');
                                 </div>
                             </div>
 
-                            <h6 class="font-weight-bold text-gray-800">Label Rule Selection</h6>
-                            <div class="small text-muted mb-2">Current rule controls remain available for the existing builder path. The selected definition records versioned governance provenance and does not change label execution in this phase.</div>
+                            <h6 class="font-weight-bold text-gray-800">Resolved Rules / Rule Details</h6>
+                            <div class="small text-muted mb-2">Rules are resolved from the selected Approved Definition. Dataset preparation still sends the current execution fields for the existing builder path in this UI-only refactor.</div>
+                            <div id="labelRuleExecutionInputs" class="d-none" aria-hidden="true">
+                                <?php foreach ($labelRuleCatalog as $ruleCode => $ruleDefinition) { ?>
+                                    <?php if (!empty($ruleDefinition['default_enabled'])) { ?>
+                                        <input type="hidden" class="label-rule-execution-input" name="label_rule_codes[]" value="<?php echo h((string)$ruleCode); ?>" data-rule-key="<?php echo h((string)($ruleDefinition['key'] ?? strtolower(str_replace('-', '_', $ruleCode)))); ?>">
+                                    <?php } ?>
+                                <?php } ?>
+                            </div>
                             <div class="table-responsive">
                                 <table class="table table-bordered table-sm mb-2">
                                     <thead>
                                         <tr>
-                                            <th style="width:70px;">Use</th>
                                             <th style="width:180px;">Rule</th>
+                                            <th style="width:130px;">Status</th>
                                             <th>Description</th>
-                                            <th style="width:130px;">Risk Level</th>
-                                            <th style="width:300px;">Validation Status</th>
+                                            <th style="width:260px;">Parameters / Output</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        <?php foreach ($labelRuleCatalog as $ruleCode => $ruleDefinition) { ?>
-                                            <?php
-                                            $ruleKey = (string)($ruleDefinition['key'] ?? strtolower(str_replace('-', '_', $ruleCode)));
-                                            $selectable = (bool)($ruleDefinition['selectable'] ?? true);
-                                            $required = (bool)($ruleDefinition['required'] ?? false);
-                                            $checked = (bool)($ruleDefinition['default_enabled'] ?? false);
-                                            ?>
-                                            <tr>
-                                                <td class="text-center align-middle">
-                                                    <input
-                                                        type="checkbox"
-                                                        class="label-rule-checkbox"
-                                                        id="labelRule_<?php echo h($ruleKey); ?>"
-                                                        value="<?php echo h($ruleCode); ?>"
-                                                        data-rule-key="<?php echo h($ruleKey); ?>"
-                                                        <?php echo $checked ? 'checked' : ''; ?>
-                                                        <?php echo (!$selectable || $required) ? 'disabled' : ''; ?>
-                                                    >
-                                                </td>
-                                                <td><code><?php echo h($ruleCode); ?></code></td>
-                                                <td><?php echo h((string)($ruleDefinition['description'] ?? '')); ?></td>
-                                                <td><?php echo h((string)($ruleDefinition['risk_level'] ?? '-')); ?></td>
-                                                <td class="small text-muted"><?php echo h((string)($ruleDefinition['status_note'] ?? '')); ?></td>
-                                            </tr>
-                                        <?php } ?>
-                                    </tbody>
+                                    <tbody id="resolvedRulesTableBody"></tbody>
                                 </table>
                             </div>
 
@@ -1037,7 +993,7 @@ $(function () {
 
     function collectSelectedLabelRuleCodes() {
         const codes = [];
-        $('.label-rule-checkbox:checked').each(function () {
+        $('.label-rule-execution-input').each(function () {
             codes.push(String($(this).val()));
         });
         return Array.from(new Set(codes));
@@ -1126,7 +1082,6 @@ $(function () {
             updateFeatureCounters();
         });
 
-        $('.label-rule-checkbox').off('change').on('change', updateLabelFeatureOverlapWarning);
     }
 
     function restoreExpandedGroupsFromStorage() {
@@ -1317,10 +1272,11 @@ $(function () {
         const definition = labelDefinitionOptions.find(function (option) { return option.ref === reference; });
         if (!definition) {
             $('#labelDefinitionSummary').text('No approved label definition is available.');
+            $('#resolvedRulesTableBody').html('<tr><td colspan="4" class="text-muted">No resolved rules available.</td></tr>');
             return;
         }
 
-        const rb006 = (definition.rules || []).find(function (rule) { return rule.ref === 'RB-006:v1.0'; }) || {};
+        const rb006 = (definition.rules || []).find(function (rule) { return String(rule.ref).indexOf('RB-006:') === 0; }) || {};
         const parameters = rb006.parameters || {};
         const ruleSummary = (definition.rules || []).map(function (rule) { return String(rule.ref).replace(':', ' '); }).join(', ');
         const policies = definition.source_policies || {};
@@ -1330,6 +1286,29 @@ $(function () {
             + '<div>MEDIUM: &gt;' + escapeHtml(String(parameters.medium_threshold_percent || '')) + '% to &lt;=' + escapeHtml(String(parameters.high_threshold_percent || '')) + '% | HIGH: &gt;' + escapeHtml(String(parameters.high_threshold_percent || '')) + '%</div>'
             + '<div>Missing weight: ' + escapeHtml(String(policies.missing_weight_policy || '').replace(/_/g, ' ')) + ' | Ambiguous weight: ' + escapeHtml(String(policies.ambiguous_weight_policy || '').replace(/_/g, ' ')) + '</div>'
             + '<details class="mt-1"><summary>Governance details</summary>Hash algorithm: ' + escapeHtml(definition.hash_algorithm_version) + '; escalation: ' + escapeHtml(definition.escalation_semantics) + '</details>');
+        renderResolvedRulesTable(definition);
+        updateLabelFeatureOverlapWarning();
+    }
+
+    function renderResolvedRulesTable(definition) {
+        const rules = Array.isArray(definition.rules) ? definition.rules : [];
+        if (!rules.length) {
+            $('#resolvedRulesTableBody').html('<tr><td colspan="4" class="text-muted">No resolved rules available.</td></tr>');
+            return;
+        }
+
+        let html = '';
+        rules.forEach(function (rule) {
+            const parameters = rule.parameters && Object.keys(rule.parameters).length ? JSON.stringify(rule.parameters) : '-';
+            const output = rule.output_mapping && Object.keys(rule.output_mapping).length ? JSON.stringify(rule.output_mapping) : '-';
+            html += '<tr>'
+                + '<td><code>' + escapeHtml(toText(rule.ref)) + '</code><div class="small text-muted">' + escapeHtml(toText(rule.name || '')) + '</div></td>'
+                + '<td><span class="badge badge-success">' + escapeHtml(toText(rule.status || 'APPROVED')) + '</span></td>'
+                + '<td>' + escapeHtml(toText(rule.description || '')) + '</td>'
+                + '<td class="small"><div><strong>Parameters:</strong> <code>' + escapeHtml(parameters) + '</code></div><div><strong>Output:</strong> <code>' + escapeHtml(output) + '</code></div></td>'
+                + '</tr>';
+        });
+        $('#resolvedRulesTableBody').html(html);
     }
 
     function processDatasetLoop(runId, nextDate) {
@@ -1553,6 +1532,64 @@ $(function () {
         return '<span class="badge badge-secondary">' + escapeHtml(normalized || '-') + '</span>';
     }
 
+    function importancePercent(row) {
+        if (!row) return 0;
+        const normalized = Number(row.normalized_percent);
+        if (!Number.isNaN(normalized)) return normalized;
+        const raw = Number(row.raw_importance || row.importance || 0);
+        return Number.isNaN(raw) ? 0 : raw * 100;
+    }
+
+    function featureImportanceRows(bundle) {
+        const rows = Array.isArray(bundle.feature_importance) ? bundle.feature_importance.slice() : [];
+        return rows.sort(function (a, b) {
+            const importanceDiff = importancePercent(b) - importancePercent(a);
+            if (Math.abs(importanceDiff) > 0.0000001) return importanceDiff;
+            return Number(a.training_feature_order || a.rank || 0) - Number(b.training_feature_order || b.rank || 0);
+        });
+    }
+
+    function featureImportanceTable(rows, limit) {
+        const visibleRows = limit ? rows.slice(0, limit) : rows;
+        if (!visibleRows.length) {
+            return '<div class="small text-muted">Feature importance is not available for this historical model artifact.</div>';
+        }
+
+        let html = '<div class="table-responsive"><table class="table table-bordered table-sm mb-2"><thead><tr><th style="width:70px;">Rank</th><th>Feature</th><th style="width:150px;">Importance (%)</th></tr></thead><tbody>';
+        visibleRows.forEach(function (row, index) {
+            const rank = Number(row.rank || (index + 1));
+            const featureCode = toText(row.feature_code || row.base_feature || row.encoded_feature_name || '-');
+            const displayName = toText(row.feature_display_name || row.display_feature_name || featureCode);
+            const group = toText(row.feature_group || '');
+            html += '<tr>'
+                + '<td class="text-right">' + escapeHtml(toText(rank)) + '</td>'
+                + '<td class="ml-wrap-text"><strong>' + escapeHtml(displayName) + '</strong><div><code>' + escapeHtml(featureCode) + '</code></div>' + (group ? '<div class="small text-muted">' + escapeHtml(group) + '</div>' : '') + '</td>'
+                + '<td class="text-right">' + escapeHtml(importancePercent(row).toFixed(2)) + '</td>'
+                + '</tr>';
+        });
+        html += '</tbody></table></div>';
+        return html;
+    }
+
+    function featureImportanceSection(bundle, algorithmCode) {
+        const rows = featureImportanceRows(bundle);
+        const collapseId = 'featureImportanceAll_' + algorithmCode;
+        const leakageWarnings = Array.isArray(bundle.feature_importance_leakage_warnings) ? bundle.feature_importance_leakage_warnings : [];
+        const leakageHtml = leakageWarnings.length
+            ? '<div class="alert alert-danger small py-2">Leakage warning: ' + leakageWarnings.map(escapeHtml).join(', ') + '. Do not treat high importance for leakage features as a good model signal.</div>'
+            : '';
+
+        return ''
+            + '<div class="mt-3">'
+            + '<h6 class="font-weight-bold text-gray-800">Feature Importance</h6>'
+            + leakageHtml
+            + featureImportanceTable(rows, 10)
+            + (rows.length > 10 ? '<button class="btn btn-outline-secondary btn-sm" type="button" data-toggle="collapse" data-target="#' + collapseId + '" aria-expanded="false" aria-controls="' + collapseId + '">View all ' + rows.length + ' features</button><div class="collapse mt-2" id="' + collapseId + '">' + featureImportanceTable(rows, 0) + '</div>' : '<div class="small text-muted">Full list contains ' + rows.length + ' features.</div>')
+            + '<div class="small text-muted mt-2">Feature Importance shows how much the model used each feature when making splits. It does not mean the feature causes risk, nor does it indicate whether the feature increases or decreases risk.</div>'
+            + '<div class="small text-muted">Feature Importance แสดงว่าโมเดลพึ่งพาตัวแปรนั้นมากน้อยเพียงใดในการแบ่งข้อมูล ไม่ได้หมายความว่าตัวแปรนั้นเป็นสาเหตุของความเสี่ยง หรือบอกทิศทางว่าทำให้ความเสี่ยงเพิ่มหรือลด</div>'
+            + '</div>';
+    }
+
     function evaluationCard(bundle, algorithmCode) {
         const summary = bundle.summary || {};
         const metrics = bundle.metrics || {};
@@ -1599,8 +1636,47 @@ $(function () {
             + '</table></div>'
             + warningHtml
             + matrixHtml
+            + featureImportanceSection(bundle, algorithmCode)
             + '<button type="button" class="btn btn-outline-primary btn-sm select-model-btn mt-2" data-algorithm="' + escapeHtml(algorithmCode) + '">Select This Model</button>'
             + '</div></div>';
+    }
+
+    function featureImportanceComparisonHtml() {
+        const dt = trainingBundles.DECISION_TREE;
+        const rf = trainingBundles.RANDOM_FOREST;
+        if (!dt || !rf) {
+            return '';
+        }
+
+        const byFeature = {};
+        featureImportanceRows(dt).forEach(function (row) {
+            const code = toText(row.feature_code || row.base_feature || row.encoded_feature_name || '');
+            if (!code) return;
+            byFeature[code] = byFeature[code] || { feature_code: code, feature_display_name: row.feature_display_name || row.display_feature_name || code, dt: 0, rf: 0 };
+            byFeature[code].dt = importancePercent(row);
+        });
+        featureImportanceRows(rf).forEach(function (row) {
+            const code = toText(row.feature_code || row.base_feature || row.encoded_feature_name || '');
+            if (!code) return;
+            byFeature[code] = byFeature[code] || { feature_code: code, feature_display_name: row.feature_display_name || row.display_feature_name || code, dt: 0, rf: 0 };
+            byFeature[code].rf = importancePercent(row);
+        });
+
+        const rows = Object.values(byFeature).sort(function (a, b) {
+            const combined = (b.rf + b.dt) - (a.rf + a.dt);
+            if (Math.abs(combined) > 0.0000001) return combined;
+            return String(a.feature_code).localeCompare(String(b.feature_code));
+        });
+        if (!rows.length) {
+            return '';
+        }
+
+        let html = '<div class="card mt-3 feature-importance-comparison-card"><div class="card-header py-2"><strong>Feature Importance Comparison</strong></div><div class="card-body"><div class="table-responsive"><table class="table table-bordered table-sm mb-0"><thead><tr><th>Feature</th><th style="width:150px;">DT Importance</th><th style="width:150px;">RF Importance</th></tr></thead><tbody>';
+        rows.forEach(function (row) {
+            html += '<tr><td class="ml-wrap-text"><strong>' + escapeHtml(toText(row.feature_display_name)) + '</strong><div><code>' + escapeHtml(toText(row.feature_code)) + '</code></div></td><td class="text-right">' + escapeHtml(row.dt.toFixed(2)) + '%</td><td class="text-right">' + escapeHtml(row.rf.toFixed(2)) + '%</td></tr>';
+        });
+        html += '</tbody></table></div></div></div>';
+        return html;
     }
 
     function isClassImbalanceDetected() {
@@ -1679,6 +1755,7 @@ $(function () {
         if (rf) {
             html += evaluationCard(rf, 'RANDOM_FOREST');
         }
+        html += featureImportanceComparisonHtml();
 
         $('#modelEvaluationPanel').html(html || '<div class="alert alert-warning">No completed model runs available.</div>');
 
@@ -2075,14 +2152,6 @@ $(function () {
                 applyFeatureSelectionFromCodes(codes);
             }
 
-            if (summary.label_rules && typeof summary.label_rules === 'object') {
-                $('.label-rule-checkbox').each(function () {
-                    const key = String($(this).data('rule-key'));
-                    if (!$(this).prop('disabled')) {
-                        $(this).prop('checked', summary.label_rules[key] === true);
-                    }
-                });
-            }
             if (summary.missing_weight_policy) {
                 $('#missingWeightPolicy').val(String(summary.missing_weight_policy));
             }

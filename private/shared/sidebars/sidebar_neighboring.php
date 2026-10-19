@@ -9,14 +9,14 @@
 
     <div class="sidebar-brand-icon">
       <img src="<?php echo url_for('/assets/imgs/logos/png/white/logo-white.png'); ?>"
-           alt="URANS Logo"
+           alt="<?php echo h(t('sidebar', 'brand_logo_alt')); ?>"
            style="width:48px;height:48px;object-fit:contain;">
     </div>
 
     <div class="sidebar-brand-text mx-3">
       URANS <br>
       <small style="font-size:0.75rem;letter-spacing:1px;">
-        NEIGHBORING
+        <?php echo h(t('sidebar', 'brand_role_neighboring')); ?>
       </small>
     </div>
 
@@ -27,7 +27,7 @@
   <li class="nav-item <?php echo is_active(['/neighboring/index.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/neighboring/index.php'); ?>">
       <i class="fas fa-fw fa-tachometer-alt"></i>
-      <span>Dashboard</span>
+      <span><?php echo h(t('sidebar', 'menu_dashboard')); ?></span>
     </a>
   </li>
 
@@ -48,11 +48,17 @@
         '/vessel/statistics'
     ]); ?>">
 
-      <a class="nav-link collapsed"
+      <a class="nav-link <?php echo is_menu_expanded([
+        '/vessel/import.php', '/vessel/upload_registry.php', '/vessel/batch_history.php',
+        '/vessel/batches', '/vessel/vessel_master.php', '/vessel/statistics'
+      ]) ? '' : 'collapsed'; ?>"
          href="#"
          data-toggle="collapse"
          data-target="#collapseVesselRegistry"
-         aria-expanded="true"
+         aria-expanded="<?php echo is_menu_expanded([
+           '/vessel/import.php', '/vessel/upload_registry.php', '/vessel/batch_history.php',
+           '/vessel/batches', '/vessel/vessel_master.php', '/vessel/statistics'
+         ]) ? 'true' : 'false'; ?>"
          aria-controls="collapseVesselRegistry">
 
         <i class="fas fa-fw fa-ship"></i>
@@ -76,22 +82,22 @@
             <?= h(t('vessel', 'menu_registry')); ?>
           </h6>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/vessel/import.php', '/vessel/upload_registry.php']); ?>"
          href="<?php echo url_for('/vessel/import.php'); ?>">
             <?= h(t('vessel', 'menu_import_registry')); ?>
           </a>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/vessel/batches', '/vessel/batch_history.php']); ?>"
              href="<?php echo url_for('/vessel/batches/index.php'); ?>">
             <?= h(t('vessel', 'menu_batch_history')); ?>
           </a>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/vessel/vessel_master.php', '/vessel/view.php', '/vessel/edit.php']); ?>"
              href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
             <?= h(t('vessel', 'menu_vessel_master')); ?>
           </a>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/vessel/statistics']); ?>"
              href="<?php echo url_for('/vessel/statistics/index.php'); ?>">
             <?= h(t('vessel', 'menu_statistics')); ?>
           </a>

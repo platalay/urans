@@ -743,25 +743,11 @@ class DecisionTreeTrainingService
             $artifactCompleteness[$key] = is_file($this->modelRunDir($modelRunId) . DIRECTORY_SEPARATOR . $fileName);
         }
 
-        $featureImportanceRows = [];
-        foreach ($featureImportance as $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-            $encoded = (string)($row['feature'] ?? '');
-            $decoded = $this->decodeEncodedFeatureName($encoded);
-            $featureImportanceRows[] = [
-                'encoded_feature_name' => $encoded,
-                'display_feature_name' => $decoded['display_name'],
-                'base_feature' => $decoded['base_feature'],
-                'category' => $decoded['category'],
-                'importance' => (float)($row['importance'] ?? 0),
-            ];
+        $featureImportanceRows = $this->normalizeFeatureImportanceRows($featureImportance, $metadata);
+        $leakageFeatureWarnings = $this->featureImportanceLeakageWarnings($metadata);
+        if (!empty($leakageFeatureWarnings)) {
+            $warnings = array_values(array_unique(array_merge($warnings, $leakageFeatureWarnings)));
         }
-
-        usort($featureImportanceRows, static function (array $a, array $b): int {
-            return $b['importance'] <=> $a['importance'];
-        });
 
         $summaryPanel = [
             'model_run_id' => (string)($summary['model_run_id'] ?? $modelRunId),
@@ -803,6 +789,7 @@ class DecisionTreeTrainingService
             'confusion_matrix_normalized' => $confusionMatrixNormalized,
             'classification_report' => $classificationReport,
             'feature_importance' => $featureImportanceRows,
+            'feature_importance_leakage_warnings' => $leakageFeatureWarnings,
             'artifacts' => array_merge((array)($manifest['artifacts'] ?? []), $artifactMap),
             'metadata' => $metadata,
         ];
@@ -1285,7 +1272,8 @@ class DecisionTreeTrainingService
             'missing_classes' => is_array($datasetSummary['missing_classes'] ?? null) ? $datasetSummary['missing_classes'] : [],
             'model_scope' => (string)($datasetSummary['model_scope'] ?? 'no_labeled_classes'),
             'raw_selected_features' => is_array($datasetSummary['selected_feature_codes'] ?? null) ? $datasetSummary['selected_feature_codes'] : [],
-            'metadata_fields' => ['notification_id', 'vessel_master_id', 'assessment_datetime'],
+            'feature_definitions' => $this->featureDefinitionsForTraining($datasetSummary),
+            'metadata_fields' => ['notification_id', 'vessel_master_id', 'assessment_datetime', 'completeness_percent'],
             'leakage_features' => ['excess_percent', 'excess_weight_kg', 'weight_excess_over_5_flag', 'weight_excess_over_10_flag', 'event_outcome_score'],
             'label_source_like_features' => ['event_outcome_score', 'label_source_value', 'normalized_source_value'],
         ];
@@ -1392,9 +1380,23 @@ class DecisionTreeTrainingService
     private function launchBackgroundWorker(string $modelRunId, string $algorithmCode): void
     {
         $algorithmSpec = $this->algorithmSpec($algorithmCode);
-        $phpBinary = PHP_BINARY;
+        $phpBinary = $this->resolvePhpCliBinary();
         $worker = PROJECT_PATH . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR . $algorithmSpec['worker_script'];
+        $runDir = $this->modelRunDir($modelRunId);
+        $launchLogPath = $runDir . DIRECTORY_SEPARATOR . 'worker_launch.log';
+        $launchDiagnosticPath = $runDir . DIRECTORY_SEPARATOR . 'worker_launch_diagnostics.jsonl';
+        $launchStartedAt = gmdate('c');
+
         if (!is_file($worker)) {
+            $this->appendWorkerLaunchLog($launchDiagnosticPath, [
+                'event' => 'WORKER_LAUNCH_REJECTED',
+                'started_at' => $launchStartedAt,
+                'model_run_id' => $modelRunId,
+                'php_cli_path' => $phpBinary,
+                'worker_script_path' => $worker,
+                'working_directory' => PROJECT_PATH,
+                'reason' => 'MODEL_WORKER_SCRIPT_NOT_FOUND',
+            ]);
             throw new RuntimeException('MODEL_WORKER_SCRIPT_NOT_FOUND');
         }
 
@@ -1403,8 +1405,39 @@ class DecisionTreeTrainingService
                 . escapeshellarg($phpBinary)
                 . ' ' . escapeshellarg($worker)
                 . ' ' . escapeshellarg($modelRunId)
-                . ' > NUL 2>&1';
-            @pclose(@popen($command, 'r'));
+                . ' >> ' . escapeshellarg($launchLogPath) . ' 2>&1';
+            $this->appendWorkerLaunchLog($launchDiagnosticPath, [
+                'event' => 'WORKER_LAUNCH_ATTEMPTED',
+                'started_at' => $launchStartedAt,
+                'model_run_id' => $modelRunId,
+                'php_cli_path' => $phpBinary,
+                'worker_script_path' => $worker,
+                'working_directory' => PROJECT_PATH,
+                'launch_command' => $command,
+                'popen_success' => null,
+                'popen_error' => null,
+                'pclose_return_value' => null,
+            ]);
+            $launchError = null;
+            set_error_handler(static function (int $severity, string $message) use (&$launchError): bool {
+                $launchError = $message;
+                return true;
+            });
+            $process = popen($command, 'r');
+            restore_error_handler();
+            $closeStatus = $process === false ? null : pclose($process);
+            $this->appendWorkerLaunchLog($launchDiagnosticPath, [
+                'event' => 'WORKER_LAUNCH_RESULT',
+                'started_at' => $launchStartedAt,
+                'model_run_id' => $modelRunId,
+                'php_cli_path' => $phpBinary,
+                'worker_script_path' => $worker,
+                'working_directory' => PROJECT_PATH,
+                'launch_command' => $command,
+                'popen_success' => $process !== false,
+                'popen_error' => $launchError,
+                'pclose_return_value' => $closeStatus,
+            ]);
             return;
         }
 
@@ -1414,6 +1447,39 @@ class DecisionTreeTrainingService
             . ' ' . escapeshellarg($modelRunId)
             . ' > /dev/null 2>&1 &';
         @exec($command);
+    }
+
+    private function resolvePhpCliBinary(?string $configuredPath = null, ?string $phpBindir = null, ?string $osFamily = null): string
+    {
+        $configured = trim((string)($configuredPath ?? getenv('URANS_PHP_CLI_PATH') ?: ''));
+        $osFamily = $osFamily ?? PHP_OS_FAMILY;
+        if ($configured !== '') {
+            return $this->validatePhpCliBinary($configured);
+        }
+
+        $binaryName = stripos($osFamily, 'Windows') !== false ? 'php.exe' : 'php';
+        return $this->validatePhpCliBinary(($phpBindir ?? PHP_BINDIR) . DIRECTORY_SEPARATOR . $binaryName);
+    }
+
+    private function validatePhpCliBinary(string $path): string
+    {
+        $basename = strtolower(basename($path));
+        if ($basename !== 'php' && $basename !== 'php.exe') {
+            throw new RuntimeException('PHP_CLI_BINARY_INVALID');
+        }
+        if (!is_file($path) || !is_executable($path)) {
+            throw new RuntimeException('PHP_CLI_BINARY_INVALID');
+        }
+
+        return $path;
+    }
+
+    private function appendWorkerLaunchLog(string $launchLogPath, array $entry): void
+    {
+        $encoded = json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($encoded === false || @file_put_contents($launchLogPath, $encoded . PHP_EOL, FILE_APPEND | LOCK_EX) === false) {
+            error_log('[ML_WORKER_LAUNCH] unable to write diagnostic log: ' . $launchLogPath);
+        }
     }
 
     private function updateProgress(string $modelRunId, string $status, string $stage, int $percent, string $message): void
@@ -1851,6 +1917,160 @@ class DecisionTreeTrainingService
         ];
     }
 
+    private function featureDefinitionsForTraining(array $datasetSummary): array
+    {
+        $codes = is_array($datasetSummary['selected_feature_codes'] ?? null) ? $datasetSummary['selected_feature_codes'] : [];
+        if (empty($codes)) {
+            return [];
+        }
+
+        $builder = new NotificationFeatureBuilder($this->database);
+        $definitions = $builder->describeFeatures($codes);
+        foreach ($definitions as &$definition) {
+            $labelKey = (string)($definition['label_key'] ?? '');
+            $code = (string)($definition['code'] ?? '');
+            $translated = $labelKey !== '' ? t('admin', $labelKey) : '';
+            $definition['display_name'] = ($translated !== '' && $translated !== $labelKey) ? $translated : $this->humanizeFeatureCode($code);
+        }
+        unset($definition);
+
+        return $definitions;
+    }
+
+    private function featureCatalogMetadataByCode(): array
+    {
+        $metadata = [];
+        $catalog = require CONFIG_PATH . '/ml_feature_groups.php';
+        foreach ($catalog as $groupKey => $group) {
+            foreach (($group['features'] ?? []) as $feature) {
+                $code = (string)($feature['code'] ?? '');
+                if ($code === '') {
+                    continue;
+                }
+                $labelKey = (string)($feature['label_key'] ?? '');
+                $translated = $labelKey !== '' ? t('admin', $labelKey) : '';
+                $metadata[$code] = [
+                    'display_name' => ($translated !== '' && $translated !== $labelKey) ? $translated : $this->humanizeFeatureCode($code),
+                    'feature_group' => (string)$groupKey,
+                ];
+            }
+        }
+
+        return $metadata;
+    }
+
+    private function normalizeFeatureImportanceRows(array $featureImportance, array $metadata): array
+    {
+        $featureCatalog = $this->featureCatalogMetadataByCode();
+        $trainedFeatures = is_array($metadata['trained_feature_list'] ?? null) ? array_values($metadata['trained_feature_list']) : [];
+
+        $rows = [];
+        foreach ($featureImportance as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            if (isset($row['feature_code'])) {
+                $featureCode = (string)$row['feature_code'];
+                $catalog = $featureCatalog[$featureCode] ?? [];
+                $displayName = (string)($row['feature_display_name'] ?? ($catalog['display_name'] ?? $featureCode));
+                $rows[] = [
+                    'rank' => (int)($row['rank'] ?? 0),
+                    'training_feature_order' => (int)($row['training_feature_order'] ?? 0),
+                    'feature_code' => $featureCode,
+                    'feature_display_name' => $this->normalizeFeatureDisplayName($displayName, $featureCode),
+                    'feature_group' => (string)($row['feature_group'] ?? ($catalog['feature_group'] ?? '')),
+                    'raw_importance' => (float)($row['raw_importance'] ?? 0),
+                    'normalized_percent' => (float)($row['normalized_percent'] ?? 0),
+                ];
+                continue;
+            }
+
+            $encoded = (string)($row['feature'] ?? '');
+            if ($encoded === '') {
+                continue;
+            }
+            $decoded = $this->decodeEncodedFeatureName($encoded);
+            $featureCode = $this->baseFeatureFromEncodedName($encoded, $trainedFeatures) ?? (string)$decoded['base_feature'];
+            $catalog = $featureCatalog[$featureCode] ?? [];
+            $rows[] = [
+                'rank' => 0,
+                'training_feature_order' => array_search($featureCode, $trainedFeatures, true) === false ? 0 : ((int)array_search($featureCode, $trainedFeatures, true) + 1),
+                'feature_code' => $featureCode,
+                'feature_display_name' => $this->normalizeFeatureDisplayName((string)($catalog['display_name'] ?? $decoded['display_name']), $featureCode),
+                'feature_group' => (string)($catalog['feature_group'] ?? ''),
+                'raw_importance' => (float)($row['importance'] ?? 0),
+                'normalized_percent' => 0.0,
+            ];
+        }
+
+        if (empty($rows)) {
+            return [];
+        }
+
+        $total = array_sum(array_map(static fn(array $row): float => (float)$row['raw_importance'], $rows));
+        usort($rows, static function (array $a, array $b): int {
+            $importanceCompare = ((float)$b['raw_importance']) <=> ((float)$a['raw_importance']);
+            if ($importanceCompare !== 0) {
+                return $importanceCompare;
+            }
+            return ((int)$a['training_feature_order']) <=> ((int)$b['training_feature_order']);
+        });
+
+        foreach ($rows as $index => &$row) {
+            $row['rank'] = $index + 1;
+            if ($total > 0 && (float)$row['normalized_percent'] <= 0) {
+                $row['normalized_percent'] = ((float)$row['raw_importance'] / $total) * 100.0;
+            }
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    private function normalizeFeatureDisplayName(string $displayName, string $featureCode): string
+    {
+        if ($displayName === '' || str_starts_with($displayName, 'feature_')) {
+            return $this->humanizeFeatureCode($featureCode);
+        }
+
+        return $displayName;
+    }
+
+    private function humanizeFeatureCode(string $featureCode): string
+    {
+        return ucwords(str_replace('_', ' ', $featureCode));
+    }
+
+    private function baseFeatureFromEncodedName(string $encoded, array $trainedFeatures): ?string
+    {
+        if (strpos($encoded, '__') === false) {
+            return in_array($encoded, $trainedFeatures, true) ? $encoded : null;
+        }
+
+        [, $tail] = explode('__', $encoded, 2);
+        foreach ($trainedFeatures as $feature) {
+            $feature = (string)$feature;
+            if ($tail === $feature || str_starts_with($tail, $feature . '_')) {
+                return $feature;
+            }
+        }
+
+        return null;
+    }
+
+    private function featureImportanceLeakageWarnings(array $metadata): array
+    {
+        $trained = is_array($metadata['trained_feature_list'] ?? null) ? array_map('strval', $metadata['trained_feature_list']) : [];
+        $unsafe = ['excess_percent', 'excess_weight_kg', 'weight_excess_over_5_flag', 'weight_excess_over_10_flag'];
+        $found = array_values(array_intersect($trained, $unsafe));
+        if (empty($found)) {
+            return [];
+        }
+
+        return ['LEAKAGE_UNSAFE_FEATURE_IN_TRAINED_LIST:' . implode('|', $found)];
+    }
+
     private function fetchNotificationForPrediction(int $notificationId): ?array
     {
         $sql = 'SELECT
@@ -2005,6 +2225,7 @@ class DecisionTreeTrainingService
                 'confusion_matrix_normalized' => 'confusion_matrix_normalized.json',
                 'feature_importance_json' => 'feature_importance.json',
                 'feature_importance_csv' => 'feature_importance.csv',
+                'feature_importance_encoded_json' => 'feature_importance_encoded.json',
                 'training_log' => 'training_log.txt',
                 'python_versions' => 'python_versions.json',
                 'requirements_versions' => 'requirements_versions.json',
@@ -2021,6 +2242,7 @@ class DecisionTreeTrainingService
             'confusion_matrix_normalized' => 'confusion_matrix_normalized.json',
             'feature_importance_json' => 'feature_importance.json',
             'feature_importance_csv' => 'feature_importance.csv',
+            'feature_importance_encoded_json' => 'feature_importance_encoded.json',
             'decision_tree_rules' => 'decision_tree_rules.txt',
             'decision_tree_image' => 'decision_tree.png',
             'decision_tree_image_svg' => 'decision_tree.svg',

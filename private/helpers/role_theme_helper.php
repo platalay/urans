@@ -50,6 +50,13 @@ function is_active($patterns = [], $menuGroup = false, $strict = false)
     $uri = $_SERVER['REQUEST_URI'] ?? '';
     $path = strtolower((string) parse_url($uri, PHP_URL_PATH));
     $path = '/' . trim($path, '/');
+    $basePath = strtolower((string) parse_url(defined('WWW_ROOT') ? WWW_ROOT : '', PHP_URL_PATH));
+    $basePath = '/' . trim($basePath, '/');
+
+    if ($basePath !== '/' && ($path === $basePath || strpos($path, $basePath . '/') === 0)) {
+        $path = substr($path, strlen($basePath));
+        $path = $path === '' ? '/' : $path;
+    }
 
     foreach ((array) $patterns as $pattern) {
         $pattern = strtolower((string) $pattern);
@@ -65,6 +72,11 @@ function is_active($patterns = [], $menuGroup = false, $strict = false)
     }
 
     return '';
+}
+
+function is_menu_expanded($patterns = [])
+{
+    return is_active($patterns, true) === 'show';
 }
 
 function path_matches_pattern($path, $pattern, $strict = false)

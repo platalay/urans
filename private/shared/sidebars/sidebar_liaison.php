@@ -12,7 +12,7 @@
     <div class="sidebar-brand-icon">
 
       <img src="<?php echo url_for('/assets/imgs/logos/png/white/logo-white.png'); ?>"
-           alt="URANS Logo"
+           alt="<?php echo h(t('sidebar', 'brand_logo_alt')); ?>"
            style="width:48px;height:48px;object-fit:contain;">
 
     </div>
@@ -22,7 +22,7 @@
       URANS <br>
 
       <small style="font-size:0.75rem;letter-spacing:1px;">
-        LIAISON
+        <?php echo h(t('sidebar', 'brand_role_liaison')); ?>
       </small>
 
     </div>
@@ -69,11 +69,17 @@
         '/vessel/statistics'
     ]); ?>">
 
-      <a class="nav-link collapsed"
+      <a class="nav-link <?php echo is_menu_expanded([
+        '/vessel/import.php', '/vessel/upload_registry.php', '/vessel/batch_history.php',
+        '/vessel/batches', '/vessel/vessel_master.php', '/vessel/statistics'
+      ]) ? '' : 'collapsed'; ?>"
          href="#"
          data-toggle="collapse"
          data-target="#collapseVesselRegistry"
-         aria-expanded="true"
+         aria-expanded="<?php echo is_menu_expanded([
+           '/vessel/import.php', '/vessel/upload_registry.php', '/vessel/batch_history.php',
+           '/vessel/batches', '/vessel/vessel_master.php', '/vessel/statistics'
+         ]) ? 'true' : 'false'; ?>"
          aria-controls="collapseVesselRegistry">
 
         <i class="fas fa-fw fa-ship"></i>
@@ -97,22 +103,22 @@
             <?= h(t('vessel', 'menu_registry')); ?>
           </h6>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/vessel/import.php', '/vessel/upload_registry.php']); ?>"
          href="<?php echo url_for('/vessel/import.php'); ?>">
             <?= h(t('vessel', 'menu_import_registry')); ?>
           </a>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/vessel/batches', '/vessel/batch_history.php']); ?>"
              href="<?php echo url_for('/vessel/batches/index.php'); ?>">
             <?= h(t('vessel', 'menu_batch_history')); ?>
           </a>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/vessel/vessel_master.php', '/vessel/view.php', '/vessel/edit.php']); ?>"
              href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
             <?= h(t('vessel', 'menu_vessel_master')); ?>
           </a>
 
-          <a class="collapse-item"
+          <a class="collapse-item <?php echo is_active(['/vessel/statistics']); ?>"
              href="<?php echo url_for('/vessel/statistics/index.php'); ?>">
             <?= h(t('vessel', 'menu_statistics')); ?>
           </a>
@@ -128,11 +134,11 @@
       '/pps_vessel_mapping/edit.php'
   ]); ?>">
 
-    <a class="nav-link collapsed"
+    <a class="nav-link <?php echo is_menu_expanded(['/pps_vessel_mapping']) ? '' : 'collapsed'; ?>"
        href="#"
        data-toggle="collapse"
        data-target="#collapsePPS"
-       aria-expanded="true"
+      aria-expanded="<?php echo is_menu_expanded(['/pps_vessel_mapping']) ? 'true' : 'false'; ?>"
        aria-controls="collapsePPS">
 
       <i class="fas fa-fw fa-file-excel"></i>
@@ -141,10 +147,7 @@
     </a>
 
     <div id="collapsePPS"
-         class="collapse <?php echo is_active([
-             '/pps_vessel_mapping/index.php',
-             '/pps_vessel_mapping/edit.php'
-         ], true); ?>">
+         class="collapse <?php echo is_active(['/pps_vessel_mapping'], true); ?>">
 
       <div class="bg-white py-2 collapse-inner rounded">
 
@@ -152,7 +155,7 @@
           <?= h(t('sidebar', 'menu_pps_data')); ?>
         </h6>
 
-        <a class="collapse-item"
+        <a class="collapse-item <?php echo is_active(['/pps_vessel_mapping']); ?>"
            href="<?php echo url_for('/pps_vessel_mapping/index.php'); ?>">
           <?= h(t('pps', 'vessel_mapping_title')); ?>
         </a>
@@ -168,22 +171,22 @@
     <?php echo h(t('sidebar', 'section_risk_management')); ?>
   </div>
 
-  <li class="nav-item <?php echo is_active(['/compliance_records/index.php']); ?>">
-    <a class="nav-link collapsed"
+  <li class="nav-item <?php echo is_active(['/compliance_records']); ?>">
+    <a class="nav-link <?php echo is_menu_expanded(['/compliance_records']) ? '' : 'collapsed'; ?>"
        href="#"
        data-toggle="collapse"
        data-target="#collapseComplianceRecords"
-       aria-expanded="true"
+      aria-expanded="<?php echo is_menu_expanded(['/compliance_records']) ? 'true' : 'false'; ?>"
        aria-controls="collapseComplianceRecords">
       <i class="fas fa-fw fa-balance-scale"></i>
       <span><?php echo t('sidebar', 'menu_compliance_records'); ?></span>
     </a>
 
     <div id="collapseComplianceRecords"
-         class="collapse <?php echo is_active(['/compliance_records/index.php'], true); ?>">
+         class="collapse <?php echo is_active(['/compliance_records'], true); ?>">
       <div class="bg-white py-2 collapse-inner rounded">
         <h6 class="collapse-header"><?php echo h(t('sidebar', 'menu_compliance_records')); ?></h6>
-        <a class="collapse-item" href="<?php echo url_for('/compliance_records/index.php'); ?>">
+        <a class="collapse-item <?php echo is_active(['/compliance_records']); ?>" href="<?php echo url_for('/compliance_records/index.php'); ?>">
           <?= h(t('compliance', 'all_records')); ?>
         </a>
       </div>
