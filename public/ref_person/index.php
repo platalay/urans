@@ -92,7 +92,7 @@ include(SHARED_PATH . '/topbar.php');
         </div>
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="refPersonTable" width="100%" cellspacing="0">
+                <table class="table table-bordered table-hover" id="refPersonTable" data-internal-id-column="0" data-actions-column="7" width="100%" cellspacing="0">
                     <thead>
                         <tr>
                             <th><?php echo h(t('ref_person', 'id')); ?></th>
@@ -144,12 +144,12 @@ $(document).ready(function () {
 
     const table = $.fn.dataTable.isDataTable('#refPersonTable')
         ? $('#refPersonTable').DataTable()
-        : $('#refPersonTable').DataTable({
+        : UransDataTables.create('#refPersonTable', {
             processing: true,
             serverSide: true,
             searching: false,
             order: [[2, 'asc'], [0, 'asc']],
-            pageLength: 25,
+            pageLength: 10,
             lengthMenu: [10, 25, 50, 100],
             ajax: {
                 url: "<?php echo url_for('/ref_person/datatables.php'); ?>",

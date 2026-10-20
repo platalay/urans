@@ -120,18 +120,24 @@ if (is_post_request() && isset($_POST['draw'])) {
 
         if ($search !== '') {
             $where[] = '(
-                CAST(tc.id AS CHAR) LIKE :search
-                OR CAST(tc.notification_id AS CHAR) LIKE :search
-                OR n.vessel_name LIKE :search
-                OR n.registry_no LIKE :search
-                OR COALESCE(np_port.port_name_th, np_port.port_name_en, tc.port_name_snapshot) LIKE :search
-                OR COALESCE(ap.port_name_th, ap.port_name_en, tc.port_name_snapshot, tc.port_raw_text) LIKE :search
-                OR DATE_FORMAT(tc.control_date, "%Y-%m-%d") LIKE :search
-                OR im.importer_names LIKE :search
-                OR ins.inspector_names LIKE :search
-                OR tc.control_status LIKE :search
+                CAST(tc.id AS CHAR) LIKE :search_id
+                OR CAST(tc.notification_id AS CHAR) LIKE :search_notification_id
+                OR n.vessel_name LIKE :search_vessel
+                OR n.registry_no LIKE :search_registry
+                OR COALESCE(np_port.port_name_th, np_port.port_name_en, tc.port_name_snapshot) LIKE :search_notification_port
+                OR COALESCE(ap.port_name_th, ap.port_name_en, tc.port_name_snapshot, tc.port_raw_text) LIKE :search_actual_port
+                OR DATE_FORMAT(tc.control_date, "%Y-%m-%d") LIKE :search_control_date
+                OR im.importer_names LIKE :search_importers
+                OR ins.inspector_names LIKE :search_inspectors
+                OR tc.control_status LIKE :search_status
             )';
-            $params[':search'] = '%' . $search . '%';
+            foreach ([
+                ':search_id', ':search_notification_id', ':search_vessel', ':search_registry',
+                ':search_notification_port', ':search_actual_port', ':search_control_date',
+                ':search_importers', ':search_inspectors', ':search_status'
+            ] as $placeholder) {
+                $params[$placeholder] = '%' . $search . '%';
+            }
         }
 
         $where_sql = empty($where) ? '' : ' WHERE ' . implode(' AND ', $where);
@@ -358,7 +364,7 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="transhipmentControlTable" width="100%" cellspacing="0">
+                <table class="table table-bordered table-hover" id="transhipmentControlTable" data-internal-id-column="0" data-actions-column="15" width="100%" cellspacing="0">
                     <thead>
                         <tr>
                             <th>ID</th>
@@ -396,7 +402,7 @@ include(SHARED_PATH . '/footer_script.php');
 $(function () {
     const tableLanguage = <?php echo $table_language_js; ?>;
 
-    const table = $('#transhipmentControlTable').DataTable({
+    const table = UransDataTables.create('#transhipmentControlTable', {
         processing: true,
         serverSide: true,
         searchDelay: 350,
@@ -405,7 +411,7 @@ $(function () {
             type: 'POST'
         },
         order: [[0, 'desc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         columns: [
             { data: 'id' },

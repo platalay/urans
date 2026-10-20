@@ -87,7 +87,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="table-responsive">
 
                     <table class="table table-bordered table-hover"
-                           id="portTable"
+                           id="portTable" data-internal-id-column="0" data-actions-column="8"
                            width="100%"
                            cellspacing="0">
 
@@ -202,9 +202,9 @@ Swal.fire({
 
 <script>
 $(document).ready(function () {
-    $('#portTable').DataTable({
+    UransDataTables.create('#portTable', {
         order: [[0, 'asc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         language: {
             search: "<?php echo t('datatable', 'search'); ?>",

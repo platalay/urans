@@ -32,6 +32,25 @@
 ## Audit
 - [ ] Log Created
 
+## DataTables presentation
+
+- Validate in incremental batches; source wiring alone is not a completed table.
+- Run `node tests\datatables_presentation_validation.cjs` with `playwright-core` and Chromium available. `CHROMIUM_EXECUTABLE_PATH` optionally selects an existing browser; `NODE_PATH` can point to an existing external installation. The runner uses the repository's actual jQuery/DataTables/helper without changing application data.
+- [ ] Check Actions first only where an Actions column already exists; preserve Details/View placement and all remaining column order.
+- [ ] Hide only generic internal row IDs, retaining their values for sorting, searching and actions. Keep Batch ID, Model Run ID, Notification ID, Audit Record ID and vessel/business references visible.
+- [ ] Check default 10 rows, existing page-length choices, pagination, sorting and searching against actual row values.
+- [ ] For server-side tables, compare outgoing column/search/order indexes with the original endpoint contract, not just the rendered column positions.
+- [ ] For Ref Person, Ref Port and Admin Users, exercise row actions after pagination with original CSRF and verify status changes and Audit records in an isolated schema. Check both Admin and Superuser; preserve denied roles.
+- [ ] For Transhipment Controls, exercise nonempty searches with native PDO prepares, including matching/no-match and numeric ID queries. Each search expression must have its own named binding; verify result rows against independent SQL without changing PDO settings or search semantics.
+- [ ] Verify client/server destroy and immediate reinitialization, hidden IDs, empty tables and absent-table empty states using the shared helper regression.
+- [ ] For each accepted page, test TH/EN at desktop and mobile widths, horizontal access to the rightmost column, no-match results, existing role restrictions and row actions after pagination.
+- [ ] Initialize the existing sidebar responsive state on first load as well as resize. At mobile widths, active submenus must not intercept leftmost Actions; check ordinary menu open/close and unchanged desktop behavior in both distributed sidebar scripts.
+- [ ] For Audit Logs, retain all nine columns and the server-rendered filter form. Check localized DataTables controls and Detail dialogs on later pages; do not change the Audit recording mechanism.
+- [ ] For Port and Models, compare every reordered row with the original server-rendered row. Test Port view/edit/delete and Model Run ID activation/CSRF, Active and Not Ready states. Use an isolated schema clone for model activation so real active models cannot be changed.
+- [ ] For Vessel Master and Batch histories, keep license/registry/Batch IDs visible, retain original default sort, and check view/edit/delete on later pages with the existing role restrictions. Event handlers must survive paging; JSON embedded in a script element must be valid JSON with script-safe encoding, not HTML entities.
+- [ ] Check PPS Process/Retry form mapping for PENDING/FAILED fixtures. Distinguish a captured native POST from executing the import workflow; DataTables presentation acceptance alone does not revalidate file processing.
+- [ ] Use owned synthetic fixtures with a local backup, then verify cleanup against the pre-test table hashes. Record source SHA-256, screenshots, console/network errors, limitations and the accepted count out of 18.
+
 ## Notification
 - [ ] Bell
 

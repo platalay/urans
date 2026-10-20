@@ -165,7 +165,7 @@ $table_language_js = json_encode(
 
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover table-sm w-100" id="port-calls-table" cellspacing="0">
+                <table data-actions-column="17" class="table table-bordered table-hover table-sm w-100" id="port-calls-table" cellspacing="0">
                     <thead>
                         <tr>
                             <th><?= h(t('pps', 'sequence')); ?></th>
@@ -207,7 +207,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const $hasCargo = $('#has-cargo');
     const $willUnload = $('#will-unload');
 
-    const table = $('#port-calls-table').DataTable({
+    const table = UransDataTables.create('#port-calls-table', {
         processing: true,
         serverSide: true,
         searchDelay: 400,
@@ -224,7 +224,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         },
         order: [[1, 'desc'], [0, 'desc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         columns: [
             { data: 'sequence' },

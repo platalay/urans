@@ -76,7 +76,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="table-responsive">
 
                     <table class="table table-bordered table-hover"
-                           id="speciesTable"
+                           id="speciesTable" data-internal-id-column="0"
                            width="100%"
                            cellspacing="0">
 
@@ -131,9 +131,9 @@ include(SHARED_PATH . '/footer_script.php');
 
 <script>
 $(document).ready(function () {
-    $('#speciesTable').DataTable({
+    UransDataTables.create('#speciesTable', {
         order: [[0, 'asc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         language: {
             search: "<?php echo t('datatable', 'search'); ?>",

@@ -22,7 +22,7 @@
       $(".sidebar").addClass("toggled");
       $('.sidebar .collapse').collapse('hide');
     };
-  });
+  }).triggerHandler('resize');
 
   // Prevent the content wrapper from scrolling when the fixed side navigation hovered over
   $('body.fixed-nav .sidebar').on('mousewheel DOMMouseScroll wheel', function(e) {

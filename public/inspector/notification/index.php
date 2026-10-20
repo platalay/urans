@@ -77,7 +77,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="table-responsive">
 
                 <table class="table table-bordered table-hover"
-                       id="notificationsTable"
+                       id="notificationsTable" data-actions-column="10"
                        width="100%"
                        cellspacing="0">
 
@@ -119,7 +119,7 @@ $(document).ready(function () {
     const highlightId = "<?php echo h($highlight_id); ?>";
     let highlightHandled = false;
 
-    $('#notificationsTable').DataTable({
+    UransDataTables.create('#notificationsTable', {
         processing: true,
         serverSide: true,
         searchDelay: 400,
@@ -131,7 +131,7 @@ $(document).ready(function () {
             }
         },
         order: [[0, 'desc'], [1, 'desc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         columns: [
             { data: 'notification_date' },

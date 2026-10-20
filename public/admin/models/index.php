@@ -191,7 +191,7 @@ include(SHARED_PATH . '/topbar.php');
 
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="modelsTable" width="100%" cellspacing="0">
+                <table class="table table-bordered table-hover" id="modelsTable" data-actions-column="10" width="100%" cellspacing="0">
                     <thead>
                         <tr>
                             <th>Model Run ID</th>
@@ -299,9 +299,9 @@ include(SHARED_PATH . '/footer_script.php');
 
 <script>
 $(document).ready(function () {
-    $('#modelsTable').DataTable({
+    UransDataTables.create('#modelsTable', {
         order: [[0, 'desc']],
-        pageLength: 20,
+        pageLength: 10,
         lengthMenu: [10, 20, 50, 100],
         language: {
             search: "<?= t('datatable', 'search'); ?>",

@@ -58,7 +58,7 @@ $table_language = [
     ]
 ];
 
-$table_language_json = json_encode($table_language, JSON_UNESCAPED_UNICODE);
+$table_language_json = json_encode($table_language, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
 function pps_batch_status_badge(string $status): string
 {
@@ -139,7 +139,7 @@ function pps_batch_status_label(string $status): string
 
                 <table
                     class="table table-bordered table-hover"
-                    id="pps-batch-table"
+                    id="pps-batch-table" data-actions-column="13"
                     width="100%"
                     cellspacing="0"
                 >
@@ -296,7 +296,7 @@ function pps_batch_status_label(string $status): string
 
 </div>
 
-<script type="application/json" id="pps-batch-table-language"><?php echo h($table_language_json); ?></script>
+<script type="application/json" id="pps-batch-table-language"><?php echo $table_language_json; ?></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -310,9 +310,9 @@ document.addEventListener('DOMContentLoaded', function () {
         $.fn &&
         $.fn.DataTable
     ) {
-        $('#pps-batch-table').DataTable({
+        UransDataTables.create('#pps-batch-table', {
             order: [[0, 'desc']],
-            pageLength: 25,
+            pageLength: 10,
             lengthMenu: [10, 25, 50, 100],
             columnDefs: [
                 {

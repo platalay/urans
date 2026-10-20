@@ -256,7 +256,8 @@ $extra_js = [
   url_for('/assets/sweetalert2/sweetalert2.all.min.js')
 ];
 
-$page_script = <<<'JS'
+ob_start();
+?>
 function escapeHtml(value) {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -267,8 +268,8 @@ function escapeHtml(value) {
 }
 
 $(document).ready(function() {
-  $('#auditLogsTable').DataTable({
-    pageLength: 25,
+  UransDataTables.create('#auditLogsTable', {
+    pageLength: 10,
     lengthMenu: [10, 25, 50, 100],
     order: [[0, 'desc']],
     searching: false,
@@ -292,7 +293,7 @@ $(document).ready(function() {
     ]
   });
 
-  $('.detail-btn').on('click', function() {
+  $('#auditLogsTable').on('click', '.detail-btn', function() {
     const details = JSON.parse(this.getAttribute('data-log'));
     const rows = [];
 
@@ -312,15 +313,7 @@ $(document).ready(function() {
     });
   });
 });
-JS;
+<?php
+$page_script = ob_get_clean();
+include(SHARED_PATH . '/footer_script.php');
 ?>
-
-<?php if (!empty($page_script)) { ?>
-  <script>
-    <?= $page_script; ?>
-  </script>
-<?php } ?>
-
-<?php include(SHARED_PATH . '/footer_script.php'); ?>
-
-

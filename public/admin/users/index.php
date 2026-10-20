@@ -65,7 +65,7 @@ include(SHARED_PATH . '/topbar.php');
         </div>
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="usersTable" width="100%" cellspacing="0">
+                <table class="table table-bordered table-hover" id="usersTable" data-internal-id-column="0" data-actions-column="7" width="100%" cellspacing="0">
                     <thead>
                         <tr>
                             <th><?php echo h(t('users', 'id')); ?></th>
@@ -98,11 +98,11 @@ $(document).ready(function () {
 
     const table = $.fn.dataTable.isDataTable('#usersTable')
         ? $('#usersTable').DataTable()
-        : $('#usersTable').DataTable({
+        : UransDataTables.create('#usersTable', {
         processing: true,
         serverSide: true,
         order: [[0, 'asc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         ajax: {
             url: "<?php echo url_for('/admin/users/datatables.php'); ?>",

@@ -152,7 +152,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const $speciesName = $('#species-name');
     const $importBatchId = $('#import-batch-id');
 
-    const table = $('#catch-items-table').DataTable({
+    const table = UransDataTables.create('#catch-items-table', {
         processing: true,
         serverSide: true,
         searchDelay: 400,
@@ -168,7 +168,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         },
         order: [[1, 'desc'], [6, 'asc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         columns: [
             { data: 'sequence' },

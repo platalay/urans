@@ -133,7 +133,7 @@ include(SHARED_PATH . '/topbar.php');
 
             <div class="table-responsive">
 
-                <table class="table table-bordered" id="vesselMasterTable" width="100%" cellspacing="0">
+                <table class="table table-bordered" id="vesselMasterTable" data-actions-column="11" width="100%" cellspacing="0">
 
                     <thead>
                         <tr>
@@ -236,10 +236,10 @@ Swal.fire({
 
 <script>
 $(document).ready(function () {
-    $('#vesselMasterTable').DataTable({
+    UransDataTables.create('#vesselMasterTable', {
         order: [],
         columnDefs: [{ targets: -1, orderable: false, searchable: false }],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         language: {
             search: "<?= t('datatable', 'search'); ?>",
@@ -256,7 +256,7 @@ $(document).ready(function () {
         }
     });
 
-    $('.btn-delete-vessel').on('click', function (e) {
+    $('#vesselMasterTable').on('click', '.btn-delete-vessel', function (e) {
         e.preventDefault();
 
         const form = $(this).closest('form');

@@ -85,7 +85,7 @@ include(SHARED_PATH . '/topbar.php');
         </div>
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="dcmTable" width="100%" cellspacing="0">
+                <table class="table table-bordered table-hover" id="dcmTable" data-internal-id-column="0" data-actions-column="8" width="100%" cellspacing="0">
                     <thead>
                         <tr>
                             <th><?php echo h(t('data_correction_message', 'id')); ?></th>
@@ -298,12 +298,12 @@ $(document).ready(function () {
 
     const table = $.fn.dataTable.isDataTable('#dcmTable')
         ? $('#dcmTable').DataTable()
-        : $('#dcmTable').DataTable({
+        : UransDataTables.create('#dcmTable', {
             processing: true,
             serverSide: true,
             searching: false,
             order: [[0, 'desc']],
-            pageLength: 25,
+            pageLength: 10,
             lengthMenu: [10, 25, 50, 100],
             ajax: {
                 url: "<?php echo url_for('/data_correction_message/datatables.php'); ?>",

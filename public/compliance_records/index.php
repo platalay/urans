@@ -265,7 +265,7 @@ include SHARED_PATH . '/topbar.php';
     </div>
     <div class="card-body">
       <div class="table-responsive">
-        <table id="complianceRecordsTable" class="table table-bordered table-hover" width="100%" cellspacing="0">
+        <table id="complianceRecordsTable" data-internal-id-column="0" data-actions-column="16" class="table table-bordered table-hover" width="100%" cellspacing="0">
           <thead>
             <tr>
               <th><?php echo h(t('compliance', 'id')); ?></th>
@@ -298,11 +298,11 @@ include SHARED_PATH . '/topbar.php';
 <?php
 $page_script = '
 document.addEventListener("DOMContentLoaded", function () {
-  const table = $("#complianceRecordsTable").DataTable({
+  const table = UransDataTables.create("#complianceRecordsTable", {
     processing: true,
     serverSide: true,
     searchDelay: 400,
-    pageLength: 25,
+    pageLength: 10,
     lengthMenu: [10, 25, 50, 100],
     order: [[1, "desc"], [0, "desc"]],
     ajax: {

@@ -74,7 +74,7 @@ include(SHARED_PATH . '/topbar.php');
             <div class="table-responsive">
 
                 <table class="table table-bordered table-hover"
-                       id="notificationPortTable"
+                       id="notificationPortTable" data-internal-id-column="0" data-actions-column="12"
                        width="100%"
                        cellspacing="0">
 
@@ -117,7 +117,7 @@ include(SHARED_PATH . '/footer_script.php');
 $(function () {
     const tableLanguage = <?php echo $table_language_js; ?>;
 
-    const table = $('#notificationPortTable').DataTable({
+    const table = UransDataTables.create('#notificationPortTable', {
         processing: true,
         serverSide: true,
         searchDelay: 350,
@@ -126,7 +126,7 @@ $(function () {
             type: 'POST'
         },
         order: [[1, 'asc'], [2, 'asc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         columns: [
             { data: 'id' },

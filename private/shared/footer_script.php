@@ -53,6 +53,8 @@
 
 <?php } ?>
 
+<script src="<?php echo url_for('/assets/js/urans-datatables.js'); ?>"></script>
+
 <?php if(!empty($page_script)) { ?>
   <script>
     <?php echo $page_script; ?>

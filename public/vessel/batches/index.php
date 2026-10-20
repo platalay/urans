@@ -129,7 +129,7 @@ include(SHARED_PATH . '/topbar.php');
             <div class="table-responsive">
 
                 <table class="table table-bordered table-hover"
-                       id="vesselBatchTable"
+                       id="vesselBatchTable" data-actions-column="13"
                        width="100%"
                        cellspacing="0">
 
@@ -197,9 +197,9 @@ include(SHARED_PATH . '/topbar.php');
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     if (typeof $ !== 'undefined' && $.fn && $.fn.DataTable) {
-        $('#vesselBatchTable').DataTable({
+        UransDataTables.create('#vesselBatchTable', {
             order: [[0, 'desc']],
-            pageLength: 25,
+            pageLength: 10,
             lengthMenu: [10, 25, 50, 100],
             columnDefs: [
                 {

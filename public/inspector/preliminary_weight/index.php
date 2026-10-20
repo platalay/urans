@@ -71,7 +71,7 @@ include(SHARED_PATH . '/topbar.php');
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-bordered table-hover"
-                       id="preliminaryWeightTable"
+                       id="preliminaryWeightTable" data-internal-id-column="0" data-actions-column="12"
                        width="100%"
                        cellspacing="0">
                     <thead>
@@ -109,7 +109,7 @@ include(SHARED_PATH . '/footer_script.php');
 $(function () {
     const tableLanguage = <?php echo $table_language_js; ?>;
 
-    const table = $('#preliminaryWeightTable').DataTable({
+    const table = UransDataTables.create('#preliminaryWeightTable', {
         processing: true,
         serverSide: true,
         searchDelay: 350,
@@ -118,7 +118,7 @@ $(function () {
             type: 'POST'
         },
         order: [[0, 'desc']],
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         columns: [
             { data: 'id' },
