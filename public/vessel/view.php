@@ -12,6 +12,7 @@ $show_notifications = true;
 
 $current_role = (string)($session->role ?? '');
 $current_user_id = (int)($session->get_user_id() ?? 0);
+$can_manage_licenses = in_array($current_role, ['superuser', 'admin', 'liaison'], true);
 $can_manage_compliance = CompliancePermissionService::canManageAll($current_role);
 $can_add_compliance = CompliancePermissionService::canCreate($current_role);
 $compliance_status_options = $can_manage_compliance
@@ -47,9 +48,13 @@ $sql = "
         vessel_type,
         flag_country,
         registry_id,
+        imo_number,
+        call_sign,
         length_m,
         width_m,
         gross_tonnage_gt,
+        lbr_ratio,
+        source_system,
         data_status,
         first_seen_batch_id,
         last_seen_batch_id,
@@ -72,7 +77,7 @@ if (!$vessel) {
 }
 
 $sql_licenses = "
-    SELECT license_no
+    SELECT id, license_no, is_active
     FROM vessel_licenses
     WHERE vessel_id = :vessel_id
     ORDER BY id ASC
@@ -80,7 +85,7 @@ $sql_licenses = "
 $stmt_licenses = $database->prepare($sql_licenses);
 $stmt_licenses->bindValue(':vessel_id', $id, PDO::PARAM_INT);
 $stmt_licenses->execute();
-$licenses = $stmt_licenses->fetchAll(PDO::FETCH_COLUMN) ?: [];
+$licenses = $stmt_licenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
 $status_where_sql = '';
 $status_params = [':vessel_master_id' => $id];
@@ -201,6 +206,40 @@ if ($compliance_page > $total_compliance_pages) {
     $compliance_offset = ($compliance_page - 1) * $compliance_per_page;
 }
 
+function vessel_detail_value($value): string
+{
+    return $value === null || trim((string) $value) === '' ? "\u{2014}" : (string) $value;
+}
+
+$vessel_detail_groups = [
+    'identity_section' => [
+        'id' => 'id',
+        'vessel_name' => 'vessel_name',
+        'registry_id' => 'registry_id',
+        'license_no' => 'master_license_no',
+        'flag_country' => 'flag_country',
+        'vessel_type' => 'vessel_type',
+        'owner_name' => 'owner_name',
+        'imo_number' => 'imo_number',
+        'call_sign' => 'call_sign',
+        'data_status' => 'status',
+    ],
+    'dimensions_section' => [
+        'length_m' => 'length_with_unit',
+        'width_m' => 'width_with_unit',
+        'gross_tonnage_gt' => 'gross_tonnage_with_unit',
+        'lbr_ratio' => 'lbr_ratio',
+    ],
+    'import_history_section' => [
+        'source_system' => 'source_system',
+        'first_seen_batch_id' => 'first_seen_batch',
+        'last_seen_batch_id' => 'last_seen_batch',
+        'last_seen_at' => 'last_seen_at',
+        'created_at' => 'created_at',
+        'updated_at' => 'updated_at',
+    ],
+];
+
 function vessel_compliance_history_status_label(string $status): string
 {
     switch (strtoupper($status)) {
@@ -251,6 +290,11 @@ include(SHARED_PATH . '/topbar.php');
 
 <div class="container-fluid">
 
+    <?php if (!empty($_SESSION['success_message'])) { ?>
+        <div class="alert alert-success" role="status"><?= h($_SESSION['success_message']); ?></div>
+        <?php unset($_SESSION['success_message']); ?>
+    <?php } ?>
+
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <h1 class="h3 mb-0 text-gray-800"><?= h(t('common', 'view')); ?></h1>
 
@@ -266,78 +310,58 @@ include(SHARED_PATH . '/topbar.php');
         </div>
 
         <div class="card-body">
-            <div class="row">
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'id')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) $vessel['id']); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'vessel_name')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) ($vessel['vessel_name'] ?? '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'registry_id')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) ($vessel['registry_id'] ?? '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'flag_country')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['flag_country'] ?? '') !== '' ? $vessel['flag_country'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'vessel_type')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['vessel_type'] ?? '') !== '' ? $vessel['vessel_type'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'owner_name')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['owner_name'] ?? '') !== '' ? $vessel['owner_name'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'license_no')); ?> (vessel_master)</div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['license_no'] ?? '') !== '' ? $vessel['license_no'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'length_m')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['length_m'] ?? '') !== '' ? $vessel['length_m'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'width_m')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['width_m'] ?? '') !== '' ? $vessel['width_m'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'gross_tonnage_gt')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['gross_tonnage_gt'] ?? '') !== '' ? $vessel['gross_tonnage_gt'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'status')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['data_status'] ?? '') !== '' ? $vessel['data_status'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="small text-muted"><?= h(t('vessel', 'updated_at')); ?></div>
-                    <div class="font-weight-bold"><?= h((string) (($vessel['updated_at'] ?? '') !== '' ? $vessel['updated_at'] : '-')); ?></div>
-                </div>
-
-                <div class="col-md-12 mb-3">
-                    <div class="small text-muted mb-2"><?= h(t('vessel', 'license_no')); ?> (vessel_licenses)</div>
-                    <?php if (empty($licenses)) { ?>
-                        <div class="text-muted">-</div>
-                    <?php } else { ?>
-                        <?php foreach ($licenses as $license_item) { ?>
-                            <span class="badge badge-info mr-1 mb-1"><?= h((string) $license_item); ?></span>
-                        <?php } ?>
+            <?php foreach ($vessel_detail_groups as $group_label => $fields) { ?>
+                <h6 class="font-weight-bold text-primary border-bottom pb-2 mb-3"><?= h(t('vessel', $group_label)); ?></h6>
+                <div class="row">
+                    <?php foreach ($fields as $field => $label) { ?>
+                        <?php
+                        $value = $vessel[$field] ?? null;
+                        if ($field === 'data_status' && $value !== null && $value !== '') {
+                            $value = t('vessel', 'data_status_' . strtolower((string) $value));
+                        }
+                        ?>
+                        <div class="col-md-4 mb-3" data-vessel-field="<?= h($field); ?>">
+                            <div class="small text-muted"><?= h(t('vessel', $label)); ?></div>
+                            <div class="font-weight-bold text-break"><?= h(vessel_detail_value($value)); ?></div>
+                        </div>
+                    <?php } ?>
+                    <?php if ($group_label === 'identity_section') { ?>
+                        <div class="col-md-12 mb-3">
+                            <div class="small text-muted mb-2"><?= h(t('vessel', 'related_licenses')); ?></div>
+                            <div class="small text-muted mb-2"><?= h(t('vessel', 'license_status_note')); ?></div>
+                            <?php if (empty($licenses)) { ?>
+                                <div class="text-muted">&mdash;</div>
+                            <?php } else { ?>
+                                <?php foreach ($licenses as $license_item) { ?>
+                                    <?php
+                                    $license_active = (int) $license_item['is_active'] === 1;
+                                    $target_status = $license_active ? 0 : 1;
+                                    $target_label = t('vessel', $license_active ? 'license_inactive' : 'license_active');
+                                    $command_label = t('vessel', $license_active ? 'deactivate_license' : 'activate_license');
+                                    ?>
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between border-bottom py-2" data-license-id="<?= h((string) $license_item['id']); ?>">
+                                        <span class="text-break mr-2"><?= h(vessel_detail_value($license_item['license_no'])); ?></span>
+                                        <div class="d-inline-flex align-items-center flex-shrink-0">
+                                            <span class="badge <?= $license_active ? 'badge-success' : 'badge-secondary'; ?> mr-2" data-license-status="<?= $license_active ? '1' : '0'; ?>"><?= h(t('vessel', $license_active ? 'license_active' : 'license_inactive')); ?></span>
+                                            <?php if ($can_manage_licenses) { ?>
+                                                <form method="post" action="<?= url_for('/vessel/license_status.php'); ?>" class="js-license-status-form d-inline" data-confirm="<?= h(sprintf(t('vessel', 'license_status_confirm'), $license_item['license_no'], $target_label)); ?>">
+                                                    <?= csrf_field(); ?>
+                                                    <input type="hidden" name="vessel_id" value="<?= h((string) $id); ?>">
+                                                    <input type="hidden" name="license_id" value="<?= h((string) $license_item['id']); ?>">
+                                                    <input type="hidden" name="is_active" value="<?= $target_status; ?>">
+                                                    <button type="submit" class="btn btn-outline-secondary btn-sm" title="<?= h($command_label); ?>" aria-label="<?= h($command_label); ?>">
+                                                        <i class="fas <?= $license_active ? 'fa-toggle-on' : 'fa-toggle-off'; ?>" aria-hidden="true"></i>
+                                                    </button>
+                                                </form>
+                                            <?php } ?>
+                                        </div>
+                                    </div>
+                                <?php } ?>
+                            <?php } ?>
+                        </div>
                     <?php } ?>
                 </div>
-            </div>
+            <?php } ?>
         </div>
     </div>
 
@@ -531,3 +555,28 @@ include(SHARED_PATH . '/topbar.php');
 include(SHARED_PATH . '/footer.php');
 include(SHARED_PATH . '/footer_script.php');
 ?>
+
+<?php if ($can_manage_licenses) { ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.js-license-status-form').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            Swal.fire({
+                title: <?= json_encode(t('vessel', 'confirm_license_status')); ?>,
+                text: form.getAttribute('data-confirm'),
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: <?= json_encode(t('topbar', 'confirm')); ?>,
+                cancelButtonText: <?= json_encode(t('common', 'cancel')); ?>
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    form.querySelector('button[type="submit"]').disabled = true;
+                    form.submit();
+                }
+            });
+        });
+    });
+});
+</script>
+<?php } ?>

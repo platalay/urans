@@ -2,6 +2,7 @@
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 require_once PRIVATE_PATH . '/classes/SimpleXLSX.php';
+require_once PRIVATE_PATH . '/helpers/vessel_data.php';
 use Shuchkin\SimpleXLSX;
 
 require_login();
@@ -81,6 +82,13 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
         'license_master_conflict' => 0,
     ];
 
+    $stmt_batch_scope = $database->prepare('SELECT source_system, data_type FROM etl_import_batches WHERE id = :batch_id');
+    $stmt_batch_scope->execute([':batch_id' => $batch_id]);
+    $batch_scope = $stmt_batch_scope->fetch(PDO::FETCH_ASSOC) ?: [];
+    $is_myanmar_registry = ($batch_scope['source_system'] ?? '') === 'MYANMAR_REGISTRY'
+        && ($batch_scope['data_type'] ?? '') === 'VESSEL_REGISTRY';
+    $matching_scope_sql = $is_myanmar_registry ? " AND flag_country = 'MYANMAR'" : '';
+
     $stmt_error_rows = $database->prepare(
         "
         UPDATE vessel_snapshot
@@ -127,16 +135,29 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
         FROM vessel_master
         WHERE deleted_at IS NULL
           AND TRIM(COALESCE(registry_id, '')) = :registry_id
+                " . $matching_scope_sql . "
         ORDER BY id ASC
         "
     );
 
-    $stmt_find_name = $database->prepare(
+        $stmt_find_foreign_registry = $database->prepare(
+                "
+                SELECT id
+                FROM vessel_master
+                WHERE deleted_at IS NULL
+                    AND TRIM(COALESCE(registry_id, '')) = :registry_id
+                    AND COALESCE(flag_country, '') <> 'MYANMAR'
+                ORDER BY id ASC
+                "
+        );
+
+        $stmt_find_name = $database->prepare(
         "
         SELECT id
         FROM vessel_master
         WHERE deleted_at IS NULL
           AND TRIM(COALESCE(vessel_name, '')) = :vessel_name
+                " . $matching_scope_sql . "
         ORDER BY id ASC
         "
     );
@@ -166,7 +187,9 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
         FROM vessel_master
         WHERE id = :vessel_id
           AND deleted_at IS NULL
+                " . $matching_scope_sql . "
         LIMIT 1
+                FOR UPDATE
         "
     );
 
@@ -186,6 +209,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             last_seen_at = NOW(),
             updated_at = NOW()
         WHERE id = :vessel_id
+        " . $matching_scope_sql . "
         LIMIT 1
         "
     );
@@ -248,7 +272,6 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             source_system = :source_system,
             last_seen_batch_id = :last_seen_batch_id,
             last_seen_at = NOW(),
-            is_active = 1,
             updated_at = NOW()
         WHERE id = :id
         LIMIT 1
@@ -326,7 +349,13 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             }
         }
 
-        if ($vessel_name === '') {
+        foreach (['length_m', 'width_m', 'gross_tonnage_gt'] as $field) {
+            if (array_key_exists($field, $payload)) {
+                ${$field} = $payload[$field];
+            }
+        }
+
+        if ($vessel_name === '' && $registry_id === '') {
             $vessel_action = 'ERROR';
             $license_action = 'NOT_PROCESSED';
             $row_status = 'ERROR';
@@ -340,10 +369,17 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                 $stmt_find_registry->execute([':registry_id' => $registry_id]);
                 $registry_matches = $stmt_find_registry->fetchAll(PDO::FETCH_ASSOC);
                 $registry_count = count($registry_matches);
+                $foreign_registry_only = false;
+                if ($is_myanmar_registry && $registry_count === 0) {
+                    $stmt_find_foreign_registry->execute([':registry_id' => $registry_id]);
+                    $registry_matches = $stmt_find_foreign_registry->fetchAll(PDO::FETCH_ASSOC);
+                    $registry_count = count($registry_matches);
+                    $foreign_registry_only = $registry_count > 0;
+                }
 
-                if ($registry_count === 1) {
+                if ($registry_count === 1 && !$foreign_registry_only) {
                     $resolved_vessel_id = (int) $registry_matches[0]['id'];
-                } elseif ($registry_count > 1) {
+                } elseif ($registry_count > 1 || $foreign_registry_only) {
                     $ids = array_map(
                         static function ($match): string {
                             return (string) ((int) ($match['id'] ?? 0));
@@ -354,7 +390,9 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                     $license_action = 'NOT_PROCESSED';
                     $conflict_type = 'REGISTRY_CONFLICT';
                     $row_status = 'ERROR';
-                    $error_message = 'REGISTRY_CONFLICT: registry_id=' . $registry_id . ' matched vessel_id=[' . implode(',', $ids) . ']';
+                    $error_message = 'REGISTRY_CONFLICT: registry_id=' . $registry_id
+                        . ($foreign_registry_only ? ' exists outside MYANMAR; vessel_id=[' : ' matched vessel_id=[')
+                        . implode(',', $ids) . ']';
                     $result['vessel_conflict']++;
                     $result['registry_conflict']++;
                     $result['license_not_processed']++;
@@ -415,7 +453,54 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                 }
             }
 
-            if ($resolved_vessel_id === null && $conflict_type === null) {
+            if ($conflict_type === null) {
+                $incoming = [
+                    'vessel_name' => $vessel_name,
+                    'owner_name' => $owner_name,
+                    'vessel_type' => $vessel_type,
+                    'flag_country' => $is_myanmar_registry ? 'MYANMAR' : $flag_country,
+                    'registry_id' => $registry_id,
+                    'length_m' => $length_m,
+                    'width_m' => $width_m,
+                    'gross_tonnage_gt' => $gross_tonnage_gt,
+                ];
+                if ($resolved_vessel_id !== null) {
+                    $stmt_get_master->execute([':vessel_id' => $resolved_vessel_id]);
+                    $master_row = $stmt_get_master->fetch(PDO::FETCH_ASSOC) ?: null;
+                    if (!$master_row) {
+                        throw new RuntimeException('Resolved vessel no longer available.');
+                    }
+                    $effective = vessel_data_effective($master_row, $incoming);
+                } else {
+                    $effective = $incoming;
+                    $effective['vessel_type'] = $vessel_type !== '' ? $vessel_type : 'Carrier';
+                }
+                $effective_errors = vessel_data_validation($effective);
+                if (!empty($effective_errors)) {
+                    $field = array_key_first($effective_errors);
+                    $key = $effective_errors[$field];
+                    $vessel_action = 'ERROR';
+                    $license_action = 'NOT_PROCESSED';
+                    $row_status = 'ERROR';
+                    $error_message = $key === 'invalid_field_value'
+                        ? 'DQF-VALIDATION: ' . $field
+                        : strtoupper(str_replace(['dqf_', '_message'], ['DQF-', ''], $key)) . ': ' . $field;
+                    $result['errors']++;
+                } else {
+                    $vessel_name = $effective['vessel_name'];
+                    $owner_name = $effective['owner_name'] ?? '';
+                    $vessel_type = $effective['vessel_type'];
+                    $flag_country = $effective['flag_country'] ?? '';
+                    $registry_id = $effective['registry_id'] ?? '';
+                    $length_m = $effective['length_m'];
+                    $width_m = $effective['width_m'];
+                    $gross_tonnage_gt = $effective['gross_tonnage_gt'] ?? null;
+                    $row_status = $gross_tonnage_gt === null || $gross_tonnage_gt === '' || (float) $gross_tonnage_gt <= 0 ? 'WARNING' : 'OK';
+                    $error_message = $row_status === 'WARNING' ? 'DQF-W001: gross_tonnage_gt ไม่มีข้อมูล' : null;
+                }
+            }
+
+            if ($resolved_vessel_id === null && $conflict_type === null && $vessel_action !== 'ERROR') {
                 // Legacy compatibility only.
                 // Canonical license data is stored in vessel_licenses.
                 // Pending refactor.
@@ -439,7 +524,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                 $result['vessel_inserted']++;
             }
 
-            if ($resolved_vessel_id !== null && $vessel_action !== 'INSERTED') {
+            if ($resolved_vessel_id !== null && !in_array($vessel_action, ['INSERTED', 'ERROR'], true)) {
                 error_log('MERGE-GET-MASTER-EXECUTE');
                 $stmt_get_master->execute([':vessel_id' => $resolved_vessel_id]);
                 $master_row = $stmt_get_master->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -451,15 +536,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                     $error_message = 'Resolved vessel_id not found in vessel_master';
                     $result['errors']++;
                 } else {
-                    $changed =
-                        trim((string) ($master_row['vessel_name'] ?? '')) !== $vessel_name
-                        || trim((string) ($master_row['owner_name'] ?? '')) !== $owner_name
-                        || trim((string) ($master_row['vessel_type'] ?? '')) !== $vessel_type
-                        || trim((string) ($master_row['flag_country'] ?? '')) !== $flag_country
-                        || trim((string) ($master_row['registry_id'] ?? '')) !== $registry_id
-                        || (string) ($master_row['length_m'] ?? '') !== (string) ($length_m ?? '')
-                        || (string) ($master_row['width_m'] ?? '') !== (string) ($width_m ?? '')
-                        || (string) ($master_row['gross_tonnage_gt'] ?? '') !== (string) ($gross_tonnage_gt ?? '');
+                    $changed = !empty(vessel_data_changes($master_row, $effective));
 
                     if ($changed) {
                         error_log('MERGE-UPDATE-MASTER-EXECUTE');
@@ -888,11 +965,6 @@ try {
         $row_status = 'OK';
         $error_message = null;
 
-        if ($vessel_name === '') {
-            $row_status = 'ERROR';
-            $error_message = 'DQF-002: vessel_name ว่าง';
-        }
-
         $raw_payload = [
             'xlsx_id' => $xlsx_id,
             'vessel_name' => $vessel_name,
@@ -917,11 +989,11 @@ try {
             ':vessel_name' => $vessel_name,
             ':owner_name' => $owner_name,
             ':vessel_type' => $vessel_type,
-            ':flag_country' => $flag_country,
+            ':flag_country' => 'MYANMAR',
             ':registry_id' => $registry_id,
-            ':length_m' => ($length_m !== '') ? $length_m : null,
-            ':width_m' => ($width_m !== '') ? $width_m : null,
-            ':gross_tonnage_gt' => ($gross_tonnage_gt !== '') ? $gross_tonnage_gt : null,
+            ':length_m' => vessel_data_snapshot_decimal($length_m),
+            ':width_m' => vessel_data_snapshot_decimal($width_m),
+            ':gross_tonnage_gt' => vessel_data_snapshot_decimal($gross_tonnage_gt),
             ':raw_payload_json' => $raw_payload_json,
             ':row_status' => $row_status,
             ':error_message' => $error_message,
@@ -930,51 +1002,6 @@ try {
             ':conflict_type' => null,
         ]);
     }
-
-    $sql_dqf = "
-        UPDATE vessel_snapshot
-        SET
-            row_status = 'ERROR',
-            error_message = CASE
-                WHEN vessel_name IS NULL OR vessel_name = '' THEN 'DQF-002: vessel_name ว่าง'
-                WHEN length_m IS NULL OR length_m <= 0 THEN 'DQF-003: length_m ไม่ถูกต้อง'
-                WHEN width_m IS NULL OR width_m <= 0 THEN 'DQF-004: width_m ไม่ถูกต้อง'
-                WHEN length_m < width_m THEN 'DQF-006: length_m น้อยกว่า width_m'
-                ELSE error_message
-            END
-        WHERE batch_id = :batch_id
-        AND (
-            vessel_name IS NULL OR vessel_name = ''
-            OR length_m IS NULL OR length_m <= 0
-            OR width_m IS NULL OR width_m <= 0
-            OR length_m < width_m
-        )
-    ";
-
-    $stmt_dqf = $database->prepare($sql_dqf);
-    error_log('STEP-DQF-ERROR-EXECUTE');
-    $stmt_dqf->execute([
-        ':batch_id' => $batch_id
-    ]);
-
-    $sql_dqf_warning = "
-        UPDATE vessel_snapshot
-        SET
-            row_status = 'WARNING',
-            error_message = 'DQF-W001: gross_tonnage_gt ไม่มีข้อมูล'
-        WHERE batch_id = :batch_id
-        AND row_status = 'OK'
-        AND (
-            gross_tonnage_gt IS NULL
-            OR gross_tonnage_gt <= 0
-        )
-    ";
-
-    $stmt_dqf_warning = $database->prepare($sql_dqf_warning);
-    error_log('STEP-DQF-WARNING-EXECUTE');
-    $stmt_dqf_warning->execute([
-        ':batch_id' => $batch_id
-    ]);
 
     $sql_count = "
         SELECT

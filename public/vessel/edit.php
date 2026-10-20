@@ -2,16 +2,18 @@
 
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
+require_once PRIVATE_PATH . '/helpers/vessel_data.php';
 
 require_login();
-require_roles(['superuser', 'admin']);
+require_roles(['superuser', 'admin', 'liaison']);
+$is_liaison = (string) ($session->role ?? '') === 'liaison';
 
 $page_title = t('common', 'edit');
 $show_top_search = false;
 $show_notifications = true;
 
 $database = Database::connect();
-$id = (int) ($_GET['id'] ?? ($_POST['id'] ?? 0));
+$id = filter_var($_GET['id'] ?? ($_POST['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
 $errors = [];
 
 if ($id <= 0) {
@@ -49,78 +51,59 @@ if (is_post_request()) {
     if (!csrf_verify()) {
         $errors[] = t('vessel', 'invalid_csrf');
     }
-
-    $vessel_name = trim((string) ($_POST['vessel_name'] ?? ''));
-    $owner_name = trim((string) ($_POST['owner_name'] ?? ''));
-    $vessel_type = trim((string) ($_POST['vessel_type'] ?? ''));
-    $flag_country = trim((string) ($_POST['flag_country'] ?? ''));
-    $registry_id = trim((string) ($_POST['registry_id'] ?? ''));
-    $length_m = trim((string) ($_POST['length_m'] ?? ''));
-    $width_m = trim((string) ($_POST['width_m'] ?? ''));
-    $gross_tonnage_gt = trim((string) ($_POST['gross_tonnage_gt'] ?? ''));
-    $data_status = trim((string) ($_POST['data_status'] ?? 'NOT_IN_LATEST_FILE'));
-
-    if ($vessel_name === '') {
-        $errors[] = t('vessel', 'dqf_002_message');
-    }
-
-    $allowed_status = ['ACTIVE', 'INACTIVE', 'RETIRED', 'NOT_IN_LATEST_FILE'];
-    if (!in_array($data_status, $allowed_status, true)) {
-        $data_status = 'NOT_IN_LATEST_FILE';
-    }
-
     if (empty($errors)) {
-        $sql_update = "
-            UPDATE vessel_master
-            SET
-                vessel_name = :vessel_name,
-                owner_name = :owner_name,
-                vessel_type = :vessel_type,
-                flag_country = :flag_country,
-                registry_id = :registry_id,
-                length_m = :length_m,
-                width_m = :width_m,
-                gross_tonnage_gt = :gross_tonnage_gt,
-                data_status = :data_status,
-                updated_at = NOW()
-            WHERE id = :id
-              AND deleted_at IS NULL
-            LIMIT 1
-        ";
-
-        $stmt_update = $database->prepare($sql_update);
-        $stmt_update->bindValue(':vessel_name', $vessel_name);
-        $stmt_update->bindValue(':owner_name', $owner_name !== '' ? $owner_name : null);
-        $stmt_update->bindValue(':vessel_type', $vessel_type !== '' ? $vessel_type : null);
-        $stmt_update->bindValue(':flag_country', $flag_country !== '' ? $flag_country : null);
-        $stmt_update->bindValue(':registry_id', $registry_id !== '' ? $registry_id : null);
-        $stmt_update->bindValue(':length_m', $length_m !== '' ? $length_m : null);
-        $stmt_update->bindValue(':width_m', $width_m !== '' ? $width_m : null);
-        $stmt_update->bindValue(':gross_tonnage_gt', $gross_tonnage_gt !== '' ? $gross_tonnage_gt : null);
-        $stmt_update->bindValue(':data_status', $data_status);
-        $stmt_update->bindValue(':id', $id, PDO::PARAM_INT);
-        $stmt_update->execute();
-
-        Audit::log(
-            'VESSEL_UPDATE',
-            'vessel_master',
-            $id,
-            'Vessel updated: ' . ($vessel_name !== '' ? $vessel_name : (string) $id)
-        );
-
-        $_SESSION['success_message'] = t('vessel', 'updated_success');
-        redirect_to(url_for('/vessel/vessel_master.php'));
+        try {
+            $database->beginTransaction();
+            $stmt_current = $database->prepare($sql_find . ' FOR UPDATE');
+            $stmt_current->execute([':id' => $id]);
+            $current = $stmt_current->fetch(PDO::FETCH_ASSOC);
+            if (!$current) {
+                throw new RuntimeException('Vessel no longer available.');
+            }
+            $editable_fields = $is_liaison
+                ? ['owner_name', 'vessel_type', 'length_m', 'width_m', 'gross_tonnage_gt']
+                : array_merge(array_values(array_diff(vessel_data_fields(), ['flag_country'])), ['data_status']);
+            foreach ($editable_fields as $field) {
+                if (isset($_POST[$field]) && !is_scalar($_POST[$field])) {
+                    $errors[] = sprintf(t('vessel', 'invalid_field_value'), t('vessel', $field));
+                }
+            }
+            $effective = vessel_data_manual_values($current, $_POST, (string) $session->role);
+            foreach (vessel_data_validation($effective, false) as $field => $message) {
+                $errors[] = $message === 'invalid_field_value'
+                    ? sprintf(t('vessel', $message), t('vessel', $field))
+                    : t('vessel', $message);
+            }
+            if (empty($errors)) {
+                $changes = vessel_data_changes($current, $effective);
+                if (!empty($changes)) {
+                    $assignments = [];
+                    $params = [':id' => $id];
+                    foreach ($changes as $field => $change) {
+                        $assignments[] = $field . ' = :' . $field;
+                        $params[':' . $field] = $change['new'];
+                    }
+                    $stmt_update = $database->prepare('UPDATE vessel_master SET ' . implode(', ', $assignments) . ', updated_at = NOW() WHERE id = :id AND deleted_at IS NULL LIMIT 1');
+                    $stmt_update->execute($params);
+                    $description = json_encode(['vessel_name' => $current['vessel_name'], 'changes' => $changes], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                    if (!Audit::log('VESSEL_UPDATE', 'vessel_master', $id, $description)) {
+                        throw new RuntimeException('Unable to write vessel update audit.');
+                    }
+                }
+                $database->commit();
+                $_SESSION['success_message'] = t('vessel', 'updated_success');
+                redirect_to(url_for('/vessel/vessel_master.php'));
+            }
+            $database->rollBack();
+            $vessel = $effective;
+        } catch (Throwable $exception) {
+            if ($database->inTransaction()) {
+                $database->rollBack();
+            }
+            error_log('Vessel update failed: ' . $exception->getMessage());
+            $errors[] = t('vessel', 'update_failed');
+        }
     }
-
-    $vessel['vessel_name'] = $vessel_name;
-    $vessel['owner_name'] = $owner_name;
-    $vessel['vessel_type'] = $vessel_type;
-    $vessel['flag_country'] = $flag_country;
-    $vessel['registry_id'] = $registry_id;
-    $vessel['length_m'] = $length_m;
-    $vessel['width_m'] = $width_m;
-    $vessel['gross_tonnage_gt'] = $gross_tonnage_gt;
-    $vessel['data_status'] = $data_status;
 }
 
 include(SHARED_PATH . '/header.php');
@@ -153,14 +136,19 @@ include(SHARED_PATH . '/topbar.php');
                 <input type="hidden" name="id" value="<?= h((string) $id); ?>">
 
                 <div class="form-row">
-                    <div class="form-group col-md-6">
+                    <div class="form-group col-md-4">
                         <label><?= h(t('vessel', 'vessel_name')); ?></label>
-                        <input type="text" name="vessel_name" class="form-control" value="<?= h((string) ($vessel['vessel_name'] ?? '')); ?>" required>
+                        <input type="text" name="vessel_name" class="form-control" value="<?= h((string) ($vessel['vessel_name'] ?? '')); ?>" required <?= $is_liaison ? 'readonly' : ''; ?>>
                     </div>
 
-                    <div class="form-group col-md-6">
+                    <div class="form-group col-md-4">
                         <label><?= h(t('vessel', 'registry_id')); ?></label>
-                        <input type="text" name="registry_id" class="form-control" value="<?= h((string) ($vessel['registry_id'] ?? '')); ?>">
+                        <input type="text" name="registry_id" class="form-control" value="<?= h((string) ($vessel['registry_id'] ?? '')); ?>" <?= $is_liaison ? 'readonly' : ''; ?>>
+                    </div>
+
+                    <div class="form-group col-md-4">
+                        <label><?= h(t('vessel', 'license_no')); ?></label>
+                        <input type="text" name="license_no" class="form-control" value="<?= h((string) ($vessel['license_no'] ?? '')); ?>" readonly>
                     </div>
                 </div>
 
@@ -179,7 +167,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="form-row">
                     <div class="form-group col-md-4">
                         <label><?= h(t('vessel', 'flag_country')); ?></label>
-                        <input type="text" name="flag_country" class="form-control" value="<?= h((string) ($vessel['flag_country'] ?? '')); ?>">
+                        <input type="text" name="flag_country" class="form-control" value="<?= h((string) ($vessel['flag_country'] ?? '')); ?>" readonly>
                     </div>
 
                     <div class="form-group col-md-4">
@@ -201,9 +189,9 @@ include(SHARED_PATH . '/topbar.php');
 
                     <div class="form-group col-md-6">
                         <label><?= h(t('vessel', 'status')); ?></label>
-                        <select name="data_status" class="form-control">
+                        <select name="data_status" class="form-control" <?= $is_liaison ? 'disabled' : ''; ?>>
                             <?php
-                            $status_options = ['ACTIVE', 'INACTIVE', 'RETIRED', 'NOT_IN_LATEST_FILE'];
+                            $status_options = ['ACTIVE', 'RETIRED', 'NOT_IN_LATEST_FILE'];
                             foreach ($status_options as $status_item) {
                                 $selected = ((string) ($vessel['data_status'] ?? 'NOT_IN_LATEST_FILE') === $status_item) ? 'selected' : '';
                                 echo '<option value="' . h($status_item) . '" ' . $selected . '>' . h(t('vessel', 'data_status_' . strtolower($status_item))) . '</option>';

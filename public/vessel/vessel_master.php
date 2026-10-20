@@ -7,6 +7,7 @@ require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring']);
 
 $current_role = (string) ($session->role ?? '');
 $can_manage = in_array($current_role, ['superuser', 'admin'], true);
+$can_edit = in_array($current_role, ['superuser', 'admin', 'liaison'], true);
 
 $page_title = t('vessel', 'menu_vessel_master');
 $show_top_search = false;
@@ -50,6 +51,22 @@ $sql = "
 $stmt = $database->prepare($sql);
 $stmt->execute();
 $vessels = $stmt->fetchAll();
+
+$stmt_licenses = $database->query(
+    "SELECT vl.vessel_id, vl.license_no, vl.is_active
+     FROM vessel_licenses vl
+     INNER JOIN vessel_master vm ON vm.id = vl.vessel_id
+     WHERE vm.deleted_at IS NULL
+     ORDER BY vl.id ASC"
+);
+$licenses_by_vessel = [];
+foreach ($stmt_licenses->fetchAll(PDO::FETCH_ASSOC) as $license) {
+    $license_vessel_id = (int) $license['vessel_id'];
+    $licenses_by_vessel[$license_vessel_id] ??= [];
+    if ((int) $license['is_active'] === 1) {
+        $licenses_by_vessel[$license_vessel_id][] = $license['license_no'];
+    }
+}
 
 function vessel_master_status_badge(string $status): string
 {
@@ -120,19 +137,15 @@ include(SHARED_PATH . '/topbar.php');
 
                     <thead>
                         <tr>
-                            <th><?= h(t('vessel', 'id')); ?></th>
                             <th><?= h(t('vessel', 'license_no')); ?></th>
                             <th><?= h(t('vessel', 'vessel_name')); ?></th>
                             <th><?= h(t('vessel', 'owner_name')); ?></th>
                             <th><?= h(t('vessel', 'vessel_type')); ?></th>
-                            <th><?= h(t('vessel', 'flag_country')); ?></th>
                             <th><?= h(t('vessel', 'registry_id')); ?></th>
                             <th><?= h(t('vessel', 'length_m')); ?></th>
                             <th><?= h(t('vessel', 'width_m')); ?></th>
                             <th><?= h(t('vessel', 'gross_tonnage_gt')); ?></th>
                             <th><?= h(t('vessel', 'status')); ?></th>
-                            <th><?= h(t('vessel', 'first_seen_batch')); ?></th>
-                            <th><?= h(t('vessel', 'last_seen_batch')); ?></th>
                             <th><?= h(t('vessel', 'last_seen_at')); ?></th>
                             <th><?= h(t('vessel', 'updated_at')); ?></th>
                             <th><?= h(t('common', 'actions')); ?></th>
@@ -142,12 +155,14 @@ include(SHARED_PATH . '/topbar.php');
                     <tbody>
                         <?php foreach ($vessels as $vessel) { ?>
                             <tr>
-                                <td><?php echo h($vessel['id']); ?></td>
-                                <td><?php echo h($vessel['license_no']); ?></td>
+                                <td class="text-break">
+                                    <?php foreach (($licenses_by_vessel[(int) $vessel['id']] ?? [$vessel['license_no']]) ?: ["\u{2014}"] as $license_no) { ?>
+                                        <span class="d-block"><?= h((string) $license_no); ?></span>
+                                    <?php } ?>
+                                </td>
                                 <td><?php echo h($vessel['vessel_name']); ?></td>
                                 <td><?php echo h($vessel['owner_name']); ?></td>
                                 <td><?php echo h($vessel['vessel_type']); ?></td>
-                                <td><?php echo h($vessel['flag_country']); ?></td>
                                 <td><?php echo h($vessel['registry_id']); ?></td>
                                 <td><?php echo h($vessel['length_m']); ?></td>
                                 <td><?php echo h($vessel['width_m']); ?></td>
@@ -159,8 +174,6 @@ include(SHARED_PATH . '/topbar.php');
                                     </span>
                                 </td>
 
-                                <td><?php echo h($vessel['first_seen_batch_id']); ?></td>
-                                <td><?php echo h($vessel['last_seen_batch_id']); ?></td>
                                 <td><?php echo h($vessel['last_seen_at']); ?></td>
                                 <td><?php echo h($vessel['updated_at']); ?></td>
                                 <td>
@@ -171,13 +184,15 @@ include(SHARED_PATH . '/topbar.php');
                                             <i class="fas fa-eye"></i>
                                         </a>
 
-                                        <?php if ($can_manage) { ?>
+                                        <?php if ($can_edit) { ?>
                                             <a href="<?= url_for('/vessel/edit.php?id=' . urlencode((string) $vessel['id'])); ?>"
                                                class="btn btn-outline-warning"
                                                title="<?= h(t('common', 'edit')); ?>">
                                                 <i class="fas fa-edit"></i>
                                             </a>
+                                        <?php } ?>
 
+                                        <?php if ($can_manage) { ?>
                                             <form method="post" action="<?= url_for('/vessel/delete.php'); ?>" class="d-inline">
                                                 <?= csrf_field(); ?>
                                                 <input type="hidden" name="id" value="<?= h((string) $vessel['id']); ?>">
@@ -222,7 +237,8 @@ Swal.fire({
 <script>
 $(document).ready(function () {
     $('#vesselMasterTable').DataTable({
-        order: [[0, 'desc']],
+        order: [],
+        columnDefs: [{ targets: -1, orderable: false, searchable: false }],
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
         language: {
