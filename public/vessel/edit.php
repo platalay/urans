@@ -106,6 +106,20 @@ if (is_post_request()) {
     }
 }
 
+$stmt_licenses = $database->prepare('SELECT license_no, is_active FROM vessel_licenses WHERE vessel_id = :vessel_id ORDER BY id ASC');
+$stmt_licenses->execute([':vessel_id' => $id]);
+$license_records = $stmt_licenses->fetchAll(PDO::FETCH_ASSOC);
+$display_licenses = [];
+if (empty($license_records)) {
+    $display_licenses[] = $vessel['license_no'];
+} else {
+    foreach ($license_records as $license_record) {
+        if ((int) $license_record['is_active'] === 1) {
+            $display_licenses[] = $license_record['license_no'];
+        }
+    }
+}
+
 include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
 include(SHARED_PATH . '/topbar.php');
@@ -147,8 +161,12 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
 
                     <div class="form-group col-md-4">
-                        <label><?= h(t('vessel', 'license_no')); ?></label>
-                        <input type="text" name="license_no" class="form-control" value="<?= h((string) ($vessel['license_no'] ?? '')); ?>" readonly>
+                        <label id="vessel_licenses_label"><?= h(t('vessel', 'license_no')); ?></label>
+                        <div id="vessel_licenses_display" class="form-control h-auto text-break" role="textbox" aria-readonly="true" aria-multiline="true" aria-labelledby="vessel_licenses_label">
+                            <?php foreach ($display_licenses ?: ["\u{2014}"] as $license_no) { ?>
+                                <span class="d-block"><?= h((string) $license_no); ?></span>
+                            <?php } ?>
+                        </div>
                     </div>
                 </div>
 

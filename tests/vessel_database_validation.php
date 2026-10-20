@@ -200,9 +200,10 @@ PHP;
     $document = new DOMDocument();
     @$document->loadHTML('<?xml encoding="UTF-8">' . $response['body']);
     $xpath = new DOMXPath($document);
-    foreach (['vessel_name','registry_id','license_no','flag_country'] as $field) {
+    foreach (['vessel_name','registry_id','flag_country'] as $field) {
         vessel_db_assert($xpath->query('//input[@name="' . $field . '"][@readonly]')->length === 1, 'Protected input is editable: ' . $field);
     }
+    vessel_db_assert($xpath->query('//*[@id="vessel_licenses_display"][@role="textbox"][@aria-readonly="true"]')->length === 1 && $xpath->query('//form//*[@name="license_no"]')->length === 0, 'Displayed licenses must be readonly and excluded from form submission.');
     vessel_db_assert($xpath->query('//select[@name="data_status"][@disabled]')->length === 1, 'Liaison status is editable.');
     foreach (['owner_name','vessel_type','length_m','width_m','gross_tonnage_gt'] as $field) {
         vessel_db_assert($xpath->query('//input[@name="' . $field . '"][not(@readonly) and not(@disabled)]')->length === 1, 'Allowed input is not editable: ' . $field);
@@ -226,8 +227,8 @@ PHP;
     vessel_db_assert($fingerprint() === $before, 'Audit failure did not roll back manual update.');
     $test->exec('DROP TRIGGER test_audit_failure');
     foreach (['admin','superuser'] as $role) {
-        $response = $request('/vessel/edit.php?id=1', $role, ['owner_name' => 'Synthetic ' . $role]);
-        vessel_db_assert(strpos($response['headers'], '302 Found') !== false && $master()['owner_name'] === 'Synthetic ' . $role && $count('system_notifications') === 0, 'Admin/superuser edit regression.');
+        $response = $request('/vessel/edit.php?id=1', $role, ['owner_name' => 'Synthetic ' . $role, 'license_no' => 'FORGED-MASTER-LICENSE']);
+        vessel_db_assert(strpos($response['headers'], '302 Found') !== false && $master()['owner_name'] === 'Synthetic ' . $role && $master()['license_no'] === 'SYN-LIC' && $count('system_notifications') === 0, 'Admin/superuser edit or master-license protection regression.');
     }
     $before = $fingerprint();
     foreach (['admin','superuser','liaison'] as $role) {
@@ -429,6 +430,19 @@ PHP;
     $snapshot = $import([['1','Synthetic Batch 33 vessel','Synthetic owner','SYN-B33-NEW-LIC','MYANMAR','Cargo','SYN-B33-REG','24.31','7.28','202']]);
     $batch33Master = $test->query('SELECT license_no,gross_tonnage_gt FROM vessel_master WHERE id=937')->fetch();
     vessel_db_assert((int) $snapshot['vessel_id'] === 937 && $snapshot['vessel_action'] === 'UPDATED' && $snapshot['license_action'] === 'INSERTED' && $batch33Master['license_no'] === 'Not available14' && $batch33Master['gross_tonnage_gt'] === '202.00', 'Synthetic Batch 33 regression failed.');
+    $test->exec("UPDATE vessel_licenses SET is_active=0 WHERE vessel_id=937 AND license_no='Not available14'");
+    vessel_db_seed($test, 'vessel_licenses', ['vessel_id'=>937,'license_no'=>'SECOND-ACTIVE-EDIT','source_system'=>'MYANMAR_REGISTRY','is_active'=>1]);
+    $response = $request('/vessel/edit.php?id=937', 'liaison');
+    $editDocument = new DOMDocument();
+    @$editDocument->loadHTML('<?xml encoding="UTF-8">' . $response['body']);
+    $displayedLicenses = [];
+    foreach ((new DOMXPath($editDocument))->query('//*[@id="vessel_licenses_display"]/span') as $item) { $displayedLicenses[] = $item->textContent; }
+    vessel_db_assert($displayedLicenses === ['SYN-B33-NEW-LIC','SECOND-ACTIVE-EDIT'], 'Edit 937 active-only display is incorrect.');
+    $licenseRowsBeforeEdit = $test->query('SELECT * FROM vessel_licenses ORDER BY id')->fetchAll();
+    $response = $request('/vessel/edit.php?id=937', 'liaison', ['owner_name'=>'Updated synthetic owner','license_no'=>'FORGED-LICENSE']);
+    $saved937 = $test->query('SELECT owner_name,license_no FROM vessel_master WHERE id=937')->fetch();
+    vessel_db_assert(strpos($response['headers'], '302 Found') !== false && $saved937['owner_name'] === 'Updated synthetic owner' && $saved937['license_no'] === 'Not available14' && $test->query('SELECT * FROM vessel_licenses ORDER BY id')->fetchAll() === $licenseRowsBeforeEdit, 'Saving another field changed master/child licenses.');
+    echo "PASS: Edit 937 shows multiple active licenses only and saving other fields preserves master/child License data\n";
     echo "PASS: Myanmar-only registry/name matching, foreign/unknown registry HOLD, mixed-country duplicates, unchanged foreign fingerprints, license insert/update and synthetic Batch 33\n";
 
     require_once $root . '/private/helpers/vessel_data.php';

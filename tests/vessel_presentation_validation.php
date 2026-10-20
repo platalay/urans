@@ -9,7 +9,7 @@ $root = dirname(__DIR__);
 $sandbox = sys_get_temp_dir() . '/urans_vessel_ui_' . bin2hex(random_bytes(6));
 mkdir($sandbox . '/private', 0777, true);
 mkdir($sandbox . '/public/vessel', 0777, true);
-foreach (['vessel_master.php', 'view.php'] as $file) { copy($root . '/public/vessel/' . $file, $sandbox . '/public/vessel/' . $file); }
+foreach (['vessel_master.php', 'view.php', 'edit.php'] as $file) { copy($root . '/public/vessel/' . $file, $sandbox . '/public/vessel/' . $file); }
 $bootstrap = <<<'PHP'
 <?php
 define('PRIVATE_PATH', SOURCE_ROOT . '/private');
@@ -105,10 +105,10 @@ try {
     fclose($ready);
     foreach (['th','en'] as $language) {
         foreach (['liaison','admin','superuser','inspector','neighboring','international','executive','guest'] as $role) {
-            foreach (['vessel_master.php','view.php'] as $page) {
+            foreach (['vessel_master.php','view.php','edit.php'] as $page) {
                 $context = stream_context_create(['http'=>['ignore_errors'=>true,'follow_location'=>0,'timeout'=>10]]);
                 $body = file_get_contents('http://'.$address.'/vessel/'.$page.'?id=35&test_role='.$role.'&test_lang='.$language, false, $context);
-                $allowed = $role !== 'guest' && ($page === 'view.php' || !in_array($role,['international','executive'],true));
+                $allowed = $role !== 'guest' && ($page === 'view.php' || ($page === 'edit.php' ? in_array($role,['admin','superuser','liaison'],true) : !in_array($role,['international','executive'],true)));
                 if (!$allowed) {
                     vessel_ui_assert(strpos($http_response_header[0], '302') !== false, 'Role denial changed: '.$role.' '.$page);
                     continue;
@@ -137,7 +137,7 @@ try {
                     $canManage = in_array($role,['admin','superuser'],true);
                     vessel_ui_assert(($xpath->query('//a[contains(@href,"/vessel/edit.php?id=")]')->length>0) === $canEdit, 'Edit button permissions changed.');
                     vessel_ui_assert(($xpath->query('//form[contains(@action,"/vessel/delete.php")]')->length>0) === $canManage, 'Delete button permissions changed.');
-                } else {
+                } elseif ($page === 'view.php') {
                     $expected = ['id'=>'35','license_no'=>'LIC-035','vessel_name'=>'Synthetic vessel 35','owner_name'=>'<script>unsafe</script>','vessel_type'=>'Carrier','flag_country'=>'MYANMAR','registry_id'=>'REG-35','imo_number'=>"\u{2014}",'call_sign'=>"\u{2014}",'length_m'=>'65','width_m'=>'5.00','gross_tonnage_gt'=>'0.00','lbr_ratio'=>'6.0000','source_system'=>'MYANMAR_REGISTRY','first_seen_batch_id'=>"\u{2014}",'last_seen_batch_id'=>'9','last_seen_at'=>'2026-10-01 10:00:00','created_at'=>'2026-01-01 09:00:00','updated_at'=>'2026-10-02 11:00:00'];
                     vessel_ui_assert($xpath->query('//*[@data-vessel-field]')->length===20, 'Detail fields missing.');
                     foreach ($expected as $field=>$value) {
@@ -149,11 +149,24 @@ try {
                     vessel_ui_assert($xpath->query('//*[@data-license-id]')->length === 4 && $xpath->query('//*[@data-license-status="1"]')->length === 3 && $xpath->query('//*[@data-license-status="0"]')->length === 1, 'License active/inactive rows missing.');
                     $canManageLicenses = in_array($role,['admin','superuser','liaison'],true);
                     vessel_ui_assert($xpath->query('//form[contains(@class,"js-license-status-form")]')->length === ($canManageLicenses ? 4 : 0), 'License control permission mismatch.');
+                } else {
+                    vessel_ui_assert($xpath->query('//*[@id="vessel_licenses_display"][@aria-readonly="true"]')->length === 1 && $xpath->query('//form//*[@name="license_no"]')->length === 0, 'Edit licenses must not be submitted.');
+                    foreach ([937=>['ON-102468','ON-1024681'],35=>['RELATED-TEST','Not available14','<b>LICENSE-TEXT</b>'],34=>["\u{2014}"],33=>['LIC-033']] as $vesselId=>$expectedLicenses) {
+                        $detailBody = file_get_contents('http://'.$address.'/vessel/edit.php?id='.$vesselId.'&test_role='.$role.'&test_lang='.$language, false, $context);
+                        $detail = new DOMDocument();
+                        @$detail->loadHTML('<?xml encoding="UTF-8">'.$detailBody);
+                        $detailXpath = new DOMXPath($detail);
+                        $displayed = [];
+                        foreach ($detailXpath->query('//*[@id="vessel_licenses_display"]/span') as $item) { $displayed[] = $item->textContent; }
+                        vessel_ui_assert($displayed === $expectedLicenses, 'Edit active/fallback License mapping mismatch: '.$vesselId);
+                        vessel_ui_assert($detailXpath->query('//form//*[@name="license_no"]')->length === 0, 'Edit includes submitted License control.');
+                        vessel_ui_assert($detailXpath->query('//meta[@name="test-vessel-query-count"]')->item(0)->getAttribute('content') === '2', 'Edit license retrieval query count changed.');
+                    }
                 }
             }
         }
     }
-    echo "PASS: List/View TH/EN, 12-column mapping, 20 detail fields, NULL/zero/escaping/license sources and eight-role permission regression; synthetic SQLite memory only\n";
+    echo "PASS: List/View/Edit TH/EN, active-only Edit licenses, no submitted license control, fallback/all-inactive/937 fixtures, column/field mapping and eight-role permissions; SQLite memory only\n";
 } finally {
     if (is_resource($server)) {
         proc_terminate($server);
