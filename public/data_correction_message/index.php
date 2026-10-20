@@ -134,6 +134,19 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
 
                     <div class="form-row">
+                        <div class="form-group col-md-12">
+                            <label for="categoryCode"><?php echo h(t('data_correction_message', 'category')); ?> <span class="text-danger">*</span></label>
+                            <select name="category_code" id="categoryCode" class="form-control" aria-describedby="categoryHelp" required>
+                                <option value=""><?php echo h(t('data_correction_message', 'category_select')); ?></option>
+                                <?php foreach (DataCorrectionCategory::CODES as $category_code) { ?>
+                                <option value="<?php echo h($category_code); ?>"><?php echo h(DataCorrectionCategory::label($category_code)); ?></option>
+                                <?php } ?>
+                            </select>
+                            <small id="categoryHelp" class="form-text text-muted"><?php echo h(t('data_correction_message', 'category_help')); ?></small>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
                         <div class="form-group col-md-6">
                             <label for="dataType"><?php echo h(t('data_correction_message', 'data_type')); ?> <span class="text-danger">*</span></label>
                             <input type="text" name="data_type" id="dataType" class="form-control" required>
@@ -216,6 +229,12 @@ include(SHARED_PATH . '/topbar.php');
                         <div class="col-md-4"><strong><?php echo h(t('data_correction_message', 'data_type')); ?>:</strong> <span id="viewDataType">-</span></div>
                         <div class="col-md-4"><strong><?php echo h(t('data_correction_message', 'reference_or_url')); ?>:</strong> <span id="viewReference">-</span></div>
                         <div class="col-md-4"><strong><?php echo h(t('data_correction_message', 'status')); ?>:</strong> <span id="viewStatus">-</span></div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-md-12">
+                            <strong><?php echo h(t('data_correction_message', 'category')); ?>:</strong> <span id="viewCategory">-</span>
+                            <small class="d-block text-muted"><?php echo h(t('data_correction_message', 'category_help')); ?></small>
+                        </div>
                     </div>
                     <div class="row mb-2">
                         <div class="col-md-12"><strong><?php echo h(t('data_correction_message', 'current_data_detail')); ?>:</strong><div class="border rounded p-2 mt-1" id="viewCurrentData">-</div></div>
@@ -509,6 +528,7 @@ $(document).ready(function () {
 
                 $('#manageMessageId').val(String(data.id || ''));
                 setHtmlSafe($('#viewSubject'), data.subject);
+                setHtmlSafe($('#viewCategory'), data.category_label);
                 setHtmlSafe($('#viewSender'), data.sender_name);
                 setHtmlSafe($('#viewCreatedAt'), data.created_at);
                 setHtmlSafe($('#viewDataType'), data.data_type);

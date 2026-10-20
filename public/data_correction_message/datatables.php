@@ -211,6 +211,7 @@ try {
         SELECT
             m.id,
             m.subject,
+            m.category_code,
             m.data_type,
             m.reference_value,
             m.status,
@@ -238,7 +239,9 @@ try {
     foreach ($rows as $row) {
         $data[] = [
             'id' => (int) ($row['id'] ?? 0),
-            'subject' => h((string) ($row['subject'] ?? '')),
+            'subject' => h((string) ($row['subject'] ?? ''))
+                . '<small class="d-block text-muted">' . h(t('data_correction_message', 'category')) . ': '
+                . h(DataCorrectionCategory::label($row['category_code'])) . '</small>',
             'data_type' => h((string) (($row['data_type'] ?? '') !== '' ? $row['data_type'] : '-')),
             'reference_value' => h((string) (($row['reference_value'] ?? '') !== '' ? $row['reference_value'] : '-')),
             'sender_name' => h((string) (($row['sender_name'] ?? '') !== '' ? $row['sender_name'] : '-')),

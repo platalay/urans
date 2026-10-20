@@ -84,7 +84,7 @@ function run_data_correction_attachment_validation(PDO $database, string $addres
         foreach (glob($storage.'/*') ?: [] as $path) { $snapshot['files'][basename($path)] = hash_file('sha256',$path); }
         return hash('sha256',serialize($snapshot));
     };
-    $base = ['action'=>'create','subject'=>'Read-only evidence request','data_type'=>'Information not limited to a vessel','reference_value'=>'','current_data_detail'=>'A document value may be inconsistent.','requested_data_detail'=>'','note'=>'Optional details for review.'];
+    $base = ['action'=>'create','subject'=>'Read-only evidence request','category_code'=>'06','data_type'=>'Information not limited to a vessel','reference_value'=>'','current_data_detail'=>'A document value may be inconsistent.','requested_data_detail'=>'','note'=>'Optional details for review.'];
     $roles = ['inspector','liaison','neighboring','international','executive'];
     $before = $state();
     $eventState = static function () use ($database): string {
@@ -382,7 +382,7 @@ function run_data_correction_attachment_validation(PDO $database, string $addres
     file_put_contents($workerPath, <<<'PHP'
 <?php
 $url=$argv[1]; $subject=$argv[2]; $bytes=base64_decode($argv[3],true); $sessionId=bin2hex(random_bytes(12)); $boundary='DCMCONCURRENT'.bin2hex(random_bytes(8));
-$fields=['test_token'=>'valid-test-token','action'=>'create','subject'=>$subject,'data_type'=>'Concurrent review','reference_value'=>'','current_data_detail'=>'Concurrent evidence test','requested_data_detail'=>'','note'=>''];
+$fields=['test_token'=>'valid-test-token','action'=>'create','subject'=>$subject,'category_code'=>'06','data_type'=>'Concurrent review','reference_value'=>'','current_data_detail'=>'Concurrent evidence test','requested_data_detail'=>'','note'=>''];
 $body=''; foreach($fields as $name=>$value){$body.='--'.$boundary."\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";}
 $body.='--'.$boundary."\r\nContent-Disposition: form-data; name=\"evidence_files[]\"; filename=\"concurrent.pdf\"\r\nContent-Type: application/pdf\r\n\r\n".$bytes."\r\n--".$boundary."--\r\n";
 $context=stream_context_create(['http'=>['method'=>'POST','header'=>"X-Test-Role: inspector\r\nCookie: URANS_VESSEL_ISOLATED_TEST=$sessionId\r\nContent-Type: multipart/form-data; boundary=$boundary",'content'=>$body,'ignore_errors'=>true,'follow_location'=>0,'timeout'=>30]]);

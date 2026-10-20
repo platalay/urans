@@ -85,6 +85,7 @@ function dcm_load_by_id(PDO $database, int $id): ?array
         'SELECT
             m.id,
             m.subject,
+            m.category_code,
             m.data_type,
             m.reference_value,
             m.current_data_detail,
@@ -123,6 +124,7 @@ function dcm_safe_array(?array $row): array
     return [
         'id' => (int) ($row['id'] ?? 0),
         'subject' => (string) ($row['subject'] ?? ''),
+        'category_code' => $row['category_code'],
         'data_type' => $row['data_type'] !== null ? (string) $row['data_type'] : null,
         'reference_value' => $row['reference_value'] !== null ? (string) $row['reference_value'] : null,
         'current_data_detail' => (string) ($row['current_data_detail'] ?? ''),
@@ -182,6 +184,7 @@ try {
         }
 
         $subject = normalize_text($_POST['subject'] ?? '');
+        $category_code = $_POST['category_code'] ?? null;
         $data_type = normalize_text($_POST['data_type'] ?? '');
         $reference_value = normalize_nullable_text($_POST['reference_value'] ?? null);
         $current_data_detail = normalize_text($_POST['current_data_detail'] ?? '');
@@ -190,6 +193,10 @@ try {
 
         if ($subject === '') {
             dcm_respond(['success' => false, 'message' => t('data_correction_message', 'subject_required')], 422);
+        }
+
+        if (!DataCorrectionCategory::isValid($category_code)) {
+            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'category_required')], 422);
         }
 
         if ($data_type === '') {
@@ -226,6 +233,7 @@ try {
         $sql_insert = '
             INSERT INTO data_correction_messages (
                 subject,
+                category_code,
                 data_type,
                 reference_value,
                 current_data_detail,
@@ -240,6 +248,7 @@ try {
                 updated_at
             ) VALUES (
                 :subject,
+                :category_code,
                 :data_type,
                 :reference_value,
                 :current_data_detail,
@@ -264,6 +273,7 @@ try {
 
             $stmt_insert = $database->prepare($sql_insert);
             $stmt_insert->bindValue(':subject', $subject, PDO::PARAM_STR);
+            $stmt_insert->bindValue(':category_code', $category_code, PDO::PARAM_STR);
             $stmt_insert->bindValue(':data_type', $data_type, PDO::PARAM_STR);
             $stmt_insert->bindValue(':reference_value', $reference_value, $reference_value === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
             $stmt_insert->bindValue(':current_data_detail', $current_data_detail, PDO::PARAM_STR);
@@ -345,6 +355,7 @@ try {
         }
 
         $safeRow = dcm_safe_array($row);
+        $safeRow['category_label'] = DataCorrectionCategory::label($safeRow['category_code']);
         $attachmentSettings = require PRIVATE_PATH . '/config/data_correction_attachments.php';
         $safeRow['attachments_available'] = DataCorrectionAttachmentService::isAvailable($database, $attachmentSettings);
         if ($safeRow['attachments_available']) {

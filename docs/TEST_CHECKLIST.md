@@ -56,6 +56,19 @@
 
 ## Data Correction Attachments
 
+### Request Category
+
+- Before deploying Category code, back up `data_correction_messages` and verify the backup can be restored. In a maintenance window, apply `private/database/migrations/20261021_data_correction_message_category.sql` to the intended database, then deploy the matching PHP files together. MySQL/MariaDB DDL implicitly commits; do not rely on a transaction to undo this migration.
+- The migration adds only `category_code CHAR(2) NULL DEFAULT NULL`, without a CHECK constraint, using syntax supported by MySQL 5.7 and MariaDB 10.4. It does not UPDATE, backfill, delete or reclassify existing requests. Apply once; inspect existing schema before rerunning. Verify row counts and original field values after migration. If the earlier Local-only revision with a CHECK was already applied, do not rerun this migration; that existing Local constraint is not removed by this file.
+- PHP strictly accepts only string codes `01` through `07` for new requests; missing, malformed and unsupported values return HTTP 422 before any write. Database CHECK enforcement is not required or relied upon. Do not claim a MySQL 5.7 runtime test unless an actual MySQL 5.7 server was used.
+- New requests require one category. Legacy NULL values display as Not specified; they are not changed by review/status updates. Category is the requester's classification, not confirmation that data is incorrect.
+- Standard codes: `01` Incorrect Data, `02` Outdated Data, `03` Missing Data, `04` Duplicate Data, `05` Conflicting Data, `06` Data Verification, `07` Other. TH/EN labels use the existing language system.
+- Category appears in the existing Subject cell and detail dialog; no DataTables column/index or shared-helper changes are required. Subject sorting and keyword search retain their original meanings; no new category filter is introduced.
+- The existing create/status Audit snapshots include `category_code`. Notification event codes, messages and recipients are unchanged; attachment handling and private storage are unchanged.
+- Run `php tests\vessel_database_validation.php --data-correction-only` on a local development database server. It clones schema into a random disposable database, applies the Category migration to a legacy fixture if missing, runs Category and existing attachment/Inbox/rollback regressions, and removes its database/storage/HTTP servers. It does not migrate or modify the application database. Without this selector, the existing full runner also includes Category checks.
+- [ ] Verify all seven required options in TH/EN; reject missing, unknown, malformed and array values with no writes. Check original CSRF, legacy NULL, same-role ownership, Admin/Superuser review, Audit and Notification recipients.
+- [ ] Browser-check Category create/list/detail in TH/EN on desktop/mobile, including unchanged Actions-first, hidden ID, ten-row paging, subject sort/search, attachments and legacy requests. Do not rerun unrelated DataTables.
+
 Configuration and deployment prerequisites:
 
 - Keep `URANS_DATA_CORRECTION_ATTACHMENTS_ENABLED=0` until preparation is complete.

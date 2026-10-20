@@ -68,6 +68,7 @@ function vessel_db_xlsx(array $data): string
 }
 
 $root = dirname(__DIR__);
+vessel_db_assert(PHP_SAPI === 'cli' && APP_ENV === 'development' && in_array(DB_HOST, ['localhost', '127.0.0.1'], true), 'Run only against a local development database server.');
 $source = Database::connect();
 $testName = 'urans_test_vessel_' . bin2hex(random_bytes(6));
 vessel_db_assert(preg_match('/^urans_test_vessel_[a-f0-9]{12}$/D', $testName) === 1 && $testName !== DB_NAME, 'Unsafe test database name.');
@@ -80,7 +81,7 @@ $pipes = [];
 try {
     $admin->exec('CREATE DATABASE `' . $testName . '`');
     $created = true;
-    $test = new PDO('mysql:host=' . DB_HOST . ';dbname=' . $testName . ';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $test = new PDO('mysql:host=' . DB_HOST . ';dbname=' . $testName . ';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
     vessel_db_assert($test->query('SELECT DATABASE()')->fetchColumn() === $testName, 'Test connection is not isolated.');
     $test->exec('SET FOREIGN_KEY_CHECKS=0');
     foreach ($source->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM) as $table) {
@@ -95,10 +96,25 @@ try {
     if (!(int)$test->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='data_correction_message_attachments'")->fetchColumn()) {
         $test->exec(file_get_contents($root . '/private/database/migrations/20261020_data_correction_message_attachments.sql'));
     }
+    $hasCategory = (int)$test->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='data_correction_messages' AND COLUMN_NAME='category_code'")->fetchColumn();
     vessel_db_seed($test, 'ref_countries', ['id' => 1, 'country_code' => 'TST', 'country_code_alpha2' => 'TT', 'country_name_en' => 'Test country']);
     vessel_db_seed($test, 'ref_countries', ['id' => 2, 'country_code' => 'MMR', 'country_code_alpha2' => 'MM', 'country_name_en' => 'Myanmar']);
     foreach (['admin', 'superuser', 'liaison', 'neighboring', 'inspector', 'executive', 'international'] as $index => $role) {
         vessel_db_seed($test, 'users', ['id' => $index + 1, 'username' => 'synthetic_' . $role, 'full_name' => 'Synthetic ' . $role, 'email' => $role . '@example.invalid', 'password_hash' => password_hash(bin2hex(random_bytes(12)), PASSWORD_DEFAULT), 'role' => $role, 'country_id' => 1, 'is_active' => 1]);
+    }
+    vessel_db_seed($test, 'data_correction_messages', [
+        'id' => 800001, 'subject' => 'Legacy request without category', 'data_type' => 'Legacy document',
+        'current_data_detail' => 'Original description', 'requested_data_detail' => '', 'status' => 'NEW',
+        'sender_user_id' => 3, 'created_at' => '2026-01-01 10:00:00', 'updated_at' => '2026-01-01 10:00:00'
+    ]);
+    if (!$hasCategory) {
+        $legacyBefore = $test->query('SELECT * FROM data_correction_messages WHERE id=800001')->fetch();
+        $test->exec(file_get_contents($root . '/private/database/migrations/20261021_data_correction_message_category.sql'));
+        $legacyAfter = $test->query('SELECT * FROM data_correction_messages WHERE id=800001')->fetch();
+        vessel_db_assert($legacyAfter['category_code'] === null, 'Migration classified a legacy request.');
+        unset($legacyAfter['category_code']);
+        vessel_db_assert($legacyBefore === $legacyAfter, 'Category migration changed existing request data.');
+        echo "PASS: Category migration preserves every legacy value and adds NULL without backfill\n";
     }
     $events = $source->query("SELECT * FROM system_notification_events WHERE event_code LIKE 'VESSEL_IMPORT_%' OR event_code LIKE 'DATA_CORRECTION_%'")->fetchAll();
     foreach ($events as $event) {
@@ -159,9 +175,10 @@ require PRIVATE_PATH . '/classes/Audit.php';
 require PRIVATE_PATH . '/classes/NotificationService.php';
 require PRIVATE_PATH . '/classes/VesselAttachmentService.php';
 require PRIVATE_PATH . '/classes/DataCorrectionAttachmentService.php';
+require PRIVATE_PATH . '/classes/DataCorrectionCategory.php';
 require PRIVATE_PATH . '/classes/CompliancePermissionService.php';
 require PRIVATE_PATH . '/classes/ComplianceRecordService.php';
-$database = new PDO('mysql:host=' . getenv('URANS_VESSEL_TEST_HOST') . ';dbname=' . getenv('URANS_VESSEL_TEST_DB') . ';charset=utf8mb4', getenv('URANS_VESSEL_TEST_USER'), getenv('URANS_VESSEL_TEST_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$database = new PDO('mysql:host=' . getenv('URANS_VESSEL_TEST_HOST') . ';dbname=' . getenv('URANS_VESSEL_TEST_DB') . ';charset=utf8mb4', getenv('URANS_VESSEL_TEST_USER'), getenv('URANS_VESSEL_TEST_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
 if ($database->query('SELECT DATABASE()')->fetchColumn() !== getenv('URANS_VESSEL_TEST_DB')) { throw new RuntimeException('Wrong HTTP database'); }
 ActiveRecord::set_database($database);
 class Database { public static function connect() { global $database; return $database; } }
@@ -202,6 +219,14 @@ PHP;
         $body = file_get_contents('http://' . $address . $path, false, $context);
         return ['headers' => implode("\n", $http_response_header), 'body' => $body];
     };
+    if (in_array('--data-correction-only', $argv ?? [], true)) {
+        require_once $root . '/tests/data_correction_attachment_validation.php';
+        run_data_correction_attachment_validation($test, $address, $sandbox . '/dcm_documents');
+        require_once $root . '/tests/data_correction_category_validation.php';
+        run_data_correction_category_validation($test, $address, $sandbox . '/dcm_documents');
+        echo "PASS: focused Data Correction validation only; isolated database and private storage\n";
+        return;
+    }
     $master = static function () use ($test): array { return $test->query('SELECT * FROM vessel_master WHERE id=1')->fetch(); };
     $count = static function (string $table) use ($test): int { return (int) $test->query('SELECT COUNT(*) FROM `' . $table . '`')->fetchColumn(); };
     $fingerprint = static function () use ($test): string {
@@ -576,6 +601,8 @@ PHP;
     echo "PASS: duplicate/no-data/CSRF/failure regression; existing completed/rejected/failed notifications and recipients; Event Matrix unchanged\n";
     require_once $root . '/tests/data_correction_attachment_validation.php';
     run_data_correction_attachment_validation($test,$address,$sandbox . '/dcm_documents');
+    require_once $root . '/tests/data_correction_category_validation.php';
+    run_data_correction_category_validation($test,$address,$sandbox . '/dcm_documents');
     require_once $root . '/tests/vessel_attachment_validation.php';
     run_vessel_attachment_validation($test,$address,$sandbox . '/documents',$request);
     echo "PASS: isolated database only; synthetic fixtures; no production Import/Update\n";
