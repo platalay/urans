@@ -2,6 +2,7 @@
 
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
+require_once PRIVATE_PATH . '/classes/VesselAttachmentService.php';
 
 require_login();
 require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring', 'executive', 'international']);
@@ -80,12 +81,26 @@ $sql_licenses = "
     SELECT id, license_no, is_active
     FROM vessel_licenses
     WHERE vessel_id = :vessel_id
-    ORDER BY id ASC
+    ORDER BY id DESC
 ";
 $stmt_licenses = $database->prepare($sql_licenses);
 $stmt_licenses->bindValue(':vessel_id', $id, PDO::PARAM_INT);
 $stmt_licenses->execute();
 $licenses = $stmt_licenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+$attachment_settings = require PRIVATE_PATH . '/config/vessel_attachments.php';
+$attachments_enabled = !empty($attachment_settings['enabled']) && VesselAttachmentService::canRead($current_role);
+$vessel_attachments = [];
+$attachment_error = false;
+if ($attachments_enabled) {
+    try {
+        $attachment_service = new VesselAttachmentService($database,$attachment_settings);
+        $vessel_attachments = $attachment_service->listForVessel($id,$current_role);
+    } catch (Throwable $exception) {
+        error_log('[VESSEL_ATTACHMENT_LIST] ' . $exception->getMessage());
+        $attachment_error = true;
+    }
+}
 
 $status_where_sql = '';
 $status_params = [':vessel_master_id' => $id];
@@ -364,6 +379,8 @@ include(SHARED_PATH . '/topbar.php');
             <?php } ?>
         </div>
     </div>
+
+    <?php if ($attachments_enabled) { include SHARED_PATH . '/vessel_attachments.php'; } ?>
 
     <div class="card shadow mb-4">
         <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap">

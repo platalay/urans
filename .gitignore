@@ -58,6 +58,7 @@ desktop.ini
 
 # Database Dump
 *.sql
+!private/database/migrations/20261020_vessel_attachments.sql
 *.dump
 
 # Certificates & Keys

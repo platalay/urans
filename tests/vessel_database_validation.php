@@ -89,6 +89,9 @@ try {
         $test->exec($ddl);
     }
     $test->exec('SET FOREIGN_KEY_CHECKS=1');
+    if (!(int)$test->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vessel_attachments'")->fetchColumn()) {
+        $test->exec(file_get_contents($root . '/private/database/migrations/20261020_vessel_attachments.sql'));
+    }
     vessel_db_seed($test, 'ref_countries', ['id' => 1, 'country_code' => 'TST', 'country_code_alpha2' => 'TT', 'country_name_en' => 'Test country']);
     vessel_db_seed($test, 'ref_countries', ['id' => 2, 'country_code' => 'MMR', 'country_code_alpha2' => 'MM', 'country_name_en' => 'Myanmar']);
     foreach (['admin', 'superuser', 'liaison', 'neighboring', 'inspector'] as $index => $role) {
@@ -105,6 +108,11 @@ try {
     vessel_db_seed($test, 'vessel_master', ['id' => 1, 'license_no' => 'SYN-LIC', 'vessel_name' => 'Synthetic vessel', 'owner_name' => 'Original owner', 'vessel_type' => 'Carrier', 'flag_country' => 'MYANMAR', 'registry_id' => 'SYN-REG', 'length_m' => '30', 'width_m' => '5', 'gross_tonnage_gt' => '100', 'source_system' => 'MYANMAR_REGISTRY', 'data_status' => 'ACTIVE']);
     mkdir($sandbox . '/public/vessel/import', 0777, true);
     mkdir($sandbox . '/private/shared', 0777, true);
+    mkdir($sandbox . '/public/vessel/attachments',0777,true);
+    mkdir($sandbox . '/documents',0777,true);
+    foreach (['upload.php','download.php','deactivate.php','reactivate.php'] as $file) { copy($root . '/public/vessel/attachments/' . $file,$sandbox . '/public/vessel/attachments/' . $file); }
+    copy($root . '/public/vessel/view.php',$sandbox . '/public/vessel/view.php');
+    copy($root . '/private/shared/vessel_attachments.php',$sandbox . '/private/shared/vessel_attachments.php');
     foreach (['edit.php', 'upload_registry.php', 'add.php', 'delete.php', 'license_status.php'] as $file) { copy($root . '/public/vessel/' . $file, $sandbox . '/public/vessel/' . $file); }
     mkdir($sandbox . '/public/vessel/statistics');
     copy($root . '/public/vessel/statistics/index.php', $sandbox . '/public/vessel/statistics/index.php');
@@ -114,6 +122,8 @@ try {
     putenv('URANS_VESSEL_TEST_HOST=' . DB_HOST);
     putenv('URANS_VESSEL_TEST_USER=' . DB_USER);
     putenv('URANS_VESSEL_TEST_PASS=' . DB_PASS);
+    putenv('URANS_VESSEL_ATTACHMENTS_ENABLED=1');
+    putenv('URANS_VESSEL_ATTACHMENT_ROOT=' . $sandbox . '/documents');
     $bootstrap = <<<'PHP'
 <?php
 if (!preg_match('/^urans_test_vessel_[a-f0-9]{12}$/D', getenv('URANS_VESSEL_TEST_DB'))) { throw new RuntimeException('Unsafe HTTP test database'); }
@@ -121,6 +131,7 @@ define('PRIVATE_PATH', SOURCE_ROOT . '/private');
 define('SHARED_PATH', __DIR__ . '/shared');
 define('WWW_ROOT', '');
 define('CSRF_TOKEN_NAME', 'test_token');
+define('APP_ENV','development');
 session_name('URANS_VESSEL_ISOLATED_TEST');
 session_start();
 $_SESSION['test_token'] = 'valid-test-token';
@@ -131,6 +142,8 @@ require PRIVATE_PATH . '/database/ActiveRecord.php';
 require PRIVATE_PATH . '/models/Auditlog.php';
 require PRIVATE_PATH . '/classes/Audit.php';
 require PRIVATE_PATH . '/classes/NotificationService.php';
+require PRIVATE_PATH . '/classes/VesselAttachmentService.php';
+require PRIVATE_PATH . '/classes/CompliancePermissionService.php';
 $database = new PDO('mysql:host=' . getenv('URANS_VESSEL_TEST_HOST') . ';dbname=' . getenv('URANS_VESSEL_TEST_DB') . ';charset=utf8mb4', getenv('URANS_VESSEL_TEST_USER'), getenv('URANS_VESSEL_TEST_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 if ($database->query('SELECT DATABASE()')->fetchColumn() !== getenv('URANS_VESSEL_TEST_DB')) { throw new RuntimeException('Wrong HTTP database'); }
 ActiveRecord::set_database($database);
@@ -485,6 +498,8 @@ PHP;
     sort($recipients, SORT_STRING);
     vessel_db_assert($recipients === ['admin','liaison','neighboring','superuser'], 'Import recipients changed.');
     echo "PASS: duplicate/no-data/CSRF/failure regression; existing completed/rejected/failed notifications and recipients; Event Matrix unchanged\n";
+    require_once $root . '/tests/vessel_attachment_validation.php';
+    run_vessel_attachment_validation($test,$address,$sandbox . '/documents',$request);
     echo "PASS: isolated database only; synthetic fixtures; no production Import/Update\n";
 } finally {
     if ($test instanceof PDO && $test->inTransaction()) { $test->rollBack(); }
@@ -494,7 +509,7 @@ PHP;
         proc_close($server);
     }
     if ($created) { $admin->exec('DROP DATABASE `' . $testName . '`'); }
-    foreach (['URANS_VESSEL_TEST_DB','URANS_VESSEL_TEST_HOST','URANS_VESSEL_TEST_USER','URANS_VESSEL_TEST_PASS'] as $key) { putenv($key); }
+    foreach (['URANS_VESSEL_TEST_DB','URANS_VESSEL_TEST_HOST','URANS_VESSEL_TEST_USER','URANS_VESSEL_TEST_PASS','URANS_VESSEL_ATTACHMENTS_ENABLED','URANS_VESSEL_ATTACHMENT_ROOT'] as $key) { putenv($key); }
     if (is_dir($sandbox)) {
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($sandbox, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($iterator as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
