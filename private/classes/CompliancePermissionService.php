@@ -15,11 +15,11 @@ class CompliancePermissionService
     private const CREATE_ROLES = [
         'superuser',
         'admin',
-        'inspector',
-        'liaison'
+        'inspector'
     ];
 
     private const READ_ONLY_ROLES = [
+        'liaison',
         'executive',
         'international',
         'neighboring'
@@ -63,7 +63,7 @@ class CompliancePermissionService
             return (string)($record['record_status'] ?? '') !== 'DELETED';
         }
 
-        if (!in_array($role, ['inspector', 'liaison'], true)) {
+        if ($role !== 'inspector') {
             return false;
         }
 
@@ -80,7 +80,7 @@ class CompliancePermissionService
             return (string)($record['record_status'] ?? '') === 'ACTIVE';
         }
 
-        if (!in_array($role, ['inspector', 'liaison'], true)) {
+        if ($role !== 'inspector') {
             return false;
         }
 

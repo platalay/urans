@@ -28,6 +28,19 @@ $extra_js = [
 $database = Database::connect();
 $filters = ComplianceRecordService::sanitizeListFilters($_GET);
 $counts = ComplianceRecordService::fetchListCardCounts($database);
+$active_record_count = $counts['legal_active'] + $counts['administrative_active'] + $counts['abnormal_active'];
+$has_unfiltered_active_history = $counts['total_active'] > 0
+  && $active_record_count === 0
+  && $filters['record_status'] === 'ACTIVE'
+  && $filters['keyword'] === ''
+  && $filters['date_from'] === ''
+  && $filters['date_to'] === ''
+  && $filters['vessel_master_id'] === 0
+  && $filters['record_group'] === ''
+  && $filters['record_type_id'] === 0
+  && $filters['verification_status'] === ''
+  && $filters['case_status'] === ''
+  && $filters['calculated_severity'] === '';
 $vessel_options = ComplianceRecordService::fetchVesselOptions($database);
 $record_type_options = ComplianceRecordService::fetchAllRecordTypes($database);
 $can_create = CompliancePermissionService::canCreate($current_role);
@@ -101,7 +114,7 @@ include SHARED_PATH . '/topbar.php';
         <div class="card-body">
           <div class="text-xs font-weight-bold text-primary text-uppercase mb-1"><?php echo h(t('compliance', 'all_records')); ?></div>
           <div class="h4 mb-1 font-weight-bold text-gray-800"><?php echo number_format($counts['total_active']); ?></div>
-          <div class="small text-muted"><?php echo h(t('compliance', 'active_records_summary')); ?></div>
+          <div class="small text-muted"><?php echo h(t('compliance', 'total_compliance_records')); ?></div>
         </div>
       </div>
     </div>
@@ -327,6 +340,29 @@ document.addEventListener("DOMContentLoaded", function () {
       { data: "created_at" },
       { data: "actions_html", orderable: false, searchable: false }
     ],
+    drawCallback: function (settings) {
+      const emptyCell = settings.nTable.querySelector("tbody td.dataTables_empty");
+      if (!emptyCell) {
+        return;
+      }
+
+      const api = this.api();
+      const filters = ["keyword", "date_from", "date_to", "vessel_master_id", "record_group", "record_type_id", "verification_status", "case_status", "calculated_severity"];
+      const hasAdditionalFilter = filters.some(function (id) {
+        return document.getElementById(id).value.trim() !== "";
+      });
+      const response = settings.json || {};
+      const showHistoricalHint = ' . json_encode($has_unfiltered_active_history) . '
+        && document.getElementById("record_status").value === "ACTIVE"
+        && api.search().trim() === ""
+        && !hasAdditionalFilter
+        && Number(response.recordsTotal) > 0
+        && Number(response.recordsFiltered) === 0;
+
+      emptyCell.textContent = showHistoricalHint
+        ? ' . json_encode(t('compliance', 'no_active_records_historical'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '
+        : ' . json_encode($table_language['zeroRecords'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+    },
     language: ' . ($table_language_json ?: '{}') . '
   });
 

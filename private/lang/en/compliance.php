@@ -75,6 +75,7 @@ return [
     'read_only' => 'Read-only',
     'all_records_summary' => 'Total compliance records',
     'active_records_summary' => 'Active records',
+    'no_active_records_historical' => 'No active records found. Select ‘All Statuses’ to view historical records.',
     'total_compliance_records' => 'Total Compliance Records',
     'latest_compliance_record' => 'Latest Compliance Record',
     'total_fine_amount' => 'Total Fine Amount',

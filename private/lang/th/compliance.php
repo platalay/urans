@@ -75,6 +75,7 @@ return [
     'read_only' => 'Read-only',
     'all_records_summary' => 'จำนวนข้อมูลประวัติทั้งหมด',
     'active_records_summary' => 'จำนวนข้อมูลที่อยู่ในสถานะใช้งาน',
+    'no_active_records_historical' => 'ไม่พบประวัติที่มีสถานะใช้งาน สามารถเลือก ‘ทุกสถานะ’ เพื่อดูประวัติย้อนหลัง',
     'total_compliance_records' => 'จำนวนประวัติการปฏิบัติตามกฎหมายทั้งหมด',
     'latest_compliance_record' => 'ประวัติการปฏิบัติตามกฎหมายล่าสุด',
     'total_fine_amount' => 'จำนวนเงินค่าปรับรวม',

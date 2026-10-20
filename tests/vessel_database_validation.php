@@ -106,7 +106,11 @@ try {
     }
     $eventFingerprint = serialize($test->query('SELECT * FROM system_notification_events ORDER BY id')->fetchAll()) . serialize($test->query('SELECT * FROM system_notification_event_roles ORDER BY id')->fetchAll());
     vessel_db_seed($test, 'vessel_master', ['id' => 1, 'license_no' => 'SYN-LIC', 'vessel_name' => 'Synthetic vessel', 'owner_name' => 'Original owner', 'vessel_type' => 'Carrier', 'flag_country' => 'MYANMAR', 'registry_id' => 'SYN-REG', 'length_m' => '30', 'width_m' => '5', 'gross_tonnage_gt' => '100', 'source_system' => 'MYANMAR_REGISTRY', 'data_status' => 'ACTIVE']);
+    vessel_db_seed($test, 'ref_compliance_record_types', ['id'=>900,'record_group'=>'ABNORMAL_EVENT','record_code'=>'TST-ABN','record_name_th'=>'เหตุการณ์ทดสอบ','record_name_en'=>'Synthetic abnormal event','is_active'=>1,'sort_order'=>1]);
+    vessel_db_seed($test, 'vessel_compliance_records', ['id'=>900001,'vessel_master_id'=>1,'record_type_id'=>900,'record_group'=>'ABNORMAL_EVENT','record_date'=>'2026-01-15','title'=>'Synthetic liaison abnormal record','description'=>'Read-only role fixture','verification_status'=>'UNVERIFIED','record_status'=>'ACTIVE','created_by'=>3]);
+    vessel_db_seed($test, 'vessel_compliance_records', ['id'=>900002,'vessel_master_id'=>1,'record_type_id'=>900,'record_group'=>'ABNORMAL_EVENT','record_date'=>'2026-01-16','title'=>'Synthetic inspector abnormal record','description'=>'Inspector permission fixture','verification_status'=>'UNVERIFIED','record_status'=>'ACTIVE','created_by'=>5]);
     mkdir($sandbox . '/public/vessel/import', 0777, true);
+    mkdir($sandbox . '/public/compliance_records',0777,true);
     mkdir($sandbox . '/private/shared', 0777, true);
     mkdir($sandbox . '/public/vessel/attachments',0777,true);
     mkdir($sandbox . '/documents',0777,true);
@@ -117,6 +121,7 @@ try {
     mkdir($sandbox . '/public/vessel/statistics');
     copy($root . '/public/vessel/statistics/index.php', $sandbox . '/public/vessel/statistics/index.php');
     copy($root . '/public/vessel/import/process.php', $sandbox . '/public/vessel/import/process.php');
+    foreach (['index.php','data.php','view.php','add.php','edit.php','cancel.php','delete.php','reference_options.php'] as $file) { copy($root . '/public/compliance_records/' . $file,$sandbox . '/public/compliance_records/' . $file); }
     foreach (['header.php', 'sidebar.php', 'topbar.php', 'footer.php', 'footer_script.php'] as $file) { file_put_contents($sandbox . '/private/shared/' . $file, ''); }
     putenv('URANS_VESSEL_TEST_DB=' . $testName);
     putenv('URANS_VESSEL_TEST_HOST=' . DB_HOST);
@@ -144,6 +149,7 @@ require PRIVATE_PATH . '/classes/Audit.php';
 require PRIVATE_PATH . '/classes/NotificationService.php';
 require PRIVATE_PATH . '/classes/VesselAttachmentService.php';
 require PRIVATE_PATH . '/classes/CompliancePermissionService.php';
+require PRIVATE_PATH . '/classes/ComplianceRecordService.php';
 $database = new PDO('mysql:host=' . getenv('URANS_VESSEL_TEST_HOST') . ';dbname=' . getenv('URANS_VESSEL_TEST_DB') . ';charset=utf8mb4', getenv('URANS_VESSEL_TEST_USER'), getenv('URANS_VESSEL_TEST_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 if ($database->query('SELECT DATABASE()')->fetchColumn() !== getenv('URANS_VESSEL_TEST_DB')) { throw new RuntimeException('Wrong HTTP database'); }
 ActiveRecord::set_database($database);
@@ -157,7 +163,8 @@ $session = new class {
 $_SESSION['user_id'] = $session->get_user_id();
 $_SESSION['username'] = 'synthetic_' . $session->role;
 $_SESSION['role'] = $session->role;
-function t($group, $key) { $strings = require PRIVATE_PATH . '/lang/en/' . $group . '.php'; return $strings[$key] ?? $key; }
+$_SESSION['lang'] = ($_SERVER['HTTP_X_TEST_LANG'] ?? 'en') === 'th' ? 'th' : 'en';
+function t($group, $key) { $strings = require PRIVATE_PATH . '/lang/' . ($_SESSION['lang'] ?? 'en') . '/' . $group . '.php'; return $strings[$key] ?? $key; }
 PHP;
     file_put_contents($sandbox . '/private/initialize.php', "<?php define('SOURCE_ROOT', " . var_export($root, true) . "); ?>\n" . $bootstrap);
     $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
@@ -168,7 +175,7 @@ PHP;
     do { $ready = @stream_socket_client('tcp://' . $address, $errno, $error, 0.2); } while ($ready === false && microtime(true) < $deadline);
     vessel_db_assert(is_resource($ready), 'Test HTTP server did not start.');
     fclose($ready);
-    $request = static function (string $path, string $role, array $post = [], ?string $xlsx = null, bool $validToken = true) use ($address): array {
+    $request = static function (string $path, string $role, array $post = [], ?string $xlsx = null, bool $validToken = true, string $language = 'en') use ($address): array {
         $content = '';
         $type = 'application/x-www-form-urlencoded';
         if ($post !== [] || $xlsx !== null) {
@@ -180,7 +187,7 @@ PHP;
                 $content .= '--' . $boundary . "\r\nContent-Disposition: form-data; name=\"vessel_file\"; filename=\"synthetic.xlsx\"\r\nContent-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\r\n\r\n" . $xlsx . "\r\n--$boundary--\r\n";
             } else { $content = http_build_query($post); }
         }
-        $context = stream_context_create(['http' => ['method' => $post !== [] || $xlsx !== null ? 'POST' : 'GET', 'header' => "X-Test-Role: $role\r\nContent-Type: $type", 'content' => $content, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 15]]);
+        $context = stream_context_create(['http' => ['method' => $post !== [] || $xlsx !== null ? 'POST' : 'GET', 'header' => "X-Test-Role: $role\r\nX-Test-Lang: $language\r\nContent-Type: $type", 'content' => $content, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 15]]);
         $body = file_get_contents('http://' . $address . $path, false, $context);
         return ['headers' => implode("\n", $http_response_header), 'body' => $body];
     };
@@ -191,6 +198,64 @@ PHP;
         foreach (['vessel_master','vessel_snapshot','vessel_licenses','vessel_dqf_flag','etl_import_batches','audit_logs','system_notifications','system_notification_reads'] as $table) { $state[$table] = $test->query('SELECT * FROM `' . $table . '` ORDER BY id')->fetchAll(); }
         return hash('sha256', serialize($state));
     };
+    $complianceFingerprint = static function () use ($test): string {
+        $state = [];
+        foreach (['vessel_compliance_records','audit_logs','system_notifications','system_notification_reads'] as $table) { $state[$table] = $test->query('SELECT * FROM `' . $table . '` ORDER BY id')->fetchAll(); }
+        return hash('sha256',serialize($state));
+    };
+    $complianceBefore = $complianceFingerprint();
+    foreach (['th','en'] as $language) {
+        $languageStrings = require $root . '/private/lang/' . $language . '/compliance.php';
+        foreach (['admin','superuser','inspector','liaison','executive','international','neighboring'] as $role) {
+            $list = $request('/compliance_records/index.php?record_group=ABNORMAL_EVENT&verification_status=UNVERIFIED&record_status=ACTIVE',$role,[],null,true,$language);
+            vessel_db_assert(strpos($list['headers'],'200 OK')!==false && strpos($list['body'],$languageStrings['module_title'])!==false && strpos($list['body'],'name="record_group"')!==false,'Compliance read/filter UI denied: '.$role.' '.$language);
+            $canCreate = in_array($role,['admin','superuser','inspector'],true);
+            vessel_db_assert((strpos($list['body'],'/compliance_records/add.php')!==false)===$canCreate,'Compliance Add UI permission changed: '.$role.' '.$language);
+            if ($role === 'liaison') { vessel_db_assert(strpos($list['body'],$languageStrings['read_only'])!==false,'Liaison read-only indicator missing: '.$language); }
+            $data = $request('/compliance_records/data.php?draw=1&start=0&length=25&record_group=ABNORMAL_EVENT',$role,[],null,true,$language);
+            $dataPayload = json_decode($data['body'],true);
+            vessel_db_assert(strpos($data['headers'],'200 OK')!==false && count($dataPayload['data'] ?? [])===2,'Compliance data list read denied: '.$role.' '.$language);
+            $liaisonActions = '';
+            foreach ($dataPayload['data'] as $row) {
+                $recordId = (int)$row['id'];
+                $actions = (string)$row['actions_html'];
+                vessel_db_assert(strpos($actions,'/compliance_records/view.php?id='.$recordId)!==false,'Compliance detail link missing: '.$role);
+                $canManageRecord = in_array($role,['admin','superuser'],true) || ($role==='inspector' && $recordId===900002);
+                $canCancelRecord = $canManageRecord || ($role==='inspector' && $recordId===900002);
+                $canDeleteRecord = in_array($role,['admin','superuser'],true);
+                vessel_db_assert((strpos($actions,'/compliance_records/edit.php')!==false)===$canManageRecord,'Compliance Edit UI permission changed: '.$role.' record '.$recordId);
+                vessel_db_assert((strpos($actions,'/compliance_records/cancel.php')!==false)===$canCancelRecord,'Compliance Confirm/Cancel UI permission changed: '.$role.' record '.$recordId);
+                vessel_db_assert((strpos($actions,'/compliance_records/delete.php')!==false)===$canDeleteRecord,'Compliance Delete UI permission changed: '.$role.' record '.$recordId);
+                if ($recordId===900001) { $liaisonActions=$actions; }
+            }
+            $detail = $request('/compliance_records/view.php?id=900001',$role,[],null,true,$language);
+            vessel_db_assert(strpos($detail['headers'],'200 OK')!==false && strpos($detail['body'],'Synthetic liaison abnormal record')!==false,'Compliance detail read denied: '.$role.' '.$language);
+            if ($role==='liaison') {
+                foreach (['/compliance_records/edit.php','/compliance_records/cancel.php','/compliance_records/delete.php'] as $writeUrl) {
+                    vessel_db_assert(strpos($detail['body'],$writeUrl)===false,'Liaison detail UI exposed a write action: '.$writeUrl.' '.$language);
+                }
+            }
+            if (in_array($role,['admin','superuser','inspector'],true)) {
+                $add = $request('/compliance_records/add.php',$role,[],null,true,$language);
+                $reference = $request('/compliance_records/reference_options.php?vessel_master_id=1',$role,[],null,true,$language);
+                vessel_db_assert(strpos($add['headers'],'200 OK')!==false && strpos($reference['headers'],'200 OK')!==false,'Existing compliance write-role access changed: '.$role);
+            }
+        }
+        foreach ([
+            ['/compliance_records/add.php',['vessel_master_id'=>1,'record_group'=>'ABNORMAL_EVENT','record_type_id'=>900,'record_date'=>'2026-01-15','title'=>'Should not be created']],
+            ['/compliance_records/edit.php?id=900001',['id'=>900001,'title'=>'Should not be edited']],
+            ['/compliance_records/cancel.php',['id'=>900001,'cancel_reason'=>'Direct endpoint test','confirm_action'=>'1']],
+            ['/compliance_records/delete.php',['id'=>900001,'delete_reason'=>'Direct endpoint test','confirm_action'=>'1']],
+        ] as [$path,$post]) {
+            $response = $request($path,'liaison',$post,null,true,$language);
+            vessel_db_assert(strpos($response['headers'],'302')!==false && $complianceFingerprint()===$complianceBefore,'Liaison direct write endpoint mutated/accepted request: '.$path.' '.$language);
+        }
+        $referenceDenied = $request('/compliance_records/reference_options.php?vessel_master_id=1','liaison',[],null,true,$language);
+        vessel_db_assert(strpos($referenceDenied['headers'],'403')!==false && $complianceFingerprint()===$complianceBefore,'Liaison reference-options endpoint remained available: '.$language);
+        $vesselDetail = $request('/vessel/view.php?id=1','liaison',[],null,true,$language);
+        vessel_db_assert(strpos($vesselDetail['headers'],'200 OK')!==false && strpos($vesselDetail['body'],'/compliance_records/add.php')===false,'Liaison Add history CTA remained on Vessel View: '.$language);
+    }
+    echo "PASS: Liaison Compliance TH/EN read/filter/detail, hidden Add/Edit/Cancel/Delete, direct write/reference endpoints denied with unchanged records/Audit/Notifications; Inspector/Admin/Superuser regression\n";
     $before = $fingerprint();
     $response = $request('/vessel/upload_registry.php', 'liaison', ['action' => 'merge_master', 'batch_id' => 1]);
     vessel_db_assert(strpos($response['headers'], '410 Gone') !== false && $fingerprint() === $before, 'Legacy request mutated isolated database.');
