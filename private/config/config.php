@@ -19,19 +19,24 @@ if (file_exists($env_file)) {
     }
 }
 
+// Prefer the loaded request snapshot: putenv/getenv can race across Apache threads.
+$environment_value = static function (string $key) {
+    return $_ENV[$key] ?? getenv($key);
+};
+
 // Application environment
-define('APP_ENV', getenv('APP_ENV') ?: 'development');
+define('APP_ENV', $environment_value('APP_ENV') ?: 'development');
 
 // Database configuration (read from environment)
-define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
-define('DB_NAME', getenv('DB_NAME') ?: 'urans');
-define('DB_USER', getenv('DB_USER') ?: 'root');
-define('DB_PASS', getenv('DB_PASS') ?: '');
-define('DB_CHARSET', getenv('DB_CHARSET') ?: 'utf8mb4');
+define('DB_HOST', $environment_value('DB_HOST') ?: 'localhost');
+define('DB_NAME', $environment_value('DB_NAME') ?: 'urans');
+define('DB_USER', $environment_value('DB_USER') ?: 'root');
+define('DB_PASS', $environment_value('DB_PASS') ?: '');
+define('DB_CHARSET', $environment_value('DB_CHARSET') ?: 'utf8mb4');
 
 // Session and CSRF
-define('SESSION_NAME', getenv('SESSION_NAME') ?: 'URANS_SESSION');
-define('CSRF_TOKEN_NAME', getenv('CSRF_TOKEN_NAME') ?: 'csrf_token');
+define('SESSION_NAME', $environment_value('SESSION_NAME') ?: 'URANS_SESSION');
+define('CSRF_TOKEN_NAME', $environment_value('CSRF_TOKEN_NAME') ?: 'csrf_token');
 
 // Error reporting based on environment
 if (APP_ENV === 'development') {

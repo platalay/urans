@@ -27,17 +27,17 @@ if ($asOfDate !== '') {
         "SELECT COUNT(*)
          FROM audit_logs
          WHERE UPPER(COALESCE(action, '')) = 'LOGIN'
-           AND DATE(created_at) BETWEEN DATE_SUB(:as_of_date_week, INTERVAL 6 DAY) AND :as_of_date_week",
-        [':as_of_date_week' => $asOfDate]
+           AND DATE(created_at) BETWEEN DATE_SUB(:as_of_date_week, INTERVAL 6 DAY) AND :as_of_date_week_end",
+        [':as_of_date_week' => $asOfDate, ':as_of_date_week_end' => $asOfDate]
     );
 
     $login_statistics['unique_users_week'] = (int) dashboard_scalar(
         "SELECT COUNT(DISTINCT user_id)
          FROM audit_logs
          WHERE UPPER(COALESCE(action, '')) = 'LOGIN'
-           AND DATE(created_at) BETWEEN DATE_SUB(:as_of_date_unique, INTERVAL 6 DAY) AND :as_of_date_unique
+           AND DATE(created_at) BETWEEN DATE_SUB(:as_of_date_unique, INTERVAL 6 DAY) AND :as_of_date_unique_end
            AND user_id IS NOT NULL",
-        [':as_of_date_unique' => $asOfDate]
+        [':as_of_date_unique' => $asOfDate, ':as_of_date_unique_end' => $asOfDate]
     );
 }
 
@@ -45,10 +45,13 @@ $trendRows = dashboard_rows(
     "SELECT DATE(created_at) AS report_date, COUNT(*) AS total
      FROM audit_logs
      WHERE UPPER(COALESCE(action, '')) = 'LOGIN'
-             AND DATE(created_at) BETWEEN DATE_SUB(:as_of_date_trend, INTERVAL 13 DAY) AND :as_of_date_trend
+             AND DATE(created_at) BETWEEN DATE_SUB(:as_of_date_trend, INTERVAL 13 DAY) AND :as_of_date_trend_end
      GROUP BY DATE(created_at)
          ORDER BY DATE(created_at) ASC",
-        [':as_of_date_trend' => $asOfDate !== '' ? $asOfDate : date('Y-m-d')]
+        [
+            ':as_of_date_trend' => $asOfDate !== '' ? $asOfDate : date('Y-m-d'),
+            ':as_of_date_trend_end' => $asOfDate !== '' ? $asOfDate : date('Y-m-d'),
+        ]
 );
 
 $trendMap = [];

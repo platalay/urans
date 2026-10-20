@@ -154,6 +154,11 @@ if (!isset($session) || !$session->is_logged_in() || !in_array((string) ($sessio
     ], 401);
 }
 
+$uploadLimits = DataCorrectionAttachmentService::uploadLimits();
+if ($uploadLimits['max_post_bytes'] > 0 && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > $uploadLimits['max_post_bytes']) {
+    dcm_error('DCM request exceeds post_max_size', t('data_correction_message', 'evidence_request_limit'), 413);
+}
+
 if (!csrf_verify()) {
     dcm_respond([
         'success' => false,
@@ -195,8 +200,27 @@ try {
             dcm_respond(['success' => false, 'message' => t('data_correction_message', 'current_data_detail_required')], 422);
         }
 
-        if ($requested_data_detail === '') {
-            dcm_respond(['success' => false, 'message' => t('data_correction_message', 'requested_data_detail_required')], 422);
+        $evidenceInput = $_FILES['evidence_files'] ?? null;
+        $hasEvidenceInput = DataCorrectionAttachmentService::hasFileInput($evidenceInput);
+        $attachmentService = null;
+        $validatedAttachments = [];
+
+        if ($hasEvidenceInput) {
+            try {
+                $attachmentService = new DataCorrectionAttachmentService($database);
+                $validatedAttachments = $attachmentService->validateFiles($evidenceInput);
+            } catch (DomainException $exception) {
+                $key = $exception->getMessage() === 'dcm_attachment_invalid_size'
+                    ? 'evidence_invalid_size'
+                    : 'evidence_invalid_file';
+                dcm_respond(['success' => false, 'message' => t('data_correction_message', $key)], 422);
+            } catch (Throwable $exception) {
+                dcm_error('DCM evidence validation failed', t('data_correction_message', 'evidence_storage_unavailable'), 503, $exception);
+            }
+        }
+
+        if (isset($_POST['evidence_file_count']) && (int)$_POST['evidence_file_count'] !== count($validatedAttachments)) {
+            dcm_error('DCM evidence upload count mismatch', t('data_correction_message', 'evidence_request_limit'), 422);
         }
 
         $sql_insert = '
@@ -231,41 +255,76 @@ try {
             )
         ';
 
-        $stmt_insert = $database->prepare($sql_insert);
-        $stmt_insert->bindValue(':subject', $subject, PDO::PARAM_STR);
-        $stmt_insert->bindValue(':data_type', $data_type, PDO::PARAM_STR);
-        $stmt_insert->bindValue(':reference_value', $reference_value, $reference_value === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-        $stmt_insert->bindValue(':current_data_detail', $current_data_detail, PDO::PARAM_STR);
-        $stmt_insert->bindValue(':requested_data_detail', $requested_data_detail, PDO::PARAM_STR);
-        $stmt_insert->bindValue(':note', $note, $note === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-        $stmt_insert->bindValue(':status', 'NEW', PDO::PARAM_STR);
-        $stmt_insert->bindValue(':sender_user_id', $current_user_id, PDO::PARAM_INT);
+        $createdPaths = [];
+        $commitAttempted = false;
+        try {
+            if ($validatedAttachments) {
+                $database->beginTransaction();
+            }
 
-        if (!$stmt_insert->execute()) {
-            dcm_error('DCM create failed', t('data_correction_message', 'save_failed'), 500);
+            $stmt_insert = $database->prepare($sql_insert);
+            $stmt_insert->bindValue(':subject', $subject, PDO::PARAM_STR);
+            $stmt_insert->bindValue(':data_type', $data_type, PDO::PARAM_STR);
+            $stmt_insert->bindValue(':reference_value', $reference_value, $reference_value === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $stmt_insert->bindValue(':current_data_detail', $current_data_detail, PDO::PARAM_STR);
+            $stmt_insert->bindValue(':requested_data_detail', $requested_data_detail, PDO::PARAM_STR);
+            $stmt_insert->bindValue(':note', $note, $note === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $stmt_insert->bindValue(':status', 'NEW', PDO::PARAM_STR);
+            $stmt_insert->bindValue(':sender_user_id', $current_user_id, PDO::PARAM_INT);
+
+            if (!$stmt_insert->execute()) {
+                throw new RuntimeException('DCM create insert failed');
+            }
+
+            $new_id = (int) $database->lastInsertId();
+            if ($validatedAttachments) {
+                $stored = $attachmentService->storeForRequest($new_id, $validatedAttachments, $current_user_id, $_SERVER['REMOTE_ADDR'] ?? null);
+                $createdPaths = $stored['paths'];
+            }
+
+            $new_row = dcm_load_by_id($database, $new_id);
+            $audit_ok = Audit::log(
+                'DATA_CORRECTION_CREATE',
+                'data_correction_messages',
+                $new_id,
+                'Created data correction message | values=' . json_encode(dcm_safe_array($new_row), JSON_UNESCAPED_UNICODE)
+            );
+            if ($validatedAttachments && !$audit_ok) {
+                throw new RuntimeException('Audit log failed for DATA_CORRECTION_CREATE');
+            }
+
+            NotificationService::dispatch('DATA_CORRECTION_CREATE', [
+                'actor_id' => $current_user_id,
+                'title' => t('data_correction_message', 'notification_new_title'),
+                'message' => sprintf(t('data_correction_message', 'notification_new_message'), $subject),
+            ]);
+
+            if ($validatedAttachments) {
+                $commitAttempted = true;
+                $database->commit();
+                $commitAttempted = false;
+            }
+
+            dcm_respond([
+                'success' => true,
+                'message' => t('data_correction_message', 'create_success'),
+                'id' => $new_id,
+            ]);
+        } catch (Throwable $exception) {
+            $rolledBack = false;
+            if ($database->inTransaction()) {
+                $database->rollBack();
+                $rolledBack = true;
+            }
+            if ($attachmentService !== null && $createdPaths) {
+                if (!$commitAttempted || $rolledBack) {
+                    $attachmentService->cleanup($createdPaths);
+                } else {
+                    error_log('[DCM_ATTACHMENT_COMMIT] Commit outcome uncertain; retain files for reconciliation. request_id=' . (int)($new_id ?? 0));
+                }
+            }
+            throw $exception;
         }
-
-        $new_id = (int) $database->lastInsertId();
-        $new_row = dcm_load_by_id($database, $new_id);
-
-        Audit::log(
-            'DATA_CORRECTION_CREATE',
-            'data_correction_messages',
-            $new_id,
-            'Created data correction message | values=' . json_encode(dcm_safe_array($new_row), JSON_UNESCAPED_UNICODE)
-        );
-
-        NotificationService::dispatch('DATA_CORRECTION_CREATE', [
-            'actor_id' => $current_user_id,
-            'title' => t('data_correction_message', 'notification_new_title'),
-            'message' => sprintf(t('data_correction_message', 'notification_new_message'), $subject),
-        ]);
-
-        dcm_respond([
-            'success' => true,
-            'message' => t('data_correction_message', 'create_success'),
-            'id' => $new_id,
-        ]);
     }
 
     if ($action === 'fetch') {
@@ -285,9 +344,25 @@ try {
             dcm_respond(['success' => false, 'message' => t('common', 'unauthorized')], 403);
         }
 
+        $safeRow = dcm_safe_array($row);
+        $attachmentSettings = require PRIVATE_PATH . '/config/data_correction_attachments.php';
+        $safeRow['attachments_available'] = DataCorrectionAttachmentService::isAvailable($database, $attachmentSettings);
+        if ($safeRow['attachments_available']) {
+            $attachmentService = new DataCorrectionAttachmentService($database, $attachmentSettings);
+            $safeRow['attachments'] = array_map(static function (array $attachment): array {
+                $id = (int)$attachment['id'];
+                return array_merge($attachment, [
+                    'preview_url' => url_for('/data_correction_message/attachment.php?id=' . $id . '&mode=preview'),
+                    'download_url' => url_for('/data_correction_message/attachment.php?id=' . $id . '&mode=download'),
+                ]);
+            }, $attachmentService->listForRequest($id, $current_user_id, $current_role));
+        } else {
+            $safeRow['attachments'] = [];
+        }
+
         dcm_respond([
             'success' => true,
-            'data' => dcm_safe_array($row),
+            'data' => $safeRow,
         ]);
     }
 

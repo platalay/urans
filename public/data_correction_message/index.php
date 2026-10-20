@@ -22,6 +22,8 @@ $extra_js = [
 $current_role = (string) ($session->role ?? '');
 $can_submit = in_array($current_role, ['inspector', 'liaison', 'neighboring', 'international', 'executive'], true);
 $can_manage = in_array($current_role, ['admin', 'superuser'], true);
+$attachments_available = DataCorrectionAttachmentService::isAvailable($database);
+$attachment_limits = DataCorrectionAttachmentService::uploadLimits();
 
 include(SHARED_PATH . '/header.php');
 include(SHARED_PATH . '/sidebar.php');
@@ -112,7 +114,7 @@ include(SHARED_PATH . '/topbar.php');
 <div class="modal fade" id="dcmCreateModal" tabindex="-1" role="dialog" aria-labelledby="dcmCreateModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
-            <form id="dcmCreateForm" method="post" novalidate>
+            <form id="dcmCreateForm" method="post" enctype="multipart/form-data" novalidate>
                 <div class="modal-header">
                     <h5 class="modal-title" id="dcmCreateModalLabel"><?php echo h(t('data_correction_message', 'add_message')); ?></h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
@@ -138,30 +140,43 @@ include(SHARED_PATH . '/topbar.php');
                         </div>
                         <div class="form-group col-md-6">
                             <label for="referenceValue"><?php echo h(t('data_correction_message', 'reference_or_url')); ?></label>
-                            <input type="text" name="reference_value" id="referenceValue" class="form-control">
+                            <input type="text" name="reference_value" id="referenceValue" class="form-control" placeholder="<?php echo h(t('data_correction_message', 'reference_placeholder')); ?>">
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group col-md-12">
                             <label for="currentDataDetail"><?php echo h(t('data_correction_message', 'current_data_detail')); ?> <span class="text-danger">*</span></label>
-                            <textarea name="current_data_detail" id="currentDataDetail" class="form-control" rows="4" required></textarea>
+                            <textarea name="current_data_detail" id="currentDataDetail" class="form-control" rows="4" placeholder="<?php echo h(t('data_correction_message', 'current_data_detail_placeholder')); ?>" required></textarea>
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group col-md-12">
-                            <label for="requestedDataDetail"><?php echo h(t('data_correction_message', 'requested_data_detail')); ?> <span class="text-danger">*</span></label>
-                            <textarea name="requested_data_detail" id="requestedDataDetail" class="form-control" rows="4" required></textarea>
+                            <label for="requestedDataDetail"><?php echo h(t('data_correction_message', 'requested_data_detail')); ?></label>
+                            <textarea name="requested_data_detail" id="requestedDataDetail" class="form-control" rows="4" placeholder="<?php echo h(t('data_correction_message', 'requested_data_detail_placeholder')); ?>"></textarea>
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group col-md-12">
                             <label for="note"><?php echo h(t('data_correction_message', 'note')); ?></label>
-                            <textarea name="note" id="note" class="form-control" rows="3"></textarea>
+                            <textarea name="note" id="note" class="form-control" rows="3" placeholder="<?php echo h(t('data_correction_message', 'note_placeholder')); ?>"></textarea>
                         </div>
                     </div>
+
+                    <?php if ($attachments_available) { ?>
+                    <div class="form-row">
+                        <div class="form-group col-md-12 mb-0">
+                            <label for="evidenceFiles"><?php echo h(t('data_correction_message', 'evidence_files')); ?></label>
+                            <input type="file" name="evidence_files[]" id="evidenceFiles" class="form-control-file" accept=".pdf,.jpg,.jpeg,.png" multiple>
+                            <small class="form-text text-muted"><?php echo h(t('data_correction_message', 'evidence_files_help')); ?></small>
+                            <small class="form-text text-muted"><?php echo h(sprintf(t('data_correction_message', 'evidence_upload_limits'), $attachment_limits['max_files'], $attachment_limits['max_post_bytes'] > 0 ? (string)floor($attachment_limits['max_post_bytes'] / 1048576) : '-')); ?></small>
+                        </div>
+                    </div>
+                    <?php } else { ?>
+                    <p class="text-muted mb-0" role="status"><?php echo h(t('data_correction_message', 'evidence_unavailable')); ?></p>
+                    <?php } ?>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal"><?php echo h(t('data_correction_message', 'cancel')); ?></button>
@@ -210,6 +225,12 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
                     <div class="row mb-2">
                         <div class="col-md-12"><strong><?php echo h(t('data_correction_message', 'note')); ?>:</strong><div class="border rounded p-2 mt-1" id="viewNote">-</div></div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-md-12">
+                            <strong><?php echo h(t('data_correction_message', 'evidence_files')); ?>:</strong>
+                            <div class="mt-1" id="viewEvidenceFiles">-</div>
+                        </div>
                     </div>
 
                     <hr>
@@ -371,13 +392,42 @@ $(document).ready(function () {
         $('#dcmCreateForm').on('submit', function (event) {
             event.preventDefault();
             $('#dcmCreateErrorBox').addClass('d-none').text('');
+            if (!this.reportValidity()) {
+                return;
+            }
+
+            const evidenceInput = document.getElementById('evidenceFiles');
+            const evidenceFiles = Array.from(evidenceInput ? evidenceInput.files : []);
+            const uploadLimits = <?php echo json_encode($attachment_limits); ?>;
+            if (evidenceFiles.length > uploadLimits.max_files) {
+                showCreateError(<?php echo json_encode(t('data_correction_message', 'evidence_request_limit')); ?>);
+                return;
+            }
+            if (evidenceFiles.some(function (file) { return file.size <= 0 || file.size > 10 * 1024 * 1024; })) {
+                showCreateError(<?php echo json_encode(t('data_correction_message', 'evidence_invalid_size')); ?>);
+                return;
+            }
+            if (evidenceFiles.some(function (file) { return !/\.(pdf|jpe?g|png)$/i.test(file.name); })) {
+                showCreateError(<?php echo json_encode(t('data_correction_message', 'evidence_invalid_file')); ?>);
+                return;
+            }
+
             setCreateLoading(true);
+            const formData = new FormData(this);
+            formData.set('evidence_file_count', String(evidenceFiles.length));
+            if (uploadLimits.max_post_bytes > 0 && evidenceFiles.reduce(function (total, file) { return total + file.size; }, 0) >= uploadLimits.max_post_bytes) {
+                showCreateError(<?php echo json_encode(t('data_correction_message', 'evidence_request_limit')); ?>);
+                setCreateLoading(false);
+                return;
+            }
 
             $.ajax({
                 url: "<?php echo url_for('/data_correction_message/process.php'); ?>",
                 method: 'POST',
                 dataType: 'json',
-                data: $('#dcmCreateForm').serialize(),
+                data: formData,
+                processData: false,
+                contentType: false,
                 success: function (response) {
                     if (response && response.success) {
                         $('#dcmCreateModal').modal('hide');
@@ -467,6 +517,29 @@ $(document).ready(function () {
                 setHtmlSafe($('#viewCurrentData'), data.current_data_detail);
                 setHtmlSafe($('#viewRequestedData'), data.requested_data_detail);
                 setHtmlSafe($('#viewNote'), data.note);
+                const $evidence = $('#viewEvidenceFiles').empty();
+                if (Array.isArray(data.attachments) && data.attachments.length > 0) {
+                    data.attachments.forEach(function (attachment) {
+                        const $item = $('<div class="d-flex flex-wrap align-items-center mb-1"></div>');
+                        const $name = $('<span class="mr-2"></span>').text(String(attachment.original_file_name || ''));
+                        const $preview = $('<a class="btn btn-sm btn-outline-primary mr-1" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a>')
+                            .attr('href', attachment.preview_url)
+                            .attr('aria-label', <?php echo json_encode(t('data_correction_message', 'evidence_preview')); ?>)
+                            .attr('title', <?php echo json_encode(t('data_correction_message', 'evidence_preview')); ?>)
+                            .append('<i class="fas fa-eye" aria-hidden="true"></i>');
+                        const $download = $('<a class="btn btn-sm btn-outline-secondary"></a>')
+                            .attr('href', attachment.download_url)
+                            .attr('aria-label', <?php echo json_encode(t('data_correction_message', 'evidence_download')); ?>)
+                            .attr('title', <?php echo json_encode(t('data_correction_message', 'evidence_download')); ?>)
+                            .append('<i class="fas fa-download" aria-hidden="true"></i>');
+                        $item.append($name, $preview, $download);
+                        $evidence.append($item);
+                    });
+                } else {
+                    $evidence.text(data.attachments_available === false
+                        ? <?php echo json_encode(t('data_correction_message', 'evidence_unavailable')); ?>
+                        : '-');
+                }
                 setHtmlSafe($('#viewRespondedBy'), data.responded_by_name);
                 setHtmlSafe($('#viewRespondedAt'), data.responded_at);
                 setHtmlSafe($('#viewAdminReply'), data.admin_reply);

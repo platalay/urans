@@ -38,12 +38,12 @@ if ($audit_summary['as_of'] !== '') {
     );
 
     $audit_summary['week'] = (int) dashboard_scalar(
-        'SELECT COUNT(*) FROM audit_logs WHERE DATE(created_at) BETWEEN DATE_SUB(:as_of_week, INTERVAL 6 DAY) AND :as_of_week',
-        [':as_of_week' => $audit_summary['as_of']]
+        'SELECT COUNT(*) FROM audit_logs WHERE DATE(created_at) BETWEEN DATE_SUB(:as_of_week, INTERVAL 6 DAY) AND :as_of_week_end',
+        [':as_of_week' => $audit_summary['as_of'], ':as_of_week_end' => $audit_summary['as_of']]
     );
 
     $audit_summary['month'] = (int) dashboard_scalar(
-        'SELECT COUNT(*) FROM audit_logs WHERE DATE(created_at) BETWEEN DATE_SUB(:as_of_month, INTERVAL 29 DAY) AND :as_of_month',
-        [':as_of_month' => $audit_summary['as_of']]
+        'SELECT COUNT(*) FROM audit_logs WHERE DATE(created_at) BETWEEN DATE_SUB(:as_of_month, INTERVAL 29 DAY) AND :as_of_month_end',
+        [':as_of_month' => $audit_summary['as_of'], ':as_of_month_end' => $audit_summary['as_of']]
     );
 }

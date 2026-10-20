@@ -92,12 +92,15 @@ try {
     if (!(int)$test->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vessel_attachments'")->fetchColumn()) {
         $test->exec(file_get_contents($root . '/private/database/migrations/20261020_vessel_attachments.sql'));
     }
+    if (!(int)$test->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='data_correction_message_attachments'")->fetchColumn()) {
+        $test->exec(file_get_contents($root . '/private/database/migrations/20261020_data_correction_message_attachments.sql'));
+    }
     vessel_db_seed($test, 'ref_countries', ['id' => 1, 'country_code' => 'TST', 'country_code_alpha2' => 'TT', 'country_name_en' => 'Test country']);
     vessel_db_seed($test, 'ref_countries', ['id' => 2, 'country_code' => 'MMR', 'country_code_alpha2' => 'MM', 'country_name_en' => 'Myanmar']);
-    foreach (['admin', 'superuser', 'liaison', 'neighboring', 'inspector'] as $index => $role) {
+    foreach (['admin', 'superuser', 'liaison', 'neighboring', 'inspector', 'executive', 'international'] as $index => $role) {
         vessel_db_seed($test, 'users', ['id' => $index + 1, 'username' => 'synthetic_' . $role, 'full_name' => 'Synthetic ' . $role, 'email' => $role . '@example.invalid', 'password_hash' => password_hash(bin2hex(random_bytes(12)), PASSWORD_DEFAULT), 'role' => $role, 'country_id' => 1, 'is_active' => 1]);
     }
-    $events = $source->query("SELECT * FROM system_notification_events WHERE event_code LIKE 'VESSEL_IMPORT_%'")->fetchAll();
+    $events = $source->query("SELECT * FROM system_notification_events WHERE event_code LIKE 'VESSEL_IMPORT_%' OR event_code LIKE 'DATA_CORRECTION_%'")->fetchAll();
     foreach ($events as $event) {
         vessel_db_seed($test, 'system_notification_events', $event);
         $roleQuery = $source->prepare('SELECT * FROM system_notification_event_roles WHERE event_id = ?');
@@ -111,6 +114,10 @@ try {
     vessel_db_seed($test, 'vessel_compliance_records', ['id'=>900002,'vessel_master_id'=>1,'record_type_id'=>900,'record_group'=>'ABNORMAL_EVENT','record_date'=>'2026-01-16','title'=>'Synthetic inspector abnormal record','description'=>'Inspector permission fixture','verification_status'=>'UNVERIFIED','record_status'=>'ACTIVE','created_by'=>5]);
     mkdir($sandbox . '/public/vessel/import', 0777, true);
     mkdir($sandbox . '/public/compliance_records',0777,true);
+    mkdir($sandbox . '/public/data_correction_message',0777,true);
+    mkdir($sandbox . '/public/notifications',0777,true);
+    foreach (['fetch.php','mark_read.php'] as $file) { copy($root . '/public/notifications/' . $file,$sandbox . '/public/notifications/' . $file); }
+    mkdir($sandbox . '/dcm_documents',0777,true);
     mkdir($sandbox . '/private/shared', 0777, true);
     mkdir($sandbox . '/public/vessel/attachments',0777,true);
     mkdir($sandbox . '/documents',0777,true);
@@ -122,6 +129,7 @@ try {
     copy($root . '/public/vessel/statistics/index.php', $sandbox . '/public/vessel/statistics/index.php');
     copy($root . '/public/vessel/import/process.php', $sandbox . '/public/vessel/import/process.php');
     foreach (['index.php','data.php','view.php','add.php','edit.php','cancel.php','delete.php','reference_options.php'] as $file) { copy($root . '/public/compliance_records/' . $file,$sandbox . '/public/compliance_records/' . $file); }
+    foreach (['index.php','datatables.php','process.php','attachment.php'] as $file) { copy($root . '/public/data_correction_message/' . $file,$sandbox . '/public/data_correction_message/' . $file); }
     foreach (['header.php', 'sidebar.php', 'topbar.php', 'footer.php', 'footer_script.php'] as $file) { file_put_contents($sandbox . '/private/shared/' . $file, ''); }
     putenv('URANS_VESSEL_TEST_DB=' . $testName);
     putenv('URANS_VESSEL_TEST_HOST=' . DB_HOST);
@@ -129,6 +137,8 @@ try {
     putenv('URANS_VESSEL_TEST_PASS=' . DB_PASS);
     putenv('URANS_VESSEL_ATTACHMENTS_ENABLED=1');
     putenv('URANS_VESSEL_ATTACHMENT_ROOT=' . $sandbox . '/documents');
+    putenv('URANS_DATA_CORRECTION_ATTACHMENTS_ENABLED=1');
+    putenv('URANS_DATA_CORRECTION_ATTACHMENT_ROOT=' . $sandbox . '/dcm_documents');
     $bootstrap = <<<'PHP'
 <?php
 if (!preg_match('/^urans_test_vessel_[a-f0-9]{12}$/D', getenv('URANS_VESSEL_TEST_DB'))) { throw new RuntimeException('Unsafe HTTP test database'); }
@@ -136,7 +146,7 @@ define('PRIVATE_PATH', SOURCE_ROOT . '/private');
 define('SHARED_PATH', __DIR__ . '/shared');
 define('WWW_ROOT', '');
 define('CSRF_TOKEN_NAME', 'test_token');
-define('APP_ENV','development');
+define('APP_ENV',getenv('URANS_DCM_TEST_APP_ENV') ?: 'development');
 session_name('URANS_VESSEL_ISOLATED_TEST');
 session_start();
 $_SESSION['test_token'] = 'valid-test-token';
@@ -148,6 +158,7 @@ require PRIVATE_PATH . '/models/Auditlog.php';
 require PRIVATE_PATH . '/classes/Audit.php';
 require PRIVATE_PATH . '/classes/NotificationService.php';
 require PRIVATE_PATH . '/classes/VesselAttachmentService.php';
+require PRIVATE_PATH . '/classes/DataCorrectionAttachmentService.php';
 require PRIVATE_PATH . '/classes/CompliancePermissionService.php';
 require PRIVATE_PATH . '/classes/ComplianceRecordService.php';
 $database = new PDO('mysql:host=' . getenv('URANS_VESSEL_TEST_HOST') . ';dbname=' . getenv('URANS_VESSEL_TEST_DB') . ';charset=utf8mb4', getenv('URANS_VESSEL_TEST_USER'), getenv('URANS_VESSEL_TEST_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
@@ -158,7 +169,7 @@ $session = new class {
     public $role;
     public function __construct() { $this->role = $_SERVER['HTTP_X_TEST_ROLE'] ?? 'guest'; }
     public function is_logged_in() { return $this->role !== 'guest'; }
-    public function get_user_id() { return ['admin'=>1,'superuser'=>2,'liaison'=>3,'neighboring'=>4,'inspector'=>5][$this->role] ?? 0; }
+    public function get_user_id() { return $this->role === 'liaison' && ($_SERVER['HTTP_X_TEST_USER_ID'] ?? '') === '8' ? 8 : (['admin'=>1,'superuser'=>2,'liaison'=>3,'neighboring'=>4,'inspector'=>5,'executive'=>6,'international'=>7][$this->role] ?? 0); }
 };
 $_SESSION['user_id'] = $session->get_user_id();
 $_SESSION['username'] = 'synthetic_' . $session->role;
@@ -170,7 +181,7 @@ PHP;
     $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
     $address = stream_socket_get_name($socket, false);
     fclose($socket);
-    $server = proc_open([PHP_BINARY, '-S', $address, '-t', $sandbox . '/public'], [0 => ['pipe', 'r'], 1 => ['file', $sandbox . '/stdout.log', 'a'], 2 => ['file', $sandbox . '/stderr.log', 'a']], $pipes);
+    $server = proc_open([PHP_BINARY, '-d', 'error_log=' . $sandbox . '/php_error.log', '-S', $address, '-t', $sandbox . '/public'], [0 => ['pipe', 'r'], 1 => ['file', $sandbox . '/stdout.log', 'a'], 2 => ['file', $sandbox . '/stderr.log', 'a']], $pipes);
     $deadline = microtime(true) + 5;
     do { $ready = @stream_socket_client('tcp://' . $address, $errno, $error, 0.2); } while ($ready === false && microtime(true) < $deadline);
     vessel_db_assert(is_resource($ready), 'Test HTTP server did not start.');
@@ -563,6 +574,8 @@ PHP;
     sort($recipients, SORT_STRING);
     vessel_db_assert($recipients === ['admin','liaison','neighboring','superuser'], 'Import recipients changed.');
     echo "PASS: duplicate/no-data/CSRF/failure regression; existing completed/rejected/failed notifications and recipients; Event Matrix unchanged\n";
+    require_once $root . '/tests/data_correction_attachment_validation.php';
+    run_data_correction_attachment_validation($test,$address,$sandbox . '/dcm_documents');
     require_once $root . '/tests/vessel_attachment_validation.php';
     run_vessel_attachment_validation($test,$address,$sandbox . '/documents',$request);
     echo "PASS: isolated database only; synthetic fixtures; no production Import/Update\n";
@@ -574,7 +587,7 @@ PHP;
         proc_close($server);
     }
     if ($created) { $admin->exec('DROP DATABASE `' . $testName . '`'); }
-    foreach (['URANS_VESSEL_TEST_DB','URANS_VESSEL_TEST_HOST','URANS_VESSEL_TEST_USER','URANS_VESSEL_TEST_PASS','URANS_VESSEL_ATTACHMENTS_ENABLED','URANS_VESSEL_ATTACHMENT_ROOT'] as $key) { putenv($key); }
+    foreach (['URANS_VESSEL_TEST_DB','URANS_VESSEL_TEST_HOST','URANS_VESSEL_TEST_USER','URANS_VESSEL_TEST_PASS','URANS_VESSEL_ATTACHMENTS_ENABLED','URANS_VESSEL_ATTACHMENT_ROOT','URANS_DATA_CORRECTION_ATTACHMENTS_ENABLED','URANS_DATA_CORRECTION_ATTACHMENT_ROOT'] as $key) { putenv($key); }
     if (is_dir($sandbox)) {
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($sandbox, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($iterator as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
