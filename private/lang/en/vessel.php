@@ -18,6 +18,7 @@ return [
     'accepted_format_note' => 'Accepted format: .xlsx',
     'selected_file_label' => 'Selected file',
     'xlsx_column_format_note' => 'Required headers: id, vessel_name, owner_name, license_no, flag_country, vessel_type, registry_id, length_m, width_m, gross_tonnage_gt',
+    'download_template' => 'Download Excel Template',
     'upload' => 'Upload',
     'invalid_csrf' => 'Invalid request. Please try again.',
     'invalid_csv_file' => 'Please select a valid CSV file.',

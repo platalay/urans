@@ -81,10 +81,15 @@ include(SHARED_PATH . '/topbar.php');
     <?php } ?>
 
     <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">
+        <div class="card-header py-3 d-flex flex-wrap align-items-center justify-content-between">
+            <h6 class="m-0 mr-3 py-1 font-weight-bold text-primary">
                 <?= h(t('vessel', 'upload_xlsx_file')); ?>
             </h6>
+            <a href="<?= url_for('/vessel/download_import_template.php'); ?>"
+               class="btn btn-outline-primary btn-sm ml-auto my-1">
+                <i class="fas fa-download mr-1" aria-hidden="true"></i>
+                <?= h(t('vessel', 'download_template')); ?>
+            </a>
         </div>
 
         <div class="card-body">
@@ -95,8 +100,11 @@ include(SHARED_PATH . '/topbar.php');
                 <?= csrf_field(); ?>
 
                 <div class="form-group">
-                    <label for="vessel_file">
-                        <?= h(t('vessel', 'xlsx_file')); ?>
+                    <label for="vessel_file" class="d-flex flex-wrap align-items-baseline">
+                        <span class="mr-2"><?= h(t('vessel', 'xlsx_file')); ?></span>
+                        <small class="text-muted">
+                            <?= h(t('vessel', 'accepted_format_note')); ?>
+                        </small>
                     </label>
 
                     <input type="file"
@@ -105,14 +113,6 @@ include(SHARED_PATH . '/topbar.php');
                            class="form-control"
                            accept=".xlsx"
                            required>
-
-                    <small class="form-text text-muted">
-                        <?= h(t('vessel', 'accepted_format_note')); ?>
-                    </small>
-
-                    <small class="form-text text-muted">
-                        <?= h(t('vessel', 'xlsx_column_format_note')); ?>
-                    </small>
 
                     <div class="small text-primary mt-2"
                         id="selectedFileName"

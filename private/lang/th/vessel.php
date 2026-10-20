@@ -18,6 +18,7 @@ return [
     'accepted_format_note' => 'รูปแบบไฟล์ที่รองรับ: .xlsx',
     'selected_file_label' => 'ไฟล์ที่เลือก',
     'xlsx_column_format_note' => 'หัวคอลัมน์ที่ต้องมี: id, vessel_name, owner_name, license_no, flag_country, vessel_type, registry_id, length_m, width_m, gross_tonnage_gt',
+    'download_template' => 'ดาวน์โหลด Excel Template',
     'upload' => 'อัปโหลด',
     'invalid_csrf' => 'คำขอไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง',
     'invalid_csv_file' => 'กรุณาเลือกไฟล์ CSV ให้ถูกต้อง',
