@@ -31,6 +31,12 @@ storage/ml/tmp/*
 storage/uploads/profile/*
 !storage/uploads/profile/.gitkeep
 
+# Private attachment uploads
+storage/attachments/data_correction/*
+!storage/attachments/data_correction/.gitkeep
+storage/attachments/vessels/*
+!storage/attachments/vessels/.gitkeep
+
 # User profile uploads
 public/uploads/profile/*
 !public/uploads/profile/.gitkeep

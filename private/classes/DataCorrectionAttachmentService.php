@@ -17,7 +17,11 @@ class DataCorrectionAttachmentService
             throw new RuntimeException('dcm_attachment_storage_unavailable');
         }
 
-        foreach ([dirname(__DIR__, 2), $_SERVER['DOCUMENT_ROOT'] ?? ''] as $publicRoot) {
+        $publicRoots = [
+            defined('PUBLIC_PATH') ? PUBLIC_PATH : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public',
+            $_SERVER['DOCUMENT_ROOT'] ?? '',
+        ];
+        foreach ($publicRoots as $publicRoot) {
             $publicRoot = $publicRoot === '' ? false : realpath($publicRoot);
             if ($publicRoot !== false && self::within($root, $publicRoot)) {
                 throw new RuntimeException('dcm_attachment_storage_unavailable');

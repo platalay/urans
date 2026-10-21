@@ -100,8 +100,8 @@ Configuration and deployment prerequisites:
 
 - Keep `URANS_DATA_CORRECTION_ATTACHMENTS_ENABLED=0` until preparation is complete.
 - Back up the target database before applying `private/database/migrations/20261020_data_correction_message_attachments.sql`.
-- Provision a separate absolute private directory outside the repository and every web document root. Grant only the web-process account and administrators the necessary access.
-- Set `URANS_DATA_CORRECTION_ATTACHMENT_ROOT` to that directory, then explicitly set `URANS_DATA_CORRECTION_ATTACHMENTS_ENABLED=1`. This opt-in works in production without changing `APP_ENV`; do not enable development mode to use attachments.
+- Keep attachment files private and outside every web document root. Grant only the web-process account and administrators the necessary access.
+- Provision `storage/attachments/data_correction` inside the project and grant the PHP process write access, then explicitly set `URANS_DATA_CORRECTION_ATTACHMENTS_ENABLED=1`. This opt-in works in production without changing `APP_ENV`; do not enable development mode to use attachments.
 - The UI checks the flag, directory and attachment table before showing the upload control. If unavailable, requests without attachments still work and the page explains the attachment unavailability. Upload attempts fail explicitly.
 - Files remain limited to PDF/JPG/JPEG/PNG and 10 MiB each. PHP `post_max_size` includes the entire multipart request, and `max_file_uploads` limits the batch. The UI displays these server limits; oversized requests return HTTP 413 and UI file-count mismatches are rejected without saving a partial batch.
 - No new Audit or Notification engine/events are introduced. Create uses `DATA_CORRECTION_CREATE`; replies/status changes use the existing events and Event Matrix.

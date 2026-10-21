@@ -14,7 +14,11 @@ class VesselAttachmentService
         if (empty($this->settings['enabled']) || $root === false || !is_dir($root) || !is_readable($root) || !is_writable($root) || is_link($this->settings['root'])) {
             throw new RuntimeException('attachment_unavailable');
         }
-        foreach ([dirname(__DIR__, 2), $_SERVER['DOCUMENT_ROOT'] ?? ''] as $publicRoot) {
+        $publicRoots = [
+            defined('PUBLIC_PATH') ? PUBLIC_PATH : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public',
+            $_SERVER['DOCUMENT_ROOT'] ?? '',
+        ];
+        foreach ($publicRoots as $publicRoot) {
             $publicRoot = $publicRoot === '' ? false : realpath($publicRoot);
             if ($publicRoot !== false && self::within($root, $publicRoot)) { throw new RuntimeException('attachment_unavailable'); }
         }
