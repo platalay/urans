@@ -6,6 +6,8 @@ require_once ROOT_PATH . '/private/initialize.php';
 require_login();
 require_roles(['superuser', 'admin', 'liaison']);
 
+$can_manage_mapping = in_array((string) ($session->role ?? ''), ['superuser', 'admin'], true);
+
 $page_title = t('pps', 'vessel_mapping_title');
 $show_top_search = false;
 $show_notifications = true;
@@ -13,6 +15,8 @@ $show_notifications = true;
 global $database;
 
 if (is_post_request()) {
+    require_roles(['superuser', 'admin']);
+
     if (!csrf_verify()) {
         $_SESSION['message'] = t('pps', 'invalid_csrf');
         $_SESSION['message_type'] = 'warning';
@@ -492,13 +496,15 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
             </form>
 
-            <form method="post" class="mt-3">
-                <?= csrf_field(); ?>
-                <input type="hidden" name="action" value="sync_pps_vessel_names">
-                <button type="submit" class="btn btn-success">
-                    <i class="fas fa-sync-alt mr-1"></i><?= h(t('pps', 'sync_pps_vessel_names_button')); ?>
-                </button>
-            </form>
+            <?php if ($can_manage_mapping) { ?>
+                <form method="post" class="mt-3">
+                    <?= csrf_field(); ?>
+                    <input type="hidden" name="action" value="sync_pps_vessel_names">
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-sync-alt mr-1"></i><?= h(t('pps', 'sync_pps_vessel_names_button')); ?>
+                    </button>
+                </form>
+            <?php } ?>
         </div>
     </div>
 
@@ -587,7 +593,7 @@ include(SHARED_PATH . '/topbar.php');
                                         href="<?= url_for('/pps_vessel_mapping/edit.php?mapping_id=' . (int) $row['mapping_id']); ?>"
                                         class="btn btn-sm btn-outline-primary"
                                     >
-                                        <?= h(t('common', 'edit')); ?>
+                                        <?= h(t('common', $can_manage_mapping ? 'edit' : 'view')); ?>
                                     </a>
                                 </td>
                             </tr>

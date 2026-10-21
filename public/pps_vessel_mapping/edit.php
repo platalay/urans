@@ -6,6 +6,8 @@ require_once ROOT_PATH . '/private/initialize.php';
 require_login();
 require_roles(['superuser', 'admin', 'liaison']);
 
+$can_manage_mapping = in_array((string) ($session->role ?? ''), ['superuser', 'admin'], true);
+
 $extra_css = [
     url_for('/assets/datatables/dataTables.bootstrap4.min.css'),
     url_for('/assets/css/custom.css')
@@ -84,6 +86,8 @@ if (!$mapping) {
 }
 
 if (is_post_request()) {
+    require_roles(['superuser', 'admin']);
+
     if (!csrf_verify()) {
         $_SESSION['message'] = t('pps', 'invalid_csrf');
         $_SESSION['message_type'] = 'warning';
@@ -275,7 +279,7 @@ $swal_payload = [
     'cancelButtonText' => (string) t('pps', 'review_again_button'),
 ];
 
-$page_title = t('pps', 'vessel_mapping_edit_title');
+$page_title = t('pps', $can_manage_mapping ? 'vessel_mapping_edit_title' : 'vessel_mapping_view_title');
 $show_top_search = false;
 $show_notifications = true;
 
@@ -288,8 +292,8 @@ include(SHARED_PATH . '/topbar.php');
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <div>
-            <h1 class="h3 mb-1 text-gray-800"><?= h(t('pps', 'vessel_mapping_edit_title')); ?></h1>
-            <p class="mb-0 text-muted"><?= h(t('pps', 'vessel_mapping_edit_description')); ?></p>
+            <h1 class="h3 mb-1 text-gray-800"><?= h(t('pps', $can_manage_mapping ? 'vessel_mapping_edit_title' : 'vessel_mapping_view_title')); ?></h1>
+            <p class="mb-0 text-muted"><?= h(t('pps', $can_manage_mapping ? 'vessel_mapping_edit_description' : 'vessel_mapping_view_description')); ?></p>
         </div>
         <a href="<?= url_for('/pps_vessel_mapping/index.php'); ?>" class="btn btn-secondary btn-sm">
             <i class="fas fa-arrow-left mr-1"></i><?= h(t('common', 'back')); ?>
@@ -400,10 +404,12 @@ include(SHARED_PATH . '/topbar.php');
 
     <div class="card shadow mb-4">
         <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary"><?= h(t('pps', 'mapping_change_title')); ?></h6>
+            <h6 class="m-0 font-weight-bold text-primary"><?= h(t('pps', $can_manage_mapping ? 'mapping_change_title' : 'search_vessel_master')); ?></h6>
         </div>
         <div class="card-body">
-            <p class="text-muted"><?= h(t('pps', 'mapping_change_description')); ?></p>
+            <?php if ($can_manage_mapping) { ?>
+                <p class="text-muted"><?= h(t('pps', 'mapping_change_description')); ?></p>
+            <?php } ?>
 
             <form method="get" class="form-row align-items-end mb-4">
                 <input type="hidden" name="mapping_id" value="<?= (int) $mapping_id; ?>">
@@ -495,31 +501,33 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
                 </div>
 
-                <form method="post" class="border-top pt-3">
-                    <?= csrf_field(); ?>
-                    <input type="hidden" name="mapping_id" value="<?= (int) $mapping_id; ?>">
-                    <input type="hidden" name="action" value="change_mapping">
-                    <input type="hidden" name="vessel_id" value="<?= (int) $selected_vessel['id']; ?>">
-                    <div class="form-group">
-                        <label for="changeReason"><?= h(t('pps', 'mapping_change_reason')); ?></label>
-                        <textarea
-                            class="form-control"
-                            id="changeReason"
-                            name="change_reason"
-                            rows="3"
-                            maxlength="500"
-                            required
-                        ></textarea>
-                    </div>
-                    <button type="submit" class="btn btn-warning">
-                        <i class="fas fa-exchange-alt mr-1"></i><?= h(t('pps', 'save_mapping_change')); ?>
-                    </button>
-                </form>
+                <?php if ($can_manage_mapping) { ?>
+                    <form method="post" class="border-top pt-3">
+                        <?= csrf_field(); ?>
+                        <input type="hidden" name="mapping_id" value="<?= (int) $mapping_id; ?>">
+                        <input type="hidden" name="action" value="change_mapping">
+                        <input type="hidden" name="vessel_id" value="<?= (int) $selected_vessel['id']; ?>">
+                        <div class="form-group">
+                            <label for="changeReason"><?= h(t('pps', 'mapping_change_reason')); ?></label>
+                            <textarea
+                                class="form-control"
+                                id="changeReason"
+                                name="change_reason"
+                                rows="3"
+                                maxlength="500"
+                                required
+                            ></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="fas fa-exchange-alt mr-1"></i><?= h(t('pps', 'save_mapping_change')); ?>
+                        </button>
+                    </form>
+                <?php } ?>
             <?php } ?>
         </div>
     </div>
 
-    <?php if ($show_confirm_button) { ?>
+    <?php if ($can_manage_mapping && $show_confirm_button) { ?>
         <form
             method="post"
             id="confirmNameExactForm"
@@ -539,7 +547,7 @@ include(SHARED_PATH . '/topbar.php');
 <?php include(SHARED_PATH . '/footer.php'); ?>
 <?php include(SHARED_PATH . '/footer_script.php'); ?>
 
-<?php if ($show_confirm_button) { ?>
+<?php if ($can_manage_mapping && $show_confirm_button) { ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var form = document.getElementById('confirmNameExactForm');
