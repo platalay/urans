@@ -57,17 +57,4 @@ vessel_data_assert(
     ],
     'Legacy formatting changes were not detected for canonical updates.'
 );
-vessel_data_assert(
-    count(vessel_import_find_normalized_matches([
-        ['id' => 1, 'registry_id' => 'REG  123'],
-        ['id' => 2, 'registry_id' => "REG\t123"],
-    ], 'registry_id', 'REG 123')) === 2,
-    'Normalized duplicate candidates were not retained for conflict handling.'
-);
-vessel_data_assert(
-    count(vessel_import_find_normalized_matches([
-        ['id' => 1, 'vessel_name' => 'Sea Star'],
-    ], 'vessel_name', 'SEA  STAR')) === 1,
-    'Matching no longer follows the existing case-insensitive database collation.'
-);
 echo "PASS: server allowlist, validation, decimal equality and import whitespace normalization\n";

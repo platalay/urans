@@ -26,27 +26,84 @@ function vessel_import_normalize_fields(array $values): array
     return $values;
 }
 
-function vessel_import_normalized_key(string $value): string
+function vessel_import_column_collation(PDO $database, string $table, string $field): string
 {
-    return mb_strtolower(vessel_import_normalize_whitespace($value), 'UTF-8');
+    $columns = [
+        'vessel_master' => ['vessel_name', 'registry_id', 'license_no'],
+        'vessel_licenses' => ['license_no'],
+    ];
+    if (!isset($columns[$table]) || !in_array($field, $columns[$table], true)) {
+        throw new InvalidArgumentException('Unsupported vessel import matching column.');
+    }
+
+    static $collations = [];
+    $cacheKey = spl_object_hash($database) . ':' . $table . '.' . $field;
+    if (!isset($collations[$cacheKey])) {
+        $statement = $database->prepare(
+            'SELECT COLLATION_NAME
+             FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = :table_name
+               AND COLUMN_NAME = :column_name'
+        );
+        $statement->execute([
+            ':table_name' => $table,
+            ':column_name' => $field,
+        ]);
+        $collation = $statement->fetchColumn();
+        if (!is_string($collation) || !preg_match('/^[a-zA-Z0-9_]+$/D', $collation)) {
+            throw new RuntimeException('Unable to determine vessel import matching collation.');
+        }
+        $collations[$cacheKey] = $collation;
+    }
+
+    return $collations[$cacheKey];
 }
 
-function vessel_import_find_normalized_matches(array $rows, string $field, string $value): array
+function vessel_import_find_normalized_matches(PDO $database, array $rows, string $table, string $field, string $value): array
 {
-    $value_key = vessel_import_normalized_key($value);
-    if ($value_key === '') {
+    $normalized_value = vessel_import_normalize_whitespace($value);
+    if ($normalized_value === '') {
         return [];
+    }
+
+    $collation = vessel_import_column_collation($database, $table, $field);
+    $candidates = [];
+    foreach ($rows as $index => $row) {
+        if (isset($row[$field]) && is_scalar($row[$field])) {
+            $candidate = vessel_import_normalize_whitespace((string) $row[$field]);
+            if ($candidate !== '') {
+                $candidates[] = [$index, $candidate];
+            }
+        }
+    }
+
+    $matched_indices = [];
+    foreach (array_chunk($candidates, 200) as $chunk) {
+        $selects = [];
+        $parameters = [];
+        foreach ($chunk as [$index, $candidate]) {
+            $selects[] = 'SELECT ? AS candidate_index, CAST(? AS CHAR CHARACTER SET utf8mb4) AS candidate_value';
+            $parameters[] = (int) $index;
+            $parameters[] = $candidate;
+        }
+        $sql = 'SELECT candidate_index FROM (' . implode(' UNION ALL ', $selects) . ') AS candidates'
+            . ' WHERE candidate_value COLLATE ' . $collation
+            . ' = CAST(? AS CHAR CHARACTER SET utf8mb4) COLLATE ' . $collation;
+        $parameters[] = $normalized_value;
+        $statement = $database->prepare($sql);
+        $statement->execute($parameters);
+        foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $index) {
+            $matched_indices[(int) $index] = true;
+        }
     }
 
     return array_values(array_filter(
         $rows,
-        static function (array $row) use ($field, $value_key): bool {
-            if (!isset($row[$field]) || !is_scalar($row[$field])) {
-                return false;
-            }
-
-            return vessel_import_normalized_key((string) $row[$field]) === $value_key;
-        }
+        static function ($index) use ($matched_indices): bool {
+            return isset($matched_indices[$index]);
+        },
+        ARRAY_FILTER_USE_KEY
     ));
 }
 

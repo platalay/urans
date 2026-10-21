@@ -350,7 +350,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
 
             if ($registry_id !== '') {
                 error_log('MERGE-FIND-REGISTRY-EXECUTE');
-                $registry_matches = vessel_import_find_normalized_matches($scoped_master_rows, 'registry_id', $registry_id);
+                $registry_matches = vessel_import_find_normalized_matches($database, $scoped_master_rows, 'vessel_master', 'registry_id', $registry_id);
                 $registry_count = count($registry_matches);
                 $foreign_registry_only = false;
                 if ($is_myanmar_registry && $registry_count === 0) {
@@ -360,7 +360,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                             return ($master['flag_country'] ?? '') !== 'MYANMAR';
                         }
                     ));
-                    $registry_matches = vessel_import_find_normalized_matches($foreign_master_rows, 'registry_id', $registry_id);
+                    $registry_matches = vessel_import_find_normalized_matches($database, $foreign_master_rows, 'vessel_master', 'registry_id', $registry_id);
                     $registry_count = count($registry_matches);
                     $foreign_registry_only = $registry_count > 0;
                 }
@@ -390,7 +390,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
 
             if ($resolved_vessel_id === null && $conflict_type === null && $registry_id === '') {
                 error_log('MERGE-FIND-NAME-EXECUTE');
-                $name_matches = vessel_import_find_normalized_matches($scoped_master_rows, 'vessel_name', $vessel_name);
+                $name_matches = vessel_import_find_normalized_matches($database, $scoped_master_rows, 'vessel_master', 'vessel_name', $vessel_name);
                 $name_count = count($name_matches);
 
                 if ($name_count === 1) {
@@ -469,7 +469,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             }
 
             if ($conflict_type === null && $vessel_action !== 'ERROR' && $registry_id !== '') {
-                $registry_conflicts = vessel_import_find_normalized_matches($all_master_rows, 'registry_id', $registry_id);
+                $registry_conflicts = vessel_import_find_normalized_matches($database, $all_master_rows, 'vessel_master', 'registry_id', $registry_id);
                 $registry_conflicts = array_values(array_filter(
                     $registry_conflicts,
                     static function (array $master) use ($resolved_vessel_id): bool {
@@ -494,7 +494,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             }
 
             if ($conflict_type === null && $vessel_action !== 'ERROR' && $effective_license_no !== '') {
-                $license_master_matches = vessel_import_find_normalized_matches($all_master_rows, 'license_no', $effective_license_no);
+                $license_master_matches = vessel_import_find_normalized_matches($database, $all_master_rows, 'vessel_master', 'license_no', $effective_license_no);
                 $license_master_matches = array_values(array_filter(
                     $license_master_matches,
                     static function (array $master) use ($resolved_vessel_id): bool {
@@ -503,7 +503,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                 ));
                 $license_matches = $incoming_license_no === ''
                     ? []
-                    : vessel_import_find_normalized_matches($matching_license_rows, 'license_no', $incoming_license_no);
+                    : vessel_import_find_normalized_matches($database, $matching_license_rows, 'vessel_licenses', 'license_no', $incoming_license_no);
                 $license_matches_other_vessel = array_values(array_filter(
                     $license_matches,
                     static function (array $license) use ($resolved_vessel_id): bool {

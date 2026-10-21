@@ -76,6 +76,18 @@ function run_vessel_import_whitespace_validation(PDO $test, callable $import, ca
         && (int) $test->query('SELECT COUNT(*) FROM vessel_master WHERE id=' . $legacyVesselId)->fetchColumn() === 1,
         'Case-insensitive registry matching changed or discarded input letter case.'
     );
+    $accentVesselId = $seedVessel([
+        'vessel_name' => "Caf\u{00E9} Ship",
+        'registry_id' => 'ACCENT-REG',
+        'license_no' => 'ACCENT-LIC',
+    ]);
+    $snapshot = $import([$importRow('CAFE SHIP', 'ACCENT-LIC', '')]);
+    vessel_db_assert(
+        $snapshot['vessel_action'] === 'UPDATED'
+        && (int) $snapshot['vessel_id'] === $accentVesselId
+        && $master($accentVesselId)['vessel_name'] === 'CAFE SHIP',
+        'Import matching diverged from the existing accent-insensitive database collation.'
+    );
 
     $snapshot = $import([$importRow("NEW\t  VESSEL", "000\u{202F} 019", "NEW\u{3000} REG")]);
     $insertedMaster = $master((int) $snapshot['vessel_id']);
