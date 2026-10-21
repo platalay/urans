@@ -1,0 +1,1238 @@
+คู่มือระบบ URANS สำหรับ Liaison Officer ฉบับละเอียด
+User Manual และ Technical / Architecture Reference
+ชื่อไฟล์: URANS_Liaison_Officer_Detailed_Manual_TH.txt
+ฉบับอ้างอิง Source Code และ Database Schema บน Local ณ วันที่ 21 ตุลาคม 2026
+========================================================================
+
+คำชี้แจงเกี่ยวกับฉบับเอกสาร
+
+เอกสารนี้อธิบายระบบ Unified Risk Assessment System for Neighboring Fishing Vessels หรือ URANS สำหรับบทบาท liaison ซึ่งหน้าจอภาษาไทยเรียกว่า “ผู้ประสานงาน” โดยตรวจทั้งเมนู หน้าจอปลายทาง Endpoint การตรวจสิทธิ์ Service และโครงสร้างฐานข้อมูลจริง ไม่ได้ถือว่าชื่อเมนูเพียงอย่างเดียวเป็นหลักฐานว่าทำงานใดได้
+
+เริ่มศึกษาจาก Git HEAD f071ec7b33d8c6e2b814f11b72b7e39c35f3faad รวมการแก้ไขใน Working Tree โดยเฉพาะ Role-based Recipient ไฟล์ประกอบคำตอบ การเลือกไฟล์พร้อม Thumbnail และ Grid ไฟล์ที่บันทึกแล้วของ Data Correction Request ระหว่างจัดทำพบว่า HEAD เปลี่ยนเป็น bf36f0e5b041b5cd849a2da6018c968113e239df ซึ่งรวมงานดังกล่าวไว้แล้ว ตรวจเทียบแล้วการเปลี่ยนสถานะ Git นี้ไม่ได้เปลี่ยนเนื้อหาไฟล์ Tracked เดิมที่ศึกษา คู่มืออ้าง Source ณ การตรวจส่งมอบร่วมกับ Working Tree ที่เหลือ ไม่ใช่รับรองว่า Production มีความสามารถหรือ Configuration ตรงกันทุกประการ การจัดทำเอกสารรอบนี้ไม่ได้สร้าง Commit ดังกล่าว
+
+ตรวจ Metadata ฐานข้อมูล Local ที่รายงานเวอร์ชัน 10.4.32-MariaDB โดยอ่านรายชื่อตาราง ชนิดคอลัมน์ Key ความสัมพันธ์ Foreign Key และนโยบาย System Notification ที่เกี่ยวข้อง ใช้ Transaction แบบ Read-only และจบด้วย Rollback ไม่แก้ข้อมูล ไม่รัน Migration และไม่คัดลอก Credentials ข้อมูลผู้ใช้จริง หรือเนื้อหาเอกสารหลักฐานมาใส่คู่มือ
+
+รอบจัดทำนี้ไม่ได้ Login ผ่าน Browser ไม่สร้างข้อมูลตัวอย่างในระบบ ไม่ทดลองอัปโหลด ไม่ส่ง Notification และไม่รัน Integration Test ใหม่ คำว่า “มี” หรือ “อนุญาต” ในคู่มือหมายถึงสิ่งที่ยืนยันจากโค้ดและ Schema ตามที่ระบุ ส่วนผลจริงที่ขึ้นกับ Environment, Browser, External Service หรือข้อมูล ณ เวลาใช้งาน หากไม่มีหลักฐานเพียงพอจะใช้คำว่า “ยังไม่ยืนยัน”
+
+สถานการณ์ตัวอย่างเป็นเรื่องเล่าสมมติเพื่ออธิบายขั้นตอน ไม่มีการสร้างรายการดังกล่าวในฐานข้อมูลจริง เส้นทางไฟล์ที่ขึ้นต้น public\ เป็นที่ตั้ง Source Code ไม่ใช่ข้อกำหนดให้ใส่ /public ใน URL บน Local ที่ตรวจ ระบบใช้ฐาน URL /URANS ผ่าน url_for() เช่น http://localhost/URANS/data_correction_message/index.php ส่วน URL ของหน่วยงานจริงต้องใช้ค่าที่ผู้ดูแลจัดเตรียม
+
+
+สารบัญ
+========================================================================
+00  การเริ่มใช้งาน บทบาท และหลักการอ่านข้อมูลใน URANS
+01  หน้าภาพรวม — Liaison Dashboard
+02  สถิติ — สถิติการเข้าท่าและสัตว์น้ำนำเข้า
+03  ข้อมูลทะเบียนเรือ / นำเข้าข้อมูลเรือ
+04  ข้อมูลทะเบียนเรือ / ประวัติการนำเข้า
+05  ข้อมูลทะเบียนเรือ / ข้อมูลเรือหลัก
+06  ข้อมูลทะเบียนเรือ / สถิติ / คุณภาพข้อมูล
+07  ข้อมูล PPS / PPS Vessel Mapping
+08  การบริหารความเสี่ยง / ประวัติการปฏิบัติตามกฎหมาย
+09  การสื่อสาร / ข้อความขอแก้ไขข้อมูล
+10  ข้อมูลอ้างอิง / ท่าเรือ
+11  ข้อมูลอ้างอิง / ข้อมูลเรือหลัก — ทางเข้าซ้ำสู่ Module เดิม
+12  แถบบน / การแจ้งเตือนและประวัติการแจ้งเตือน
+13  แถบบน / โปรไฟล์ รูปประจำตัว และรหัสผ่าน
+14  แถบบน / ภาษา การออกจากระบบ และข้อควรรู้บน Mobile
+ภาคผนวก ก  โครงสร้างระบบและแผนที่ความสัมพันธ์ข้อมูล
+ภาคผนวก ข  ตารางสิทธิ์และเส้นทางที่ไม่ใช่งานของ Liaison
+ภาคผนวก ค  สถานะ กระบวนงาน และคำศัพท์ที่ต้องไม่สับสน
+ภาคผนวก ง  แนวทางตรวจสอบปัญหาตามกลไกเดิม
+ภาคผนวก จ  ข้อจำกัด สิ่งที่ยังไม่ยืนยัน และดัชนี Source Code
+
+หมายเหตุการเรียงลำดับ: บท 01–11 เรียงตาม Sidebar ของ Liaison จริง ส่วน Login อยู่ก่อนเมนู และฟังก์ชันร่วมบน Topbar อยู่ท้ายหมวดเมนูเพื่อไม่ให้สับสนกับ Module ใน Sidebar เมนู “ข้อมูลเรือหลัก” มีสองตำแหน่งแต่ใช้ระบบเดียวกัน
+
+
+00  การเริ่มใช้งาน บทบาท และหลักการอ่านข้อมูลใน URANS
+========================================================================
+
+00.1  หน้าที่ของ Liaison ในภาพรวม
+
+URANS รองรับข้อมูลเรือ การเข้าท่า สัตว์น้ำ การควบคุมการขนถ่าย ประวัติการปฏิบัติตามกฎหมาย และการสื่อสารเพื่อแก้ไขคุณภาพข้อมูล Liaison มีบทบาทนำเข้าและตรวจสอบทะเบียนเรือ ดูข้อมูลอ้างอิง เชื่อมชื่อเรือจาก PPS กับ Vessel Master และประสานคำขอแก้ไขข้อมูล ไม่ใช่ผู้บันทึกงานตรวจเรือทุกขั้นตอน และไม่ใช่ผู้ดูแลระบบส่วนกลาง
+
+สิทธิ์ไม่ได้มีเพียง “อ่านทั้งหมด” หรือ “แก้ทั้งหมด” ตัวอย่างเช่น Liaison แก้ข้อมูลเรือหลักได้เฉพาะบางฟิลด์ เปลี่ยนสถานะ Active ของใบอนุญาตได้ แต่ดู Compliance Records แบบอ่านอย่างเดียว ส่วน Data Correction Request เป็นทั้งผู้ส่งและสมาชิก Role ผู้รับได้ โดยสิทธิ์จัดการขึ้นกับ Recipient Role ของคำขอแต่ละรายการ
+
+00.2  การเข้าสู่ระบบทีละขั้น
+
+เริ่มที่หน้าต้อนรับ public\index.php แล้วเลือก Login หรือเปิด /login.php ตาม URL ของหน่วยงาน กรอกชื่อผู้ใช้และรหัสผ่าน กด “เข้าสู่ระบบ” แบบฟอร์มส่ง POST พร้อม CSRF Token ไปหน้า Login ซึ่งเรียก private\controllers\LoginController.php เมื่อตรวจพบผู้ใช้ที่ is_active = 1 และตรวจรหัสผ่านผ่าน จึงสร้าง Session และส่ง Liaison ไป /liaison/index.php
+
+หากช่องชื่อผู้ใช้หรือรหัสผ่านว่าง จะมีข้อความตรวจสอบช่องข้อมูล หาก CSRF ไม่ถูกต้องจะมีข้อผิดพลาดเรื่อง Token ส่วนกรณีชื่อผู้ใช้ไม่ตรง รหัสผ่านไม่ผ่าน หรือบัญชีไม่ Active ไม่ควรคาดหวังข้อความจำแนกสาเหตุทุกแบบ เพราะ Controller ปัจจุบันไม่ได้เพิ่มข้อความเฉพาะสำหรับทุกกรณีดังกล่าว การพบหน้า Login อีกครั้งจึงไม่ได้ยืนยันว่าบัญชีถูกลบ
+
+ไม่ควรใช้บัญชี Role อื่นแทน Liaison ในการอ้างอิงคู่มือ เพราะ Sidebar การมองเห็นข้อมูล และปุ่มภายในหน้ารายละเอียดอาจแตกต่างกัน ชื่อผู้ใช้ Role และประเทศเป็นข้อมูลบัญชี ไม่ใช่ช่องให้ผู้ใช้งานปรับเปลี่ยนสิทธิ์ตนเองจาก Profile
+
+00.3  Session ภาษา และสิทธิ์ฝั่ง Server
+
+private\classes\Session.php สร้าง Session พร้อมเปลี่ยน Session ID เมื่อ Login และเก็บ user_id, username, role, country_id, full_name และเวลา Login การตรวจอายุ Login กำหนดสูงสุด 86,400 วินาที และ private\initialize.php เรียกตรวจไม่ใช้งานเกิน 1,800 วินาทีหรือ 30 นาที เมื่อหมดเวลาให้ Login ใหม่ ไม่ควรตีความว่าเปิด Tab ค้างไว้แล้วข้อมูลในฟอร์มจะถูกบันทึกเอง
+
+หน้าที่ใช้ require_login() ปฏิเสธผู้ที่ยังไม่ Login ส่วน require_role() หรือ require_roles() ตรวจ Role เพิ่มเติม ฝั่ง API บางแห่งตอบ HTTP 401/403 และ JSON แทนการ Redirect จึงต้องแยกอาการ “ถูกส่งกลับหน้าแรก” ออกจาก “ตารางโหลดไม่สำเร็จ” ซึ่งอาจเป็นปัญหา Session หรือสิทธิ์เช่นเดียวกัน
+
+ภาษาใช้ Session lang ค่า th หรือ en และคำแปลใน private\lang\th กับ private\lang\en ผ่าน t() ภาษาเป็นการเลือกข้อความแสดงผล ไม่ได้เปลี่ยนรหัส Category สถานะ Role หรือค่าข้อมูลธุรกิจในฐานข้อมูล
+
+00.4  วิธีอ่านตารางและหมายเลขอ้างอิง
+
+ตารางที่ใช้ UransDataTables ซึ่งนิยามใน public\assets\js\urans-datatables.js มีมาตรฐานเริ่มต้น 10 แถว ซ่อนคอลัมน์ Internal ID ที่กำหนดไว้ และย้ายคอลัมน์ Actions เดิมมาซ้ายสุดโดยคง Mapping กลับไปยังคอลัมน์ต้นฉบับ การค้นหาและเรียงลำดับบางหน้าเป็น Client-side บางหน้าเป็น Server-side จึงไม่ได้ใช้วิธี Query เหมือนกันทั้งหมด
+
+การซ่อน Internal ID ไม่ได้ลบ Primary Key และไม่ได้หมายความว่าห้ามแสดงหมายเลขในหน้ารายละเอียด Batch ID เป็นหมายเลขติดตามงานนำเข้าจึงยังแสดง เลขทะเบียนเรือ registry_id เลขใบอนุญาต license_no และเลขอ้างอิงเอกสารเป็นข้อมูลธุรกิจที่ยังต้องใช้ตรวจสอบ ไม่ควรแทนค่ากัน
+
+ไม่ใช่ทุกตารางเป็น DataTables ตัวอย่าง PPS Vessel Mapping และ Notification History แบ่งหน้าโดย PHP ครั้งละ 25 รายการ ส่วน Compliance ย่อยในรายละเอียดเรือแบ่งหน้า 10 รายการ และตาราง Snapshot ในรายละเอียด Batch เป็น HTML Table การคาดหวังช่อง Search หรือ Dropdown จำนวนแถวเหมือนกันทุกหน้าจึงไม่ตรงกับ Implementation ปัจจุบัน
+
+00.5  Log และการแจ้งเตือนสามความหมาย
+
+Audit Log คือประวัติการกระทำจาก Audit::log() หรือ audit_log() ไป audit_logs System Log ในบริบทคู่มือนี้คือข้อความ error_log() ของ PHP/เว็บเซิร์ฟเวอร์สำหรับปัญหาและการประมวลผล ส่วน System Notification คือข้อมูลแจ้งเตือนผู้ใช้ผ่าน NotificationService และ Bell อย่านำสามสิ่งนี้มาใช้แทนกัน
+
+อีกความหมายหนึ่งของ Notification คือ “ใบแจ้งเข้าเทียบท่า” ในตาราง notifications ซึ่งเป็นข้อมูลธุรกิจ ไม่ใช่รายการในกระดิ่ง ตาราง system_notifications และ system_notification_reads ต่างหากที่ใช้ Bell และประวัติการแจ้งเตือน ผู้ใช้ดูตัวเลขใบแจ้งเข้าท่าใน Dashboard ได้โดยไม่ได้มีสิทธิ์เปิดแบบฟอร์ม Inspector เพื่อแก้ใบแจ้งนั้น
+
+00.6  เส้นทางเมนูที่ตรวจยืนยัน
+
+Sidebar ของ Liaison เริ่มจาก หน้าภาพรวม ตามด้วย สถิติ จากนั้นกลุ่ม ข้อมูลทะเบียนเรือ ซึ่งมี นำเข้าข้อมูลเรือ ประวัติการนำเข้า ข้อมูลเรือหลัก และ สถิติ / คุณภาพข้อมูล ต่อด้วย ข้อมูล PPS ซึ่งมี PPS Vessel Mapping แล้วจึงหัวข้อ การบริหารความเสี่ยง ซึ่งมี ประวัติการปฏิบัติตามกฎหมาย / รายการทั้งหมด หัวข้อ การสื่อสาร มี ข้อความขอแก้ไขข้อมูล และหัวข้อ ข้อมูลอ้างอิง มี ท่าเรือ และ ข้อมูลเรือหลัก
+
+ลำดับนี้อ้างอิง private\shared\sidebars\sidebar_liaison.php และคำแปล sidebar.php, vessel.php, pps.php, compliance.php เมนูไม่ได้แสดง ML Models, Admin Users, Audit Logs, Ref Person หรือ PPS Import ให้ Liaison และโค้ดปลายทางที่ตรวจมี Guard แยกต่างหากตามภาคผนวก ข
+
+
+01  หน้าภาพรวม — Liaison Dashboard
+========================================================================
+
+01.1  วัตถุประสงค์
+
+หน้าภาพรวมช่วยให้ Liaison เห็นข้อมูลอ้างอิงที่มีอยู่ ปริมาณใบแจ้งเข้าเทียบท่าในช่วงปฏิบัติงาน และงานประสานที่ตนส่งค้างอยู่ เป็นจุดเริ่มสำรวจสถานการณ์ ไม่ใช่หน้าจออนุมัติหรือแก้ข้อมูล และไม่ใช่ Shared Inbox ของคำขอที่ส่งถึง Role Liaison ทั้งหมด
+
+01.2  หน้าจอและวิธีใช้
+
+เลือก “หน้าภาพรวม” เปิด public\liaison\index.php หน้าเรียง Widget เป็น Overview, Recent Activities และ Notification Statistics ตาม dashboard_config.php การ์ด Overview ที่เส้นทางทำงานจริงใช้มี “ข้อมูลเรืออ้างอิง”, “ข้อมูลท่าอ้างอิง”, “ใบแจ้งเข้าเทียบท่า 180 วันล่าสุด” และ “ประเด็นที่รอการประสานงาน”
+
+ให้อ่านค่าพร้อมคำอธิบายช่วงข้อมูล ไม่ใช่อ่านเฉพาะตัวเลข ข้อมูลเรืออ้างอิงนับเรือที่ is_active เป็น 1 และไม่ถูก Soft Delete ส่วนข้อมูลท่าอ้างอิงนับ ref_port ที่ Active จึงอาจไม่เท่าจำนวนแถวในหน้ารายการเรือหรือท่าซึ่งมีเงื่อนไขต่างกัน
+
+ส่วน “กิจกรรมประสานงานล่าสุด” เป็นตารางหัวข้อ ประเภทข้อมูล สถานะ และเวลา ดึงคำขอที่ผู้ใช้ปัจจุบันเป็นผู้ส่งล่าสุดไม่เกิน 10 รายการ กราฟแสดงแนวโน้มใบแจ้งเข้าเทียบท่าและการกระจายสถานะคำขอของตนเอง ไม่พบแบบฟอร์มสร้างรายการ ตัวกรองวันที่ หรือปุ่มแก้ข้อมูลธุรกิจภายใน Widget ของ Liaison ที่ตั้งค่าใช้งานอยู่
+
+01.3  กระบวนงานและนิยามช่วงเวลา
+
+การ์ดประเด็นรอการประสานนับเฉพาะ data_correction_messages ที่ sender_user_id เป็นตนเองและสถานะ NEW หรือ IN_PROGRESS ไม่ได้นับคำขอที่ผู้อื่นส่งถึง Role Liaison แม้ตนเองจะมีสิทธิ์ตอบ ดังนั้นงานที่ต้องรับดำเนินการให้ตรวจจาก Module ข้อความขอแก้ไขข้อมูลเพิ่มเติมเสมอ
+
+ช่วง 180 วันของใบแจ้งอิงวันที่ข้อมูลล่าสุด MAX(notification_date) ในตาราง notifications ย้อนหลังตาม Helper ไม่จำเป็นต้องสิ้นสุดที่วันปฏิทินปัจจุบัน และตัด CANCELLED ออก กราฟคำขอของตนเองจัดกลุ่มตามสถานะโดยไม่ได้จำกัดช่วง 180 วันเหมือนกราฟใบแจ้ง การอยู่ใน Widget เดียวกันจึงไม่ทำให้ทุกชุดข้อมูลมีช่วงเวลาเท่ากัน
+
+01.4  System Architecture
+
+เส้นทางจริงคือ public\liaison\index.php → private\dashboard\dashboard_config.php → dashboard_renderer.php → services\overview_service.php, recent_activities_service.php และ notification_statistics_service.php → PDO → ฐานข้อมูล แล้วส่งค่ามาแสดงผ่าน widgets\overview.php, recent_activities.php และ notification_statistics.php
+
+overview_service.php เลือก dashboard_overview_liaison() ตาม Role ไฟล์เก่า services\overview\liaison.php ที่มีข้อความเรื่องเรือ Active 3/6 เดือนไม่ใช่แหล่งค่าของเส้นทาง Renderer นี้ จึงไม่ควรใช้การพบชื่อไฟล์ดังกล่าวเป็นหลักฐานว่า Dashboard ปัจจุบันแสดงการ์ดชุดนั้น
+
+01.5  Database Architecture
+
+vessel_master.id และ ref_port.id เป็น Primary Key ของข้อมูลอ้างอิง การ์ดใช้ is_active และ deleted_at ตามเงื่อนไขของแต่ละตาราง notifications.id เป็น Primary Key ของใบแจ้ง ใช้ notification_date และ notification_status ประกอบช่วงและการนับ ส่วน data_correction_messages.id เป็น Primary Key คำขอ ใช้ sender_user_id, status และ updated_at
+
+Dashboard ใช้ Query อ่านตารางเหล่านี้โดยตรง ไม่ได้สร้างตาราง Dashboard เฉพาะ Liaison และไม่ได้ใช้ system_notification_reads เพื่อคำนวณการ์ดใบแจ้ง 180 วัน
+
+01.6  Authorization และการจำกัดข้อมูล
+
+หน้า Dashboard อนุญาต require_role(['liaison']) ส่วน Query เรือ ท่า และใบแจ้งใน Overview ไม่ได้กรองด้วย country_id ของ Liaison ในฟังก์ชันที่ทำงานจริง แต่คำขอและกิจกรรมประสานกรองด้วย User ID ผู้ส่ง ต้องแยก “สิทธิ์เข้าหน้า” กับ “Scope ของแต่ละ Query” ไม่ควรถือว่าทุกการ์ดเป็นข้อมูลเฉพาะประเทศของผู้ใช้
+
+01.7  Audit และ Notification
+
+ไม่พบการสร้าง Audit หรือ System Notification เพียงเพราะเปิด Dashboard การเปลี่ยนตัวเลขเกิดจากข้อมูลธุรกิจหรือคำขอที่ Module ต้นทางบันทึก ไม่ใช่การเปิดหน้านี้ บน Topbar ยังมี Bell ของผู้ใช้ตามกลไกร่วม แต่ไม่ใช่ผลจากการอ่านกราฟ
+
+01.8  Validation และ Error Handling
+
+dashboard_scalar() และ dashboard_rows() ใช้ Prepared Statement และเมื่อ Query ผิดพลาดจะ error_log() ด้วยกลุ่ม DASHBOARD_SCALAR หรือ DASHBOARD_ROWS แล้วคืนค่าเริ่มต้นหรือชุดข้อมูลว่าง ดังนั้นเลขศูนย์และตารางว่างไม่ใช่หลักฐานเด็ดขาดว่าไม่มีข้อมูล หากผิดจากสิ่งที่ทราบควรให้ผู้ดูแลตรวจ System Log
+
+01.9  ความสัมพันธ์กับ Module อื่น
+
+การนำเข้าและแก้เรือส่งผลต่อ Vessel Master การดูแลท่าโดยผู้มีสิทธิ์ส่งผลต่อ Ref Port ส่วน NEW/IN_PROGRESS เปลี่ยนเมื่อผู้รับจัดการ Data Correction Request Dashboard ไม่ได้แก้ข้อมูลเหล่านี้ให้เอง และไม่ใช่ช่องทางเปิดสิทธิ์ Inspector เพิ่มให้ Liaison
+
+01.10  ตัวอย่างสถานการณ์
+
+เช้าเริ่มงาน เจ้าหน้าที่ Login แล้วเห็นประเด็นรอประสานของตนสองรายการ จึงเข้า Module ข้อความขอแก้ไขข้อมูลเพื่อตรวจคำตอบ ระหว่างนั้นพบคำขอใหม่ที่อีกหน่วยส่งถึง Role Liaison แม้การ์ดประเด็นของตนไม่เพิ่ม เจ้าหน้าที่เข้าใจว่าเป็นงานรับร่วมตาม Role จึงเปิดรายการจาก Shared List แทนการสรุปจาก Dashboard ว่าไม่มีงานใหม่
+
+
+02  สถิติ — สถิติการเข้าท่าและสัตว์น้ำนำเข้า
+========================================================================
+
+02.1  วัตถุประสงค์
+
+เมนู “สถิติ” เป็นหน้าสรุปเปรียบเทียบกิจกรรมการเข้าท่าและสัตว์น้ำนำเข้า ใช้ประกอบการประสานงานและอธิบายแนวโน้ม ไม่ใช่การประเมินความผิดของเรือรายลำ และต่างจากเมนู “สถิติ / คุณภาพข้อมูล” ของทะเบียนเรือที่เน้น ETL และ DQF
+
+02.2  หน้าจอและวิธีอ่าน
+
+เปิด public\statistics\index.php หน้าชื่อ “สถิติการเข้าท่าและสัตว์น้ำนำเข้า” แสดงช่วงปีปัจจุบันถึงวันนี้เทียบปีก่อนถึงวันเดียวกัน การ์ดหกรายการคือ จำนวนเที่ยวเรือเข้าท่า จำนวนเรือไม่ซ้ำ ปริมาณสัตว์น้ำรวม จำนวนชนิดสัตว์น้ำหลัก จำนวนท่าเทียบเรือที่มีการใช้งาน และจำนวนการควบคุมการขนถ่าย
+
+แต่ละการ์ดมีค่าปัจจุบัน ค่าปีก่อน ผลต่าง ร้อยละเปลี่ยนแปลง และทิศทางเพิ่มขึ้น ลดลง หรือเท่าเดิม ให้อ่านหน่วยกำกับด้วย ปริมาณสัตว์น้ำแสดงเป็นตันโดยหาร quantity_kg ด้วย 1,000 ไม่ใช่จำนวนเอกสาร
+
+กราฟประกอบคือ สถิติการเข้าท่ารายเดือน ปริมาณสัตว์น้ำนำเข้ารายเดือน ชนิดสัตว์น้ำหลัก และท่าเทียบเรือที่มีการใช้งานสูงสุด ใช้กราฟแท่งแนวนอนผ่าน Chart.js พร้อมชุดสีปีปัจจุบันและปีก่อน มีตารางสรุปเปรียบเทียบและส่วนความใหม่ของข้อมูล ไม่พบช่องเลือกเรือ ประเทศ ช่วงปี หรือปุ่ม Export/เพิ่ม/แก้ไขในหน้านี้ จึงไม่ควรสาธิตปุ่มที่ไม่มีจริง
+
+02.3  Business Process และนิยามตัวเลข
+
+ข้อมูลเกิดจาก Module ต้นทางแล้ว Service คำนวณเมื่อเปิดหน้า ช่วงปีปัจจุบันเริ่ม 1 มกราคมถึงวันนี้ ช่วงปีก่อนจบวันที่เทียบเคียงกันและมีการจัดการวันเกินของเดือน เช่น ปีอธิกสุรทิน หากค่าปีก่อนเป็นศูนย์ ระบบระบุว่าคำนวณร้อยละไม่ได้ แทนการหารศูนย์
+
+จำนวนเที่ยวคือจำนวนแถว pps_port_calls ตาม DATE(eta_at) จำนวนเรือไม่ซ้ำใช้เลขทะเบียนที่ Trim แล้ว ถ้าไม่มีจึงใช้ชื่อเรือ ไม่ได้ใช้ vessel_master.id หรือ Mapping เป็นตัวนับโดยตรง ดังนั้นชื่อสะกดต่างหรือทะเบียนไม่ครบอาจมีผลต่อจำนวนเรือไม่ซ้ำ
+
+จำนวนชนิดสัตว์น้ำใช้ species_name ที่ไม่ซ้ำ โดยค่าว่างรวมเป็น UNKNOWN สำหรับการนับ ท่าที่ใช้งานใช้ post_inspection_port ก่อน หากว่างจึงใช้ psm_port ไม่ได้อิง ref_port.is_active ส่วนจำนวนการควบคุมอ่าน transhipment_controls.control_date แยกจาก ETA จึงไม่ควรคาดหวังความสัมพันธ์หนึ่งต่อหนึ่งระหว่างหกตัวชี้วัด
+
+02.4  System Architecture
+
+หน้า PHP เรียก private\classes\StatisticsService.php ผ่าน buildPageData() Service สร้างช่วงเวลา Query Summary และข้อมูลกราฟ มี Cache ภายใน Request เพื่อลด Query ซ้ำ จากนั้น PHP สร้าง HTML และ JSON ให้ Chart.js โดยไม่มี Endpoint บันทึกข้อมูลสำหรับ Liaison ใน Module นี้
+
+02.5  Database Architecture
+
+pps_port_calls.id เป็น PK ของเที่ยวเข้าเทียบท่า ใช้ eta_at, vessel_registration_no, vessel_name, post_inspection_port และ psm_port ส่วน pps_catch_items.id เป็น PK รายการสัตว์น้ำ และ port_call_id เชื่อมเชิงตรรกะกับ pps_port_calls.id ใช้ species_name และ quantity_kg ในการสรุป Metadata Local ที่ตรวจไม่พบ Declared FK ระหว่างสองตารางนี้ แม้ SQL จะ Join กันจริง
+
+transhipment_controls.id เป็น PK งานควบคุม ใช้ control_date ในตัวชี้วัดนี้ ความสัมพันธ์ notification_id ไป notifications.id เป็นคนละเส้นทางกับ pps_catch_items.port_call_id ห้ามรวมสองรหัสนี้เข้าด้วยกัน
+
+02.6  Authorization
+
+หน้า Statistics ใช้ require_login() โดยไม่ได้กำหนดเฉพาะ Liaison และ Query ที่ตรวจไม่กรองประเทศหรือ User ID เป็นหน้ารวมแบบอ่านอย่างเดียว การดูสถิติไม่ได้มอบสิทธิ์แก้ข้อมูล PPS หรือเปิดรายละเอียดงาน Inspector ที่อยู่ภายใต้ Guard อื่น
+
+02.7  Audit และ Notification
+
+ไม่พบ Audit หรือ Notification จากการเปิดสถิติ การเปลี่ยนค่ามาจากข้อมูลต้นทาง ไม่ใช่ปุ่มในหน้านี้ หากต้องขอแก้ตัวเลขต้องระบุข้อเท็จจริงของข้อมูลต้นทางใน Data Correction Request ไม่ใช่เปลี่ยนค่าการ์ด
+
+02.8  Validation และ Error Handling
+
+Query ใช้ Parameters ของช่วงเวลา Service จับข้อผิดพลาดแล้วบันทึก STATISTICS_SCALAR หรือ STATISTICS_ROWS และใช้ค่าเริ่มต้น หน้าจอมี Empty State เมื่อไม่พบข้อมูลเปรียบเทียบและแสดงกราฟเฉพาะชุดที่มีค่าบวก หาก Chart.js ไม่พร้อม โค้ดไม่สร้างกราฟ จึงควรแยกปัญหา Library จากปัญหาข้อมูล
+
+“ข้อมูล ณ วันที่” ใช้ DATE(MAX(eta_at)) ส่วน “ปรับปรุงล่าสุด” ใช้เวลาสูงสุดของ updated_at จาก pps_port_calls, pps_catch_items และ transhipment_controls สองค่านี้สื่อคนละเรื่อง ไม่ใช่เวลาที่ผู้ใช้เปิดหน้า
+
+02.9  ความสัมพันธ์กับ Module อื่น
+
+ข้อมูล PPS ถูกนำเข้าโดย Role ที่มีสิทธิ์ใน PPS Import ขณะที่ Liaison ใช้ PPS Vessel Mapping เพื่อเชื่อมข้อมูลเรือ การเปลี่ยน Mapping ไม่ได้เปลี่ยนสูตร Count Distinct ใน Statistics ให้ไปนับ Master ID โดยอัตโนมัติ Top 10 ใช้รายชื่อเด่นจากปีปัจจุบันก่อน หากไม่มีจึงใช้ปีก่อน ไม่ใช่การรวมทุกอันดับจากสองปีอย่างไม่จำกัด
+
+02.10  ตัวอย่างสถานการณ์
+
+เจ้าหน้าที่เตรียมสรุปการประสานงานประจำเดือน เปิดสถิติแล้วพบจำนวนเที่ยวเพิ่มแต่จำนวนเรือไม่ซ้ำคงเดิม จึงอธิบายได้ว่าอาจมีเรือเดิมเข้าหลายเที่ยว ไม่สรุปว่าเรือใหม่เพิ่มตามเที่ยว เมื่อปริมาณสัตว์น้ำแสดงเป็นตัน เจ้าหน้าที่ใช้หน่วยเดียวกันในเอกสารและระบุช่วง YTD แทนการเขียนว่าเป็นยอดทั้งปี
+
+
+03  ข้อมูลทะเบียนเรือ / นำเข้าข้อมูลเรือ
+========================================================================
+
+03.1  วัตถุประสงค์และขอบเขตจริง
+
+ฟังก์ชันนี้รับ Excel เพื่อสร้าง Snapshot ตรวจคุณภาพ จับคู่เรือและใบอนุญาต แล้วรวมเข้าข้อมูลหลักแบบอัตโนมัติ เป็นเส้นทางเพิ่มข้อมูลเรือที่ใช้งานอยู่ ไม่ใช่ฟอร์ม Add Vessel ทีละรายการ ชื่อเมนูทั่วไปไม่ได้แปลว่ารองรับทะเบียนทุกประเทศ: Process ปัจจุบันระบุ source_system = MYANMAR_REGISTRY, source_country_id = 2 และกำหนด flag_country ของ Snapshot เป็น MYANMAR จึงต้องใช้ตามชุดข้อมูลที่ระบบนี้รองรับ
+
+03.2  เตรียมไฟล์และใช้หน้าจอ
+
+เลือก ข้อมูลทะเบียนเรือ → นำเข้าข้อมูลเรือ เปิด public\vessel\import.php กด “ดาวน์โหลด Excel Template” เพื่อรับ vessel_import_template.xlsx จาก public\vessel\download_import_template.php กรอกแถวข้อมูลใต้ Header แล้วบันทึกเป็น .xlsx เลือกไฟล์ในช่องอัปโหลดและกด “อัปโหลด” หน้าแสดงชื่อไฟล์ที่เลือกและมีทางไปประวัติการนำเข้า
+
+Header ที่ Process ต้องพบคือ id, vessel_name, owner_name, license_no, flag_country, vessel_type, registry_id, length_m, width_m และ gross_tonnage_gt ระบบปรับ Header โดย Trim จัดช่องว่าง และแปลงเป็นตัวพิมพ์เล็กก่อนตรวจ ไม่จำเป็นต้องอ้างลำดับคอลัมน์ตายตัว แต่ต้องมีชื่อที่ตรวจพบครบ
+
+คอลัมน์ id ใน Excel เป็นรหัสจากต้นฉบับ เก็บใน raw_payload_json เป็น xlsx_id ไม่ใช่การกำหนด vessel_master.id โดยผู้ใช้เอง ชื่อเรือและทะเบียนช่วยจับคู่ ส่วนเลขใบอนุญาตเป็นข้อมูลบุตรของเรือ ขนาดเรือใช้หน่วยเมตรและ GT เป็นตันกรอส ควรเก็บเลขอ้างอิงที่มีศูนย์นำหน้าเป็นข้อความใน Excel เพื่อไม่ให้โปรแกรมต้นทางแปลงค่าก่อนอัปโหลด
+
+รับเฉพาะ .xlsx ไม่รับ .xls หรือ .csv แม้ไฟล์คำแปลเก่าจะมีคำว่า CSV อยู่ ต้องยึด Form และ Process ปัจจุบัน เมื่อสำเร็จระบบแสดงสรุปเพิ่มเรือ แก้เรือ เพิ่ม/อัปเดต License และจำนวน Conflict แล้วส่งไปหน้าประวัติการนำเข้า ไม่ต้องกด Merge อีกรอบ
+
+03.3  ลำดับ ETL และการจับคู่
+
+Process ตรวจ POST และ CSRF ตรวจสถานะไฟล์อัปโหลด คำนวณ SHA-256 แล้วตรวจไฟล์ซ้ำที่เคยสำเร็จหรือสำเร็จบางส่วน อ่าน XLSX ผ่าน SimpleXLSX ตรวจว่ามี Header และแถวข้อมูล จากนั้นเปิด Transaction สร้าง etl_import_batches และ vessel_snapshot ก่อนเรียก vessel_merge_batch_to_master()
+
+เมื่อต้องระบุเรือ ระบบค้น registry_id ที่ไม่ว่างก่อน หากพบหนึ่งรายการใน Scope MYANMAR จะใช้เรือนั้น หากซ้ำหลายรายการหรือพบเลขเดียวกันเฉพาะนอก Scope จะระบุ REGISTRY_CONFLICT และไม่เดาเลือกเรือ ถ้า registry_id ว่างจึงใช้ชื่อเรือตรงกัน หากชื่อซ้ำหลายรายการจะเป็น NAME_AMBIGUOUS หากมี registry_id แต่หาไม่พบ ไม่ใช่กรณีให้เปลี่ยนไปจับชื่อโดยอัตโนมัติอย่างไม่มีเงื่อนไข
+
+ข้อมูลที่ผ่าน Validation และยังไม่มี Master จะเพิ่มเรือใหม่ โดย vessel_type ว่างมี Default Carrier ในเส้นทางสร้าง ข้อมูลที่พบ Master แล้วใช้ค่าขาเข้าที่ไม่ว่างผสานกับค่าปัจจุบัน ค่า Blank ไม่ได้ล้างค่าของ Master การเปลี่ยนแปลงจริงทำให้ UPDATED ส่วนค่าคงเดิมเป็น MATCHED
+
+ใบอนุญาตค้นตาม vessel_id และ license_no ถ้าพบจะปรับข้อมูลการพบล่าสุด ถ้าไม่พบจึงสร้าง ถ้าเลขใบอนุญาตขัดแย้งกับ Master ของเรืออื่นจะรายงาน LICENSE_MASTER_CONFLICT ไม่ย้ายใบอนุญาตข้ามเรือให้เอง ในกรณีเรือใหม่หรือข้อมูลบางส่วนสำเร็จต้องอ่านทั้ง Vessel Action และ License Action เพราะความสำเร็จสองส่วนอาจต่างกัน
+
+03.4  สถานะและหน้าที่ของผู้ปฏิบัติงาน
+
+ระดับแถวมี OK, WARNING และ ERROR ส่วน Batch ใช้ PENDING ระหว่างประมวลผล แล้วสรุป SUCCESS เมื่อไม่มี Error หรือ PARTIAL เมื่อมี Error หลังรวมข้อมูล คำเตือน GT ว่างหรือไม่มากกว่าศูนย์ไม่จำเป็นต้องทำให้ Batch เป็น PARTIAL หากไม่มี Error อื่น
+
+หน้าประวัติรองรับสถานะ FAILED และ ABORTED ใน Schema ด้วย แต่ Process ที่ตรวจ Rollback เมื่อเกิด Exception ไม่ควรรับรองว่าความล้มเหลวทุกครั้งจะเหลือแถว Batch สถานะ FAILED เสมอ บางกรณีเหลือหลักฐานใน Audit/System Log และ Notification การไม่พบ Batch ใหม่จึงอาจเป็นการปฏิเสธก่อนสร้างหรือ Transaction ถูกย้อนกลับ
+
+หน้าที่ Liaison คืออ่านผล Warning/Error ตรวจต้นฉบับ แก้ไฟล์และนำเข้าไฟล์ที่เปลี่ยนจริง หรือประสานผู้มีสิทธิ์แก้ข้อมูล ไม่ควรนำเข้าไฟล์เดิมซ้ำเพื่อหวังให้ Conflict หายเอง และไม่ควรสรุปว่ารายการที่หายไปจากไฟล์ล่าสุดถูกลบหรือเปลี่ยนเป็น NOT_IN_LATEST_FILE อัตโนมัติ เพราะไม่พบกลไก Reconcile ทั้งชุดดังกล่าวในเส้นทางนี้
+
+03.5  System Architecture
+
+Form public\vessel\import.php ส่ง multipart/form-data ไป public\vessel\import\process.php ใช้ private\helpers\vessel_data.php สำหรับ Normalize/Validation/Diff ใช้ตัวอ่าน XLSX ที่มีอยู่ และ PDO Prepared Statements สำหรับ Batch, Snapshot, Master, Licenses และ DQF จากนั้น Redirect พร้อม Flash Message
+
+public\vessel\upload_registry.php เป็นทางเข้าเก่าที่ส่งต่อไปหน้า Import และปฏิเสธ action merge_master แบบเก่าด้วย HTTP 410 ไม่ใช่ Workflow ให้ Upload แล้วรอผู้ใช้กด Merge การนำเข้ารอบนี้ไม่ได้มี Worker Queue หรือหน้าติดตามงานเบื้องหลังที่ต้องสั่งเพิ่ม
+
+03.6  Database Architecture
+
+etl_import_batches.id เป็น PK ของชุดนำเข้า เก็บ source_system, data_type, source_file_name, source_file_hash, imported_by, เวลาเริ่ม/จบ สถานะ และตัวนับ total_rows, success_rows, warning_rows, error_rows โดย source_file_hash มี Unique Index ข้อมูลเดิมจึงมีผลต่อการป้องกันไฟล์ซ้ำ
+
+vessel_snapshot.id เป็น PK ต่อแถว batch_id มี Declared FK ไป etl_import_batches.id, vessel_id ไป vessel_master.id และ source_country_id ไป ref_countries.id เก็บ raw_payload_json, row_no, row_status, error_message, vessel_action, license_action และ conflict_type เพื่อแยกข้อมูลต้นทางออกจากผลรวมเข้า Master
+
+vessel_master.id เป็น PK เรือ ส่วน vessel_licenses.id เป็น PK ใบอนุญาตและ vessel_id เชื่อมเชิงตรรกะกับเรือ Metadata Local ไม่พบ Declared FK ของ vessel_licenses.vessel_id แม้ Application ตรวจความเป็นเจ้าของก่อนแก้ ใบอนุญาตใน Master ยังมีไว้เพื่อ Legacy Compatibility แต่ข้อมูลหลายใบใช้ vessel_licenses เป็นหลัก
+
+vessel_dqf_flag.id เป็น PK ธงคุณภาพ มี FK ไปเรือและ Version ตาม Schema ใช้ dqf_code, severity, evidence_json และ is_active Process นี้มีการจัดทำ DQF ของรายการ Warning/Error ที่ผูกเรือได้ การมีตาราง vessel_version_log ไม่ได้ยืนยันว่าการ Import ทุกแถวสร้าง Version ใหม่ เพราะไม่พบการ Insert Version ใน Process ที่ตรวจ
+
+03.7  Authorization, Audit และ Notification
+
+หน้า Import และ Process อนุญาต superuser, admin, liaison, neighboring ฝั่ง Server ไม่พบการเปลี่ยน Pipeline ตาม country_id ของผู้ Upload ดังนั้นการอนุญาต Role ไม่ได้แปลว่ารับข้อมูลทุกประเทศ การดาวน์โหลด Template ก็ตรวจ Login/Role และตอบ 404 หากไฟล์ไม่มีหรืออ่านไม่ได้
+
+Audit ที่เกี่ยวข้องคือ VESSEL_IMPORT_REJECTED เมื่อถูกปฏิเสธ, VESSEL_MERGE สำหรับผลรวม และ VESSEL_IMPORT หลังสำเร็จ ส่วน Notification ใช้ VESSEL_IMPORT_REJECTED, VESSEL_IMPORT_COMPLETED และ VESSEL_IMPORT_FAILED ตามจุดที่เรียก ไม่ใช่ชื่อ Event เดียวกับ Audit ทุกกรณี
+
+นโยบาย Local ที่อ่านมี Event ทั้งสาม Active และเปิด Web ส่งถึงสมาชิก Active ใน Role admin, liaison, neighboring และ superuser โดยไม่ตัด Actor ออก จึงอาจได้รับแจ้งเรื่อง Import ของผู้อื่นด้วย ผู้รับไม่ได้จำกัดเฉพาะเจ้าของไฟล์ ผลจริงบน Environment อื่นขึ้นกับ Event Matrix ของที่นั้น
+
+03.8  Validation และ Error Handling
+
+Service ตรวจความยาวข้อความ เช่น ชื่อเรือ/เจ้าของไม่เกิน 255 ตัวอักษร ประเภทเรือ/ประเทศ 50 และ registry_id 100 ตัวเลขรับทศนิยมไม่เกินสองตำแหน่งและขนาดสัมบูรณ์ไม่เกิน 99,999,999.99 ความยาวและความกว้างต้องมากกว่าศูนย์เมื่อระบุ และความยาวต้องไม่น้อยกว่าความกว้าง การ Import ต้องมีมิติเรือที่จำเป็นในค่าที่ผสานแล้ว
+
+GT ว่างหรือไม่เป็นบวกถูกจัดเป็นข้อเตือนใน Pipeline ไม่ควรอธิบายว่าระบบบังคับ GT เป็นบวกเหมือน length_m ทุกช่อง ชื่อเรือว่าง ข้อมูลตัวเลขผิดรูปแบบ ขนาดไม่สัมพันธ์กัน และความกำกวมต้องอ่าน error_message ที่แถว Snapshot
+
+เมื่อไฟล์ซ้ำระบบแจ้ง “ไฟล์นี้เคยถูกนำเข้าแล้ว” พร้อมทางไป Batch เดิม การเปลี่ยนชื่อไฟล์แต่เนื้อหาเหมือนเดิมไม่ทำให้ SHA-256 เปลี่ยน ข้อผิดพลาด Unexpected ใช้ Rollback และ error_log() รวมถึงข้อความ VESSEL_IMPORT_ERROR ไม่ควรทดลองซ้ำหลายครั้งโดยไม่ตรวจผล Batch และ Log ก่อน
+
+ขนาดไฟล์ Excel ไม่ได้กำหนด 10 MB ตามกฎหลักฐาน Data Correction ใน Process นี้ ข้อจำกัดอัปโหลด Excel จริงขึ้นกับ PHP/เว็บเซิร์ฟเวอร์และทรัพยากรอ่าน XLSX ซึ่งยังไม่ยืนยันค่าบน Production
+
+03.9  ความสัมพันธ์กับ Module อื่น
+
+เรือที่รวมสำเร็จจะปรากฏใน Vessel Master ใช้ประกอบ PPS Mapping และ Compliance โดย Module เหล่านี้อ้าง Primary Key เรือ ไม่ใช่ xlsx_id การ Import ไม่ได้สร้าง Compliance Record หรือ Data Correction Request ให้อัตโนมัติ และไม่ควรถือว่า locked_by_th ใน Schema ป้องกันทุกฟิลด์จาก Import เพราะไม่พบเงื่อนไขดังกล่าวในเส้นทางรวมที่ตรวจ
+
+03.10  ตัวอย่างสถานการณ์
+
+เจ้าหน้าที่ได้รับทะเบียนฉบับปรับปรุง ดาวน์โหลด Template และตรวจ Header ก่อนนำเข้า ผลแสดง PARTIAL จึงเปิด Batch พบหนึ่งแถว NAME_AMBIGUOUS และอีกแถว GT Warning เจ้าหน้าที่แยกสองปัญหา: ชื่อกำกวมต้องหาทะเบียนยืนยัน ส่วน GT ต้องสอบถามต้นทาง ไม่สรุปว่าเรือทุกลำล้มเหลว หลังแก้ต้นฉบับเป็นไฟล์ใหม่จึงนำเข้าอีกครั้งและตรวจ Snapshot ของ Batch ใหม่เทียบกับเดิม
+
+
+04  ข้อมูลทะเบียนเรือ / ประวัติการนำเข้า
+========================================================================
+
+04.1  วัตถุประสงค์
+
+ประวัติการนำเข้าช่วยติดตามว่าไฟล์ใดถูกประมวลผลเมื่อใด ได้ผลเท่าใด และแต่ละแถวถูกจัดการอย่างไร เป็นหลักฐานเชิง ETL ไม่ใช่ Audit Trail ของทุกการแก้ไขเรือ และไม่ใช่ที่ลบหรือ Undo Batch ย้อนกลับ
+
+04.2  รายการ Batch
+
+เลือก ประวัติการนำเข้า เปิด public\vessel\batches\index.php ตารางแสดงรหัส Batch แหล่งข้อมูล ประเภทข้อมูล ปีข้อมูล ชื่อไฟล์ สถานะ จำนวนแถวทั้งหมด สำเร็จ/OK คำเตือน ผิดพลาด หมายเหตุสรุป เวลาเริ่มและเวลาจบ พร้อม Actions ดูรายละเอียด ตารางเริ่ม 10 แถว มี Search เรียงลำดับและจำนวนแถว 10/25/50/100 ตาม DataTables แบบ Client-side
+
+Batch ID ยังแสดงเพื่อใช้ติดตามงาน ไม่ใช่ Internal ID ที่ต้องซ่อนทั้งหมด ข้อมูล Query มาจาก etl_import_batches ทั้งตารางโดยไม่ได้กรองเฉพาะของผู้ใช้ เฉพาะ MYANMAR_REGISTRY หรือ data_type = VESSEL_REGISTRY ในหน้า List ดังนั้นอ่าน Source/Data Type ประกอบ ไม่ควรเรียกทุกแถวว่าการ Import ของตนเอง
+
+04.3  รายละเอียดและลำดับตรวจสอบ
+
+กดรูปตาเปิด public\vessel\batches\view.php?id=... เริ่มอ่าน Metadata ได้แก่ Batch ID แหล่งข้อมูล ประเภทข้อมูล ปี ชื่อไฟล์ ลายนิ้วมือไฟล์ สถานะ ผู้นำเข้า วันที่นำเข้า เวลาเริ่ม/จบ และหมายเหตุ จากนั้นดูสรุปจำนวนและตารางคำเตือน ข้อผิดพลาด และ Snapshot ทั้งหมด
+
+ตาราง Warning/Error แสดงเลขแถว resolved_vessel_id, vessel_action, license_action, conflict_type, license_no, vessel_name และ error_message ส่วน Snapshot ทั้งหมดเพิ่มสถานะแถว ชื่อเจ้าของ ประเภทเรือ ประเทศ ทะเบียน มิติ และ GT เพื่อเทียบกับต้นฉบับ ตารางรายละเอียดเหล่านี้เป็นตาราง HTML ไม่ใช่หน้าจอแก้แถว Excel ใน Browser
+
+ใช้ปุ่มกลับรายการหรือไปนำเข้าใหม่ตามหน้าจอ เมื่อพบข้อผิดพลาดให้แก้ต้นฉบับหรือประสานผู้รับผิดชอบ ไม่พบปุ่ม Retry เฉพาะแถว ลบ Batch อนุมัติ Batch หรือ Download ต้นฉบับจากหน้ารายละเอียดนี้ การแสดงชื่อและ Hash ไม่ได้หมายความว่ามีไฟล์ต้นฉบับให้ดาวน์โหลดเสมอ
+
+04.4  Workflow และสถานะ
+
+PENDING คือรอ/กำลังประมวลผล SUCCESS คือสำเร็จ PARTIAL คือสำเร็จบางส่วน FAILED คือไม่สำเร็จ และ ABORTED คือยกเลิก ตามคำแปลที่หน้าใช้ สถานะ Batch แยกจาก row_status ของ Snapshot และจาก data_status ของเรือ ห้ามใช้คำว่า WARNING ของแถวแทนสถานะทั้ง Batch
+
+Vessel Action เช่น INSERTED, UPDATED, MATCHED, CONFLICT, ERROR หรือ SKIPPED สื่อผลต่อข้อมูลเรือ ส่วน License Action เช่น INSERTED, EXISTING_UPDATED, NOT_PROCESSED หรือ NO_LICENSE สื่ออีกองค์ประกอบ ต้องอ่านคู่กัน โดยเฉพาะกรณีมีเรือแล้วแต่ใบอนุญาตไม่สามารถรวมได้
+
+04.5  System Architecture
+
+List Query Batch พร้อม LEFT JOIN users เพื่อข้อมูลผู้นำเข้า แล้วแสดงผ่าน DataTables รายละเอียดตรวจ id อ่าน Batch และ vessel_snapshot ที่ batch_id ตรงกัน เรียง row_no และแยกชุด Warning/Error ให้ HTML ไม่พบ Service Queue หรือการ Poll สถานะในหน้านี้
+
+ทางเข้าเก่า public\vessel\batch_history.php Redirect มารายการ ส่วน snapshot.php?batch_id=..., warnings.php?batch_id=... และ errors.php?batch_id=... ส่งต่อไปหน้ารายละเอียด Anchor #snapshot, #warnings และ #errors ไม่ใช่ Module จัดเก็บข้อมูลอีกชุด
+
+04.6  Database Architecture และสิทธิ์
+
+PK หลักคือ etl_import_batches.id และ vessel_snapshot.id โดย snapshot.batch_id มี FK ไป Batch ส่วน imported_by Join กับ users.id ในการแสดงผล ผู้ที่เป็น superuser, admin, liaison และ neighboring เข้ารายการ/รายละเอียดได้ ไม่มีเงื่อนไขจำกัดเฉพาะ Batch ของตนในเส้นทางที่ตรวจ
+
+ฟิลด์ Hash ของ Batch ใช้ระบุตัวไฟล์ ไม่ใช่ Hash ของไฟล์แนบคำขอ และ resolved_vessel_id ที่แสดงอาศัยความเชื่อมโยงของ Snapshot ไป Master ไม่ใช่เลขแถวใน Excel
+
+04.7  Audit และ Notification
+
+การเปิด List หรือ View ไม่พบ Event Audit/Notification เพิ่มเอง หลักฐาน Import เกิดจาก Process ในบท 03 การรับ Bell ว่ามี Batch ใหม่ไม่ได้เปลี่ยนสิทธิ์หรือสร้างสำเนา Batch ให้ผู้รับแต่ละคน
+
+04.8  Validation และข้อผิดพลาด
+
+Batch ID ที่ไม่ถูกต้องหรือไม่พบจะมีข้อความและกลับรายการตามเส้นทางของหน้า ข้อมูลในตารางผ่าน h() เพื่อแสดงข้อความ ไม่ควรคัดข้อความ error_message ไปใช้เป็นคำสั่ง SQL หากโหลดข้อมูลไม่สำเร็จควรส่ง Batch ID ชื่อไฟล์ และเวลาที่เกิดปัญหาให้ผู้ดูแล โดยไม่ส่ง Credentials หรือข้อมูลหลักฐานที่ไม่จำเป็น
+
+04.9  ความสัมพันธ์กับ Module อื่น
+
+Batch คือจุดตรวจย้อนจาก Vessel Master ที่มี first_seen_batch_id/last_seen_batch_id และจากหน้าสถิติคุณภาพ แต่การแก้เรือด้วยมือภายหลังอาจทำให้ข้อมูลปัจจุบันต่างจาก Snapshot เดิมได้ นี่เป็นธรรมชาติของข้อมูลหลักเทียบข้อมูล ณ วันที่นำเข้า ไม่ใช่เหตุให้แก้ Snapshot ทิ้ง
+
+04.10  ตัวอย่างสถานการณ์
+
+หน่วยงานสอบถามเหตุใดเลขใบอนุญาตยังไม่แสดง เจ้าหน้าที่ค้นชื่อไฟล์ในประวัติ เปิด Batch แล้วพบ Vessel Action MATCHED แต่ License Action NOT_PROCESSED พร้อม Conflict จึงอธิบายได้ว่าตัวเรือจับคู่แล้วแต่ใบอนุญาตยังมีปัญหา ส่งเลข Batch และเลขแถวให้ผู้เกี่ยวข้องตรวจ แทนการนำเข้าซ้ำทั้งไฟล์โดยไม่มีการวิเคราะห์
+
+
+05  ข้อมูลทะเบียนเรือ / ข้อมูลเรือหลัก
+========================================================================
+
+05.1  วัตถุประสงค์
+
+Vessel Master เป็นจุดรวมข้อมูลอ้างอิงเรือที่หลาย Module ใช้ร่วมกัน แยกเรือออกจากหลายใบอนุญาตและข้อมูล Import แต่ละรอบ Liaison ใช้ค้น ตรวจรายละเอียด แก้ข้อมูลที่ได้รับอนุญาต ควบคุม Active ของใบอนุญาต และจัดการเอกสารประกอบเมื่อ Feature เปิดใช้งาน
+
+05.2  รายการเรือและการค้นหา
+
+เปิด public\vessel\vessel_master.php จากเมนูข้อมูลเรือหลัก ตารางดึงเรือที่ deleted_at IS NULL เรียง ID ล่าสุดก่อน มี Actions ซ้ายสุดและเริ่ม 10 แถว เลือก 10/25/50/100 ค้นหาและกด Header เรียงข้อมูลได้ตาม DataTables คอลัมน์ประกอบด้วยข้อมูลใบอนุญาต ชื่อเรือ เจ้าของ ประเภท เลขทะเบียน ความยาว ความกว้าง GT สถานะ วันที่พบล่าสุด และวันที่ปรับปรุง ไม่ได้มีคอลัมน์ประเทศ/ธงในตารางรายการนี้ แม้ Query และหน้ารายละเอียดจะมีข้อมูลประเทศประกอบ
+
+เลขใบอนุญาตในรายการใช้ใบที่ Active จาก vessel_licenses ถ้ามีข้อมูลบุตรอยู่แต่ถูกปิด Active ทั้งหมด ไม่ใช่เหตุให้แสดงค่าจาก Master กลับมาโดยอัตโนมัติ Fallback ไป Master ใช้กรณีไม่มีข้อมูลใบอนุญาตบุตร จึงอาจเห็นขีดหรือไม่มีใบ Active แม้เรือยังอยู่
+
+Liaison มีปุ่มดูและแก้ไข แต่ไม่มีสิทธิ์ลบแบบ Admin/Superuser ไม่มีฟอร์มเพิ่มเรือด้วยมือสำหรับ Liaison การเพิ่มใช้ Import XLSX ไม่ใช่การเปิด add.php โดยตรง
+
+05.3  หน้ารายละเอียดเรือ
+
+กดดูเพื่อเปิด public\vessel\view.php?id=... อ่านข้อมูลประจำเรือ เช่น ชื่อเรือ เลขทะเบียน ใบอนุญาต IMO, Call Sign เจ้าของ ประเภท ธง/ประเทศ ขนาดความยาว/ความกว้าง GT และ L/B Ratio รวมถึงแหล่งข้อมูล สถานะ Batch ที่พบครั้งแรก/ล่าสุด และเวลา ระบบใช้ Primary Key ใน URL เพื่อโหลดเรือที่ยังไม่ถูก Soft Delete
+
+ส่วนใบอนุญาตแสดงหลายรายการพร้อม Active/Inactive Liaison สามารถกดปุ่มเปลี่ยนสถานะของแต่ละใบและยืนยันการกระทำได้ การปิดใบหนึ่งไม่ใช่การลบตัวเรือ ไม่เปลี่ยนเลขใบ และไม่ยกเลิกใบอื่น
+
+ส่วน Compliance Summary แสดงยอด ACTIVE แยกกลุ่ม ประวัติล่าสุด และค่าปรับแยกตามสกุลเงิน ไม่ควรนำยอดคนละ Currency มารวมเอง ประวัติย่อยเลือก ACTIVE, CANCELLED หรือ ALL และแบ่งหน้า 10 รายการ สำหรับ Liaison ค่า ALL ในส่วนย่อยนี้ตัด DELETED ออก ปุ่มดูนำไป Compliance View แต่ไม่มีปุ่มเพิ่ม Compliance สำหรับ Liaison
+
+05.4  แก้ข้อมูลเรือทีละขั้น
+
+กลับรายการแล้วเลือกแก้ เปิด public\vessel\edit.php ตรวจชื่อเรือ ทะเบียน และใบอนุญาตซึ่งเป็นข้อมูลอ้างอิงก่อนแก้ Liaison แก้ได้เฉพาะ owner_name, vessel_type, length_m, width_m และ gross_tonnage_gt ส่วน vessel_name และ registry_id เป็น Read-only, flag_country เป็น Read-only, รายการใบอนุญาตแสดงอย่างเดียว และ data_status ถูก Disable
+
+กรอกค่าที่ถูกต้องแล้วกดบันทึก Server เลือกเฉพาะฟิลด์ที่ Role นี้แก้ได้ ไม่ใช่อาศัย readonly ใน Browser อย่างเดียว หากกดยกเลิกกลับรายการโดยไม่ส่งบันทึก การส่งค่าว่างในฟิลด์ที่ผสานแบบนี้ไม่ใช่วิธีล้างค่าเดิม เพราะ Helper เก็บค่าปัจจุบันเมื่อขาเข้าว่าง ถ้าต้องล้างค่าต้องประสานผู้ดูแล ไม่ควรอ้างว่าบันทึก Blank จะลบข้อมูลได้
+
+ค่าความยาว/กว้างต้องมีรูปแบบตัวเลขตามกฎและสัมพันธ์กัน กรอกหน่วยเมตร ไม่ใส่หน่วยหรือคอมมาในข้อความ หากต้องแก้ชื่อเรือ ทะเบียน หรือประเทศที่ Liaison แก้ไม่ได้ ใช้ Data Correction Request พร้อมหลักฐานและส่งถึง Role ที่เกี่ยวข้อง แทนพยายามข้ามข้อจำกัดของ Form
+
+05.5  เอกสารเรือและเอกสารใบอนุญาต
+
+เมื่อ Feature เอกสารเรือเปิดใช้งาน หน้า View มีหมวด VESSEL_REGISTRATION สำหรับเอกสารทะเบียน และ FISHING_LICENSE แยกแต่ละ license_id ชื่อไฟล์ ผู้ Upload เวลา ขนาด คำอธิบาย และ Active/Inactive แสดงในกลุ่มที่ถูกต้อง มี Preview เปิด Tab ใหม่และ Download ผ่าน Endpoint ที่ตรวจสิทธิ์
+
+Liaison เลือก PDF/JPG/JPEG/PNG ได้หลายไฟล์ในช่องของกลุ่มนั้น ใส่คำอธิบายไม่เกิน 255 ตัวอักษรแล้ว Upload ขนาดไม่เกิน 10 × 1,024 × 1,024 ไบต์ต่อไฟล์ ต้องเลือกกลุ่มให้ถูก: เอกสารใบอนุญาตต้องผูกใบที่เป็นของเรือลำนั้น ไม่ใช่แนบเข้าหมวดทะเบียนแล้วคาดหวังให้ย้ายให้อัตโนมัติ
+
+Liaison ปิด/เปิด Active ของเอกสารที่ตน Upload เท่านั้น ส่วน Admin/Superuser ทำได้ทุกผู้ Upload ภายใต้ Policy นี้ การ Deactivate ไม่ใช่ลบไฟล์ถาวร และเอกสาร Inactive ยังมี Preview/Download ในเส้นทางอ่านที่ตรวจ หาก Upload เนื้อหาเดิมในกลุ่มเดียวกัน ระบบตรวจ SHA-256 แล้วแจ้งไฟล์ซ้ำแทนสร้างใหม่ ถ้าไฟล์เดิม Inactive ต้องใช้ Reactivate เมื่อมีสิทธิ์ ไม่ได้เปิดกลับเพราะ Upload ซ้ำโดยอัตโนมัติ
+
+ระบบเอกสารเรือนี้ไม่ใช่ Data Correction Attachment Service และ UI ไม่ได้ใช้ Grid/รายการเลือกสะสมเดียวกับคำขอแก้ไขข้อมูล Configuration ใน private\config\vessel_attachments.php กำหนดเปิดเฉพาะ APP_ENV = development ร่วมกับ Flag ของ Feature จึงยังไม่ยืนยันว่าจะมีหมวดนี้บน Production ห้ามเปลี่ยน Environment เพื่อทำให้หน้าจอปรากฏตามคู่มือ
+
+05.6  Workflow และ System Architecture
+
+รายการ PHP Query Master/ใบอนุญาตแล้วใช้ Client-side DataTables รายละเอียด Query Master, Licenses และ Compliance ส่วนแก้ไข POST กลับ edit.php ซึ่งเรียก vessel_data_manual_values(), vessel_data_validation() และ vessel_data_changes() จาก private\helpers\vessel_data.php แล้วล็อกแถวใน Transaction ก่อน Update
+
+เปลี่ยน Active ของใบอนุญาตส่ง POST ไป public\vessel\license_status.php โดยตรวจ parent vessel_id กับ child license_id จริง เอกสารใช้ public\vessel\attachments\upload.php, download.php, deactivate.php และ reactivate.php ผ่าน private\classes\VesselAttachmentService.php พร้อม private\shared\vessel_attachments.php เป็น UI ร่วม
+
+สถานะ data_status มี ACTIVE, RETIRED และ NOT_IN_LATEST_FILE และต่างจาก is_active ของเรือ/ใบอนุญาต/เอกสาร การเปลี่ยน License Active ไม่ได้เปลี่ยน data_status ของเรือโดยตรง ฟิลด์ L/B Ratio เป็น Stored Generated Column ในฐานข้อมูล ไม่ใช่ช่องให้ Liaison พิมพ์ค่าแยกจากความยาวและความกว้าง
+
+05.7  Database Architecture
+
+vessel_master.id เป็น PK และ license_no ใน Master มี Unique Index ขณะที่ registry_id ไม่ควรถูกถือว่า Unique เสมอ เพราะ Process รองรับ Registry Conflict มี FK ของ flag_state_id, owner_country_id ไป ref_countries.id, first_seen_batch_id และ last_seen_batch_id ไป etl_import_batches.id และ current_version_id ไป vessel_version_log.id ตาม Metadata ที่ตรวจ
+
+vessel_licenses.id เป็น PK ใช้ vessel_id เชื่อมเรือ และ license_no, is_active, first_seen_batch_id, last_seen_batch_id เป็นข้อมูลสำคัญ Application ตรวจคู่ parent-child แต่ Metadata Local ไม่พบ Declared FK ในตารางใบอนุญาตนี้
+
+vessel_attachments.id เป็น PK มี Declared FK ของ vessel_id ไป vessel_master.id, license_id ไป vessel_licenses.id และ uploaded_by/deactivated_by ไป users.id เก็บ document_type, original_file_name, stored_file_name แบบสุ่มที่ Unique, mime_type, file_size, sha256, description และ Active Metadata ไม่จัดเก็บเนื้อไฟล์เป็น BLOB
+
+vessel_remark และ vessel_version_log มีอยู่จริง แต่การมีตารางไม่ได้แปลว่าหน้า View นี้มีปุ่มเพิ่มหมายเหตุหรือ Version History ให้ Liaison เสมอ ไม่พบ Workflow จัดการสองส่วนดังกล่าวในหน้าที่ตรวจ จึงไม่อธิบายเป็นฟังก์ชันที่ใช้งานได้โดยไม่มีหลักฐาน
+
+05.8  Authorization, Audit และ Notification
+
+Master List อนุญาต superuser, admin, inspector, liaison และ neighboring หน้า View อนุญาตครบเจ็ด Role แต่สิทธิ์ย่อยยังแยกกัน Edit ให้ Liaison เพียงห้าฟิลด์ การเปลี่ยนใบอนุญาตอนุญาต superuser/admin/liaison และไม่มีเงื่อนไขเจ้าของ Import หรือประเทศใน Query หลักที่ตรวจ
+
+Edit เมื่อข้อมูลเปลี่ยนจริงบันทึก VESSEL_UPDATE พร้อม Diff ถ้า Audit ไม่สำเร็จจะ Rollback เปลี่ยน Active ใบอนุญาตก็ใช้ VESSEL_UPDATE แต่ target_table = vessel_licenses และบันทึกค่าเดิม/ใหม่ เอกสารใช้ VESSEL_ATTACHMENT_UPLOAD, VESSEL_ATTACHMENT_DEACTIVATE และ VESSEL_ATTACHMENT_REACTIVATE ใน Transaction ของ Service
+
+ไม่พบ NotificationService::dispatch() ในเส้นทางแก้ Master เปลี่ยน License Active หรือ Service เอกสารเรือเหล่านี้ จึงไม่ควรแจ้งผู้ใช้ว่าจะมี Bell ทุกครั้งที่แก้เรือ และไม่พบการ Insert vessel_version_log ใน Manual Edit ที่ตรวจ แม้ Audit จะบันทึกการเปลี่ยนแล้วก็ตาม
+
+05.9  Validation, Error Handling และความสัมพันธ์
+
+License Status Endpoint ต้องเป็น POST มี CSRF ID เป็นจำนวนเต็มบวก และ is_active เป็นสตริง 0 หรือ 1 การส่งผิดตอบ 405/403/422 ตามชนิดปัญหา ตรวจใบเป็นของเรือจริง หากไม่พบตอบ 404 ส่วน Exception ย้อน Transaction และตอบข้อผิดพลาด
+
+VesselAttachmentService ตรวจ Role, ความเป็น parent-child, Upload จริง, MIME จากเนื้อหา, นามสกุล, Image Header/PDF Magic, ขนาดและ Hash เก็บนอก Repository/Document Root ด้วยชื่อสุ่ม และตรวจ Path/Integrity ก่อนส่งอ่าน Upload ใหม่ถูกเก็บพร้อม Metadata/Audit แบบ Transaction มีการ Cleanup ไฟล์ใหม่เมื่อ Rollback ที่ยืนยันผลได้
+
+เอกสารผิดประเภทหรือ Parent ไม่ตรงถูกปฏิเสธ ไม่ใช้ชื่อไฟล์เป็นสิทธิ์เข้าถึง และไม่ใช่ระบบสแกนไวรัสที่ยืนยันได้จากโค้ด หากไม่พร้อมจะแสดงข้อความไม่พร้อมใช้งานหรือ HTTP Error เรือหลักถูกใช้โดย PPS Mapping, Compliance และใบแจ้งธุรกิจ จึงต้องตรวจตัวตนก่อนแก้ข้อมูลเสมอ
+
+05.10  ตัวอย่างสถานการณ์
+
+เจ้าหน้าที่ค้นเรือจากทะเบียนและตรวจใบอนุญาตสองใบ พบชื่อเจ้าของเปลี่ยนจึงแก้ owner_name โดยไม่เปลี่ยนทะเบียน แล้วเปิดรายละเอียดเพื่อปิด Active ใบเก่าหลังตรวจเอกสาร หาก Feature เอกสารเรือพร้อมจึงแนบ PDF เข้าใบที่ถูกต้อง ไม่แนบเป็นหลักฐานคำขอโดยคิดว่าจะกลายเป็นเอกสารเรือเอง กรณีชื่อเรือต้องแก้ซึ่งเกินสิทธิ์ จะสร้างคำขอถึงผู้รับที่เกี่ยวข้องและรอผลแยกต่างหาก
+
+
+06  ข้อมูลทะเบียนเรือ / สถิติ / คุณภาพข้อมูล
+========================================================================
+
+06.1  วัตถุประสงค์
+
+หน้าสถิติทะเบียนเรือช่วยตรวจสุขภาพข้อมูลจาก Import และตัวชี้วัด DQF ไม่ใช่สถิติการเข้าท่าแบบ YTD และไม่ใช่ผลประเมินความผิดหรือความเสี่ยง IUU ของเรือแต่ละลำ
+
+06.2  หน้าจอและวิธีใช้
+
+เลือก “สถิติ / คุณภาพข้อมูล” เปิด public\vessel\statistics\index.php อ่านภาพรวมจำนวน Vessel Master, Snapshot, Batch และข้อมูล Batch ล่าสุด ต่อด้วยจำนวน License ที่ Active, Registry Conflict, Name Ambiguous, GT ว่างหรือไม่ถูกต้อง และ DQF ที่ยัง Active แยกระดับ INFO/WARN/HIGH มีปุ่มไปนำเข้า แต่ไม่พบตัวกรองช่วงเวลา ปุ่มแก้ธง หรือปุ่มสั่งคำนวณใหม่ในหน้านี้
+
+06.3  กระบวนงานและนิยามจำนวน
+
+จำนวน Master นับทุกแถวใน vessel_master โดยไม่กรอง deleted_at ต่างจากหน้ารายการและ Dashboard จำนวน Snapshot นับประวัติทุก Batch ไม่ใช่จำนวนเรือไม่ซ้ำ และจำนวน Batch อ่านทั้ง etl_import_batches ไม่ได้กรองเฉพาะชนิดทะเบียนใน Query ของหน้านี้
+
+Registry Conflict และ Name Ambiguous นับจาก Snapshot ทุกแถวตาม conflict_type ไม่ใช่เฉพาะรายการที่ยังเปิดอยู่ ส่วน GT ว่างหรือไม่ถูกต้องนับ Snapshot ที่ NULL หรือไม่มากกว่าศูนย์ DQF Active อ่าน vessel_dqf_flag.is_active = 1 จึงมี Scope ต่างจากยอด Conflict ประวัติ ไม่ควรเปรียบเทียบแล้วบังคับให้ยอดต้องเท่ากัน
+
+06.4  System Architecture
+
+หน้า PHP ตรวจสิทธิ์แล้ว Query ผ่าน PDO โดยตรง เก็บผลเป็นชุด Overview, Quality และ DQF Summary ก่อนสร้าง HTML ไม่มี API สำหรับปรับตัวชี้วัดโดย Liaison การ Refresh หน้าอ่านค่าปัจจุบันจากตาราง ไม่ใช่การรัน Import ซ้ำ
+
+06.5  Database Architecture
+
+ใช้ PK vessel_master.id, vessel_snapshot.id, vessel_licenses.id, etl_import_batches.id และ vessel_dqf_flag.id ฟิลด์ที่ส่งผลตรงคือ conflict_type, gross_tonnage_gt, is_active และ severity ของ DQF ระดับ DQF ใน Schema เป็น INFO/WARN/HIGH ไม่ใช่ชุดระดับ Severity ของ Compliance หรือ Risk Status ของใบแจ้ง
+
+06.6  Authorization
+
+อนุญาต superuser, admin, liaison และ neighboring ไม่มี Filter เจ้าของ Import หรือประเทศใน Query ตัวชี้วัดที่ตรวจ การอ่านได้ไม่ได้ทำให้ Liaison ปิด DQF ด้วยมือจากหน้านี้ได้
+
+06.7  Audit และ Notification
+
+ไม่พบการสร้าง Audit/Notification เมื่อเปิดสถิติคุณภาพ เหตุการณ์นำเข้าอยู่ที่ Import Process การเห็น DQF Count ไม่ได้แปลว่ามี System Notification หนึ่งรายการต่อธง
+
+06.8  Validation และ Error Handling
+
+มี try/catch และ load_error พร้อมข้อความ “ไม่สามารถโหลดสถิติข้อมูลทะเบียนเรือได้” และ error_log() หากโหลดไม่สำเร็จต้องอ่าน Alert ไม่ใช้ค่าเริ่มต้นศูนย์เป็นหลักฐานข้อมูลว่าง Batch ล่าสุดอิง ORDER BY id DESC ไม่ใช่เลือกตามปีข้อมูลที่มากที่สุด
+
+06.9  ความสัมพันธ์กับ Module อื่น
+
+ใช้ชี้จุดที่ควรกลับไปเปิด Batch และ Snapshot ตรวจรายละเอียด หากพบปัญหาไม่สามารถแก้ได้จากต้นฉบับหรือสิทธิ์ตน ใช้คำขอแก้ไขข้อมูล การเปลี่ยนสถานะคำขอเป็น RESOLVED ไม่ได้ล้าง Snapshot Conflict ในสถิติประวัติเอง
+
+06.10  ตัวอย่างสถานการณ์
+
+หลัง Import เจ้าหน้าที่เห็น Name Ambiguous เพิ่ม จึงเปิดประวัติ Batch ล่าสุดเพื่อดูแถวที่กำกวมและทะเบียนต้นฉบับ เมื่อแก้ไขผ่าน Batch ใหม่เรียบร้อย ยอด Conflict ประวัติอาจยังอยู่เพราะนับ Snapshot เก่า เจ้าหน้าที่อธิบายว่าเป็นตัวชี้วัดเชิงประวัติ ไม่รายงานว่าการแก้ไขล้มเหลวเพียงเพราะยอดยังไม่ลด
+
+
+07  ข้อมูล PPS / PPS Vessel Mapping
+========================================================================
+
+07.1  วัตถุประสงค์
+
+PPS Vessel Mapping เชื่อมชื่อ/ทะเบียนเรือในข้อมูล Port State Measures กับตัวเรืออ้างอิงใน Vessel Master ช่วยลดปัญหาชื่อไม่ตรงและตัวตนกำกวม หน้าที่ Liaison คือทบทวนความถูกต้องของการเชื่อม ไม่ใช่นำเข้า PPS หรือแก้ข้อมูลเที่ยวเข้าท่าต้นฉบับ
+
+07.2  รายการ Summary และตัวกรอง
+
+เลือก ข้อมูล PPS → PPS Vessel Mapping เปิด public\pps_vessel_mapping\index.php การ์ดสรุปมีจำนวนทั้งหมด จับคู่แล้ว ยังไม่จับคู่ กำกวม และยืนยันแล้ว ตารางแสดงลำดับ ชื่อ/ทะเบียนจาก PPS ชื่อ/ทะเบียน/ใบอนุญาต Master วิธีจับคู่ คะแนนความเชื่อมั่น สถานะ ผู้ยืนยัน วันที่ยืนยัน วันที่แก้ไข และ Actions
+
+ค้นด้วยชื่อเรือต้นทาง เลขทะเบียน PPS หรือชื่อ Master เลือกสถานะ ALL, VERIFIED, MAPPED, UNMATCHED หรือ AMBIGUOUS และวิธีจับคู่ ALL, REGISTRATION_EXACT, NAME_EXACT, AMBIGUOUS, UNMATCHED หรือ MANUAL แล้วใช้ปุ่มค้นหา/ล้างตัวกรอง รายการแบ่งหน้าโดย Server 25 รายการ เรียงกลุ่มยืนยันแล้วก่อนและตามเวลาแก้ไข/รหัส ไม่ใช่ DataTables ที่คลิก Header สลับ Sort ได้ทุกช่อง
+
+การ์ด Summary เป็นยอดรวมของ Module ไม่ได้ลดตาม Filter และคำว่า MAPPED ใน Filter หมายถึงผูก vessel_id แล้วแต่ยังไม่มี verified_at ขณะที่ยอดการ์ดจับคู่แล้วนับรายการที่มี vessel_id รวมที่ยืนยันแล้วด้วย ยอดเหล่านี้จึงไม่ใช่ชุดแบ่งที่นำมาบวกกันทั้งหมดโดยไม่ซ้ำได้
+
+07.3  Sync PPS Vessel Names
+
+ปุ่ม “Sync PPS Vessel Names” ส่ง POST พร้อม CSRF เพื่อเพิ่มคู่ชื่อ/ทะเบียนที่ยังไม่มี Mapping จาก pps_port_calls ระบบ Trim ข้อมูลแล้วตรวจคู่ normalized_vessel_name กับ normalized_registration_no ที่มีอยู่ หากมี Mapping แล้วจะไม่ใช้ Sync เป็นการเขียนทับการตัดสินใจเดิม
+
+การจับคู่เริ่มเลขทะเบียนตรงกับ vessel_master.registry_id ที่ยังไม่ถูก Soft Delete ถ้าเจอหนึ่งเรือเป็น REGISTRATION_EXACT คะแนน 100 ถ้าหลายเรือเป็น AMBIGUOUS หากยังไม่ผูกและไม่กำกวมจึงใช้ชื่อเรือตรงกัน หนึ่งเรือเป็น NAME_EXACT คะแนน 90 หลายเรือเป็น AMBIGUOUS และไม่พบเป็น UNMATCHED ไม่ใช่การใช้ Fuzzy Matching หรือแบบจำลอง ML
+
+Query Auto Sync ไม่ได้บังคับ is_active = 1 ของ Master เหมือนการเลือกเรือด้วยมือ จึงควรตรวจสถานะเรือก่อนยืนยัน ระบบแสดงสรุปจำนวนเพิ่มใหม่ แยกผลทะเบียน ชื่อ กำกวมและยังไม่จับคู่ การ Sync ไม่ได้ดาวน์โหลด PPS จากบริการภายนอกใน Process นี้
+
+07.4  ตรวจ ยืนยัน และเปลี่ยน Mapping
+
+กด Actions เปิด public\pps_vessel_mapping\edit.php?mapping_id=... อ่านข้อมูล PPS ที่เป็น Read-only และ Master ที่เชื่อมอยู่ เปรียบเทียบชื่อ เลขทะเบียน ใบอนุญาต ประเภท ประเทศและเจ้าของ ไม่ใช้คะแนน 90 หรือ 100 เป็นหลักฐานทางกฎหมายว่าตัวตนถูกต้องเสมอ
+
+กรณี NAME_EXACT คะแนน 90 และมี vessel_id จะมีปุ่ม “ยืนยันว่าเป็นเรือลำเดียวกัน” เปิดการเปรียบเทียบและ Confirmation เมื่อยืนยัน Server ตรวจเงื่อนไขซ้ำแล้วตั้งคะแนน 100, verified_by และ verified_at แต่ยังคง match_method = NAME_EXACT ไม่ได้เปลี่ยนเป็น MANUAL เพียงเพราะกดยืนยัน
+
+หากต้องเปลี่ยนหรือแก้ Mapping ใช้ช่องค้นหา Vessel Master จากชื่อ ทะเบียน หรือเลขใบอนุญาต ค้นได้ไม่เกิน 30 ผลลัพธ์ต่อคำค้น โดยจำกัดเรือ is_active = 1 และไม่ถูก Soft Delete เลือก “เลือกเรือลำนี้” ตรวจเปรียบเทียบ ระบุเหตุผลไม่เกิน 500 ตัวอักษรแล้วกด “บันทึกการเปลี่ยน Mapping” ระบบตั้งวิธี MANUAL คะแนน 100 และบันทึกผู้ยืนยัน/เวลา
+
+โค้ดปัจจุบันรับการเปลี่ยนไป vessel_id บวกที่มีจริงและไม่ใช่เรือลำเดิม ไม่พบ Action ที่รองรับยกเลิก Mapping เป็น NULL ใน Process นี้ แม้ชุดคำแปลมีข้อความเก่า “ยกเลิก Mapping” จึงไม่อธิบายว่า Liaison สามารถ Unmap ได้จากการพบคำแปลเพียงอย่างเดียว หากกรณีงานต้องยกเลิกโดยไม่เลือกเรือใหม่ ให้ประสานผู้ดูแล
+
+07.5  Workflow และผู้รับผิดชอบ
+
+เส้นทางทั่วไปคือมี PPS ดิบ → Sync เพิ่ม Mapping → Auto Match หรือค้างกำกวม/ไม่พบ → Liaison ตรวจหลักฐาน → Confirm NAME_EXACT หรือ Manual Change → ใช้ผล Mapping ร่วมกัน ไม่มีสถานะรอผู้อนุมัติอีก Role ใน Workflow นี้ verified_by เป็นผู้ทำจริง ไม่ใช่ผู้รับผิดชอบที่เลือกจาก Dropdown
+
+07.6  System และ Database Architecture
+
+index.php ทำ List/Filters/Sync ด้วย PDO ส่วน edit.php ทำการค้น เปรียบเทียบ Confirm และเรียก private\classes\PpsVesselMappingService.php สำหรับ changeMapping() ซึ่งเปิด Transaction ล็อก Mapping ตรวจเรือปลายทาง Update และ Audit ก่อน Commit
+
+pps_vessel_mapping.mapping_id เป็น PK ไม่ใช่ id ใช้ source_vessel_name, source_registration_no, normalized_vessel_name, normalized_registration_no, vessel_id, match_method, confidence_score, verified_by, verified_at และ updated_at ความสัมพันธ์ vessel_id ไป vessel_master.id และ verified_by ไป users.id เป็น Logical Relationship ที่ Application ใช้ Metadata Local ไม่พบ Declared FK ของตาราง Mapping
+
+ต้นทาง pps_port_calls มี id เป็น PK แต่ Mapping นี้ใช้คู่ชื่อ/ทะเบียน ไม่ใช่แถว Mapping หนึ่งต่อ Port Call ทุกเที่ยว การเปลี่ยน Mapping ไม่เขียนชื่อ/ทะเบียนทับ pps_port_calls และไม่รวมเรือสอง Master ให้เป็นลำเดียว
+
+07.7  Authorization
+
+List/Edit อนุญาต superuser, admin และ liaison ฝั่ง Server ไม่ใช่สิทธิ์ PPS Import ซึ่งอนุญาต Admin/Superuser หน้า Mapping ไม่กรองเฉพาะผู้สร้าง Mapping หรือประเทศของ Liaison และผู้มีสิทธิ์ใช้ Mapping เดียวกัน ไม่ได้สร้างฉบับส่วนตัวต่อ User
+
+07.8  Audit และ Notification
+
+Sync ใช้ audit_log('PPS_VESSEL_MAPPING_SYNC') พร้อมจำนวนสรุป Confirm ใช้ PPS_VESSEL_MAPPING_CONFIRM_NAME_EXACT ส่วน Manual Change ใช้ PPS_VESSEL_MAPPING_CHANGE พร้อมค่าเดิม ค่าใหม่และเหตุผล ไม่พบ NotificationService::dispatch() ในเส้นทาง Mapping ที่ตรวจ จึงไม่ควรคาดหวัง Bell เมื่อยืนยันหรือเปลี่ยน Mapping
+
+07.9  Validation, Error Handling และความสัมพันธ์
+
+POST ต้องมี CSRF Mapping ID และ Vessel ID ต้องถูกต้อง เหตุผล Manual Change ต้องไม่ว่าง/ไม่เกิน 500 ตัวอักษร เลือกเรือลำเดิมถูกปฏิเสธ Confirm ต้องตรง NAME_EXACT/90 ตามเงื่อนไข Server ไม่ใช่เพียงปุ่มยังมองเห็น หลังข้อผิดพลาดจะแสดง Flash Message และ Redirect พร้อม error_log() เมื่อเป็น Exception
+
+Mapping เชื่อมทะเบียนเรือกับ PPS แต่ไม่ได้สร้าง Compliance หรือแก้ Data Correction ให้อัตโนมัติ ถ้า Master ผิดต้องแก้ในขอบเขตสิทธิ์หรือส่งคำขอ ไม่ควรเลือกเรือผิดเพื่อให้สถานะ Mapping ดูครบ เพราะจะกระทบการตีความข้อมูลภายหลัง
+
+07.10  ตัวอย่างสถานการณ์
+
+เจ้าหน้าที่ Sync แล้วพบชื่อ PPS หนึ่งชื่อเป็น NAME_EXACT/90 จึงเปิดเปรียบเทียบและตรวจทะเบียนจากเอกสาร เมื่อมั่นใจจึง Confirm ถัดมาพบ AMBIGUOUS ของชื่อซ้ำ จึงค้นด้วยทะเบียน Master เลือกเรือที่ถูกและเขียนเหตุผลว่าใช้ทะเบียนยืนยันก่อนบันทึก MANUAL การทำงานนี้แก้ความสัมพันธ์เท่านั้น ข้อมูลชื่อที่ PPS นำเข้ามายังคงต้นฉบับไว้ตรวจย้อนกลับ
+
+
+08  การบริหารความเสี่ยง / ประวัติการปฏิบัติตามกฎหมาย
+========================================================================
+
+08.1  วัตถุประสงค์และบทบาทของ Liaison
+
+เมนู “ประวัติการปฏิบัติตามกฎหมาย” และเมนูย่อย “รายการทั้งหมด” เปิด public\compliance_records\index.php เป็นจุดอ่านเหตุการณ์ที่เกี่ยวกับเรือ เช่น การฝ่าฝืนกฎหมาย การดำเนินการทางปกครอง และเหตุผิดปกติ ข้อมูลช่วยให้ Liaison เข้าใจบริบทก่อนประสานงานเรื่องทะเบียนหรือความคลาดเคลื่อน แต่การอ่านพบรายการไม่เท่ากับคำพิพากษาหรือข้อยืนยันความผิด ต้องอ่านสถานะคดี แหล่งข้อมูล และสถานะการตรวจสอบประกอบ
+
+Liaison เป็น Read-only ใน Module นี้ ไม่ใช่ผู้สร้าง แก้ไข ยกเลิก ลบ หรือผู้ตรวจรับรองรายการ แม้เห็นข้อมูลประเภทเดียวกับ Inspector บางส่วนก็ไม่ได้รับสิทธิ์จัดการตามไปด้วย ผู้สร้างหลักตามโค้ดคือ Inspector, Admin และ Superuser ความต่างนี้ตรวจด้วย CompliancePermissionService ฝั่ง Server ไม่ได้พึ่งการซ่อนปุ่มอย่างเดียว
+
+08.2  การอ่านการ์ดสรุปและรายการ
+
+เมื่อเปิดหน้าให้สังเกตข้อความ Read-only ด้านบนและการ์ดสรุป 4 ใบ ได้แก่ รายการทั้งหมด กลุ่มการฝ่าฝืนกฎหมาย กลุ่มการดำเนินการทางปกครอง และกลุ่มเหตุผิดปกติ การ์ดเป็นภาพรวมจากฐานข้อมูล ไม่ได้เปลี่ยนตามชุด Filter ของตารางทุกครั้ง ฟังก์ชัน fetchListCardCounts() ใช้ COUNT(*) กับรายการทั้งหมด แม้ตัวแปรในโค้ดชื่อ total_active ส่วนการ์ดกลุ่มทั้งสามนับเฉพาะ record_status = ACTIVE จึงอาจเห็นยอดรวมต่างจากผลบวกสามกลุ่มเมื่อมีรายการ CANCELLED หรือ DELETED อย่าตีความจากชื่อตัวแปรว่าเป็นยอด Active ทั้งหมด
+
+ตารางเป็น DataTables แบบ Server-side เริ่ม 10 แถวและเลือก 25/50/100 ได้ ซ่อน Internal ID แต่ยังใช้เป็น Key สำหรับเปิดรายละเอียด Actions อยู่ด้านซ้ายสำหรับปุ่มดู ไม่ได้สร้างสิทธิ์แก้ไขให้ Liaison คอลัมน์ข้อมูลใช้วันที่บันทึกเหตุการณ์ ชื่อเรือ เลขทะเบียน ธงเรือ กลุ่ม ประเภท หน่วยงานต้นทาง ค่าปรับ สกุลเงิน สถานะคดี สถานะตรวจสอบ ระดับความรุนแรง สถานะรายการ ผู้สร้าง และเวลาสร้าง ตามที่หน้าจอแสดง เริ่มเรียง record_date ล่าสุดก่อนและใช้ ID เป็นตัวช่วยเมื่อวันเท่ากัน
+
+ให้แยก “วันที่ของเหตุการณ์” ออกจาก “เวลาสร้างรายการ” เพราะเจ้าหน้าที่อาจนำประวัติย้อนหลังเข้าระบบได้ การกดหัวคอลัมน์ที่เรียงได้ส่งคำขอใหม่ไป data.php ฝั่ง Server ใช้ Allowlist จับคู่ Column กับ SQL ไม่ใช่นำข้อความ Header มาใช้เป็นชื่อคอลัมน์โดยตรง
+
+08.3  ตัวกรองและขั้นตอนค้นหา
+
+เริ่มจากกรอกคำค้น หรือระบุช่วงวันที่เริ่มต้นและสิ้นสุด จากนั้นใช้ตัวเลือกเรือ กลุ่มประวัติ ประเภทประวัติ สถานะการตรวจสอบ สถานะคดี สถานะรายการ และระดับความรุนแรงร่วมกันแล้วกดปุ่มกรอง เมื่อต้องการดูภาพรวมใหม่ให้ใช้ปุ่มล้างตัวกรองก่อน คำค้นใช้ค้นข้อมูลตาม Query ของ Module จึงไม่ควรถือว่าเป็นการค้นทุกข้อความของเอกสารหรือทุกตารางในระบบ
+
+กลุ่มประวัติใช้ LEGAL_VIOLATION, ADMINISTRATIVE_ACTION และ ABNORMAL_EVENT ประเภทมาจาก ref_compliance_record_types การเลือกกลุ่มและประเภทควรสอดคล้องกัน หากรู้ชื่อเรือให้เลือกเรือเพื่อลดความสับสนจากชื่อที่ซ้ำกัน แล้วตรวจเลขทะเบียนและธงในแถวก่อนเปิดรายละเอียด
+
+สถานะการตรวจสอบประกอบด้วย UNVERIFIED, PENDING_VERIFICATION, VERIFIED และ REJECTED ส่วนสถานะคดีมี REPORTED, UNDER_INVESTIGATION, PROSECUTED, CONVICTED, DISMISSED, CLOSED และ UNKNOWN สถานะรายการเป็น ACTIVE, CANCELLED และ DELETED และเลือก ALL เพื่อรวมได้ ระดับความรุนแรงมี INFORMATION, LOW, MEDIUM, HIGH และ CRITICAL การมีค่าเหล่านี้ในตัวเลือกไม่ใช่หลักฐานว่าทุกสถานะมีหน้าจอเปลี่ยนหรือมีเครื่องคำนวณอัตโนมัติทำงานครบ
+
+ประเด็นที่ต้องทราบตาม Implementation ปัจจุบันคือหน้า Compliance รายการทั้งหมดเปิด Filter DELETED ให้ Liaison และ Query ไม่ได้เพิ่มข้อห้ามอ่าน DELETED ตาม Role หน้ารายละเอียดก็มิได้กรองสถานะนี้ออก จึงอาจอ่านรายการที่ถูกลบเชิงตรรกะได้หากยังเก็บอยู่ในตาราง ต่างจากรายการ Compliance ย่อยในหน้า Vessel View ที่กรอง DELETED ออกจากผลสำหรับผู้ไม่ใช่ Admin/Superuser ความต่างนี้เป็นพฤติกรรมปัจจุบัน ไม่ใช่คำแนะนำให้ข้ามสิทธิ์หรือการเปลี่ยนนโยบายในคู่มือนี้
+
+08.4  รายละเอียดที่ต้องอ่านก่อนประสานงาน
+
+กดดูที่แถวเพื่อเปิด public\compliance_records\view.php?id=... ส่วนข้อมูลเรือใช้ชื่อ เลขทะเบียน ธง และความเชื่อมโยงกับ Vessel Master ส่วนข้อมูลอ้างอิงอาจมีใบแจ้งหรือ Transhipment Control ที่เป็นที่มาของรายการ ตามด้วยกลุ่มและประเภทประวัติ วันเกิดเหตุ วันตรวจพบ สถานที่และประเทศ หัวเรื่อง รายละเอียด ประเภทแหล่งข้อมูล หน่วยงาน และเลขอ้างอิง
+
+ให้อ่านส่วนกฎหมายและผลคดีควบคู่กัน เช่น ฐานกฎหมาย สถานะคดี จำนวนค่าปรับและสกุลเงิน และข้อมูลมาตรการ ได้แก่ จำคุก กักเรือ ยึดเรือ ยึดสัตว์น้ำ ยึดเครื่องมือ ระงับหรือเพิกถอนใบอนุญาต ปฏิเสธการเข้าท่า ปฏิเสธการขนถ่าย และการปฏิเสธการตรวจ ช่อง action_taken และ case_result เป็นข้อความอธิบายการดำเนินการและผล ไม่ใช่ปุ่มสั่งให้เกิดมาตรการนั้นในระบบ
+
+ส่วนท้ายระบุผู้สร้าง เวลาสร้าง ผู้ปรับปรุงและเวลาปรับปรุง ช่องว่างหรือเครื่องหมายแทนข้อมูลไม่ได้หมายถึง “ไม่มีความผิด” แต่หมายถึงไม่มีค่าที่แสดงในช่องนั้น หน้ารายละเอียดปัจจุบันไม่แสดงระบบอัปโหลดหลักฐานหรือ Timeline ประวัติสถานะของ Compliance แม้มีตารางรองรับชื่อใกล้เคียงอยู่ในฐานข้อมูล
+
+ลิงก์ไปใบแจ้งใช้ public\inspector\notification\view.php ซึ่งจำกัด Inspector และลิงก์ไป Transhipment Control ใช้ public\transhipment_controls\view.php ซึ่งจำกัด Inspector/Admin/Superuser การเห็นลิงก์อ้างอิงใน Compliance จึงไม่ได้มอบสิทธิ์เปิดเอกสารต้นทางให้ Liaison ถ้าถูกปฏิเสธต้องประสานเจ้าของงานตามสิทธิ์เดิม ไม่ใช่แก้ URL หรือเปลี่ยน Role ด้วยตนเอง
+
+08.5  Business Process และข้อจำกัด Workflow
+
+กระบวนงานเริ่มจากผู้มีสิทธิ์สร้างเลือกเรือและประเภท บันทึกเหตุการณ์และข้อมูลต้นทาง ระบบกำหนดรายการเริ่มต้น ACTIVE และ UNVERIFIED แล้ว Liaison อ่านเพื่อติดตามหรือใช้ประสานงาน Inspector แก้ไขหรือยกเลิกได้เฉพาะรายการของตนที่ยัง ACTIVE และ UNVERIFIED ส่วน Admin/Superuser จัดการได้กว้างกว่าโดยมีเงื่อนไขตามสถานะ และการแก้รายการของผู้อื่นต้องมีเหตุผล
+
+การยกเลิกเปลี่ยน record_status เป็น CANCELLED ส่วนการลบที่ Admin/Superuser ทำเปลี่ยนเป็น DELETED ไม่ใช่หลักฐานว่าถูกลบออกจากฐานข้อมูลจริง สถานะคดีกับสถานะการตรวจสอบเป็นคนละมิติ จึงอาจมีรายการ ACTIVE ที่คดี CLOSED หรือมีสถานะอื่นประกอบได้ ไม่ควรใช้สถานะใดสถานะหนึ่งแทนทั้งหมด
+
+แม้ CompliancePermissionService มี canVerify() และฐานข้อมูลมี verification_status แต่จากเส้นทางที่ตรวจยังไม่พบหน้าจอหรือ Endpoint เปลี่ยนสถานะการรับรองที่ครบถ้วนเฉพาะกระบวนการดังกล่าว การส่งจาก UNVERIFIED ไป VERIFIED แบบใด ผู้ใดต้องอนุมัติตามลำดับ และการเขียนตารางประวัติสถานะในกระบวนการนี้ “ยังไม่ยืนยัน” ห้ามนำ Enum มาวาดเป็น Workflow อนุมัติที่โค้ดไม่ได้แสดง
+
+08.6  System Architecture
+
+หน้า index.php สร้าง Filter และตาราง JavaScript ส่งค่าการค้นหา เรียงลำดับและแบ่งหน้าไป public\compliance_records\data.php Endpoint ตรวจ Login และ canView() แล้วใช้ ComplianceRecordService สร้างเงื่อนไข Bind Parameters และ Join ข้อมูล จากนั้นส่ง JSON ตามรูปแบบ DataTables กลับมา หน้า view.php ใช้ Service อ่านรายละเอียดและใช้ Permission Service กำหนดว่าปุ่มใดแสดง
+
+Service รวมข้อมูล vessel_compliance_records กับ vessel_master, ref_compliance_record_types, ref_countries และ users ตลอดจนตารางใบแจ้งและ Transhipment Control เมื่อมี Reference แต่ละ Join ต้องรักษาหนึ่งแถวต่อ Compliance Record ใน data.php มีการตรวจความสอดคล้องของจำนวนผล Join และส่งข้อผิดพลาดเมื่อไม่ถูกต้อง ไม่ใช่แสดงยอดซ้ำเป็นข้อมูลที่เชื่อถือได้
+
+Endpoint เพิ่ม แก้ ยกเลิกและลบอยู่ในโฟลเดอร์เดียวกัน แต่เป็นเส้นทางของผู้มีสิทธิ์จัดการ ไม่ใช่ขั้นตอนที่ Liaison ต้องเรียก reference_options.php ตรวจ canCreate() จึงปฏิเสธ Liaison แม้ Liaison เปิดรายการและรายละเอียดได้
+
+08.7  Database Architecture
+
+vessel_compliance_records ใช้ id เป็น Primary Key และใช้ vessel_master_id อ้างถึง vessel_master.id ในตรรกะ Query ฟิลด์ record_type_id ผูกกับ ref_compliance_record_types.id และ record_group ต้องสอดคล้องกับกลุ่มของประเภท ข้อมูลคดีและเหตุการณ์อยู่ใน record_date, detected_date, title, description, source_type, source_agency, source_reference_no, case_reference_no, case_status, fine_amount, fine_currency และชุด Flag มาตรการ ฟิลด์ created_by/updated_by เชื่อมข้อมูลผู้ใช้จริง ส่วน notification_id และ transhipment_control_id เป็นที่อ้างอิงต้นทางเมื่อมี
+
+คอลัมน์ verification_status, record_status และ calculated_severity มีผลต่อ Filter และการตีความ record_status เริ่ม ACTIVE ส่วน verification_status เริ่ม UNVERIFIED มีฟิลด์คะแนน กฎและเวลาคำนวณอยู่ด้วย แต่ไม่ได้ยืนยันว่ามีการคำนวณคะแนนอัตโนมัติจากการเปิดหน้านี้ ตาราง ref_compliance_record_types ใช้ id เป็น PK มี Code, กลุ่ม, ชื่อ TH/EN, คะแนนเริ่มต้นและ is_active
+
+Metadata Local ที่ตรวจไม่พบ Foreign Key แบบประกาศบนตาราง Compliance หลัก จึงต้องเรียกความสัมพันธ์ข้างต้นว่า Logical Reference ไม่ใช่อ้างว่า Database บังคับความสัมพันธ์ทั้งหมด ตาราง vessel_compliance_status_history และ vessel_compliance_attachments มีอยู่จริง โดยอ้าง compliance_record_id และมีข้อมูลประวัติ/ไฟล์ตามลำดับ แต่การมีตารางไม่ใช่หลักฐานว่าหน้า Liaison มีฟังก์ชัน Timeline หรือ Preview เอกสารเหล่านั้นแล้ว
+
+08.8  Authorization, Audit และ System Notification
+
+การอ่านรองรับทั้งเจ็ด Role โดย Liaison, Executive, International และ Neighboring อยู่ในกลุ่ม Read-only หน้า Add/Edit/Cancel/Delete ตรวจสิทธิ์แยกจากหน้า List จึงใช้การเปิด URL ตรงเพื่อสร้างหรือเปลี่ยนข้อมูลไม่ได้ ไม่มี Scope ประเทศหรือเจ้าของที่จำกัดการอ่าน Compliance ของ Liaison ใน Query ที่ตรวจ ทั้งนี้สิทธิ์อ่านเอกสารต้นทางยังตรวจแยกดังกล่าว
+
+การอ่าน List และ Detail ไม่พบการเรียก Audit หรือส่ง Notification เฉพาะเหตุการณ์เปิดอ่าน ส่วนผู้มีสิทธิ์สร้างใช้ COMPLIANCE_CREATE และส่ง COMPLIANCE_CREATED ผ่าน NotificationService เดิม นโยบาย Local ส่ง Web ให้ Admin/Superuser และยกเว้นผู้กระทำ การแก้ไขใช้ COMPLIANCE_UPDATE และถ้าเป็นการแก้ของผู้อื่นส่ง COMPLIANCE_UPDATED_BY_OTHER ให้เจ้าของรายการ การยกเลิกใช้ COMPLIANCE_CANCEL และ COMPLIANCE_CANCELLED เมื่อเข้ากรณีแจ้งเจ้าของ ส่วนการลบใช้ COMPLIANCE_DELETE และไม่พบ Dispatch คู่กันในเส้นทางนั้น
+
+อย่าคาดหวังว่า Liaison จะได้รับ Bell ทุกครั้งที่มี Compliance ใหม่ เพราะนโยบายปัจจุบันไม่ได้กำหนดผู้รับทั่วไปเป็น Liaison ทุกคน และ Notification ไม่ใช่ตาราง Compliance สำเนาอีกชุด หากส่ง Notification ไม่สำเร็จให้ผู้ดูแลตรวจ Error Log และ Event Policy เดิม การมีค่า send_email ไม่ยืนยันว่ามีอีเมลส่งออกจริง
+
+08.9  Validation, Error Handling และความสัมพันธ์กับ Module อื่น
+
+Service ตรวจเรือและประเภทที่อ้างอิง ความ Active/กลุ่มของประเภท วันที่ตามรูปแบบ วันที่ตรวจพบไม่ก่อนวันเหตุการณ์ จำนวนค่าปรับไม่ติดลบ Flag ที่อนุญาต และหัวเรื่องที่จำเป็น ส่วน Filter จะปรับ Enum หรือวันที่ที่ไม่ถูกต้องตามกฎ sanitizeListFilters() จึงไม่ควรตีความว่าค่าที่พิมพ์ใด ๆ จะถูกใช้เป็นเงื่อนไขเสมอ หากไม่พบรายการให้ล้าง Filter แล้วลองใหม่ก่อน
+
+ถ้า ID ไม่มีจริงหรือ Join ไม่พบข้อมูลที่จำเป็น หน้ารายละเอียดไม่ใช่หลักฐานว่าเหตุการณ์ถูกลบถาวร ต้องดูข้อความตอบกลับและให้ผู้ดูแลตรวจ Query/Error Log เมื่อเกิดปัญหา ข้อผิดพลาดของ AJAX อาจแสดงในตารางหรือข้อความเตือนตาม Endpoint โดยไม่มีข้อมูลผลลัพธ์ให้เชื่อถือ ไม่ควรใช้หน้าที่โหลดไม่สำเร็จประกอบข้อสรุปเชิงกฎหมาย
+
+Module นี้ใช้ Master เพื่อระบุตัวเรือ ใช้ประเทศและประเภทประวัติเป็นข้อมูลอ้างอิง และอาจเชื่อมงาน Inspector ถ้าข้อมูลที่อ่านคลาดเคลื่อน Liaison ใช้ Data Correction Request ส่งเรื่องให้ Role ที่เกี่ยวข้องได้ แต่การส่งคำขอหรือปิดคำขอไม่ได้แก้ Compliance Record ให้อัตโนมัติ
+
+08.10  ตัวอย่างสถานการณ์
+
+Liaison ได้รับคำถามเกี่ยวกับเรือชื่อสมมติหนึ่งลำ จึงเปิดรายการทั้งหมด เลือกเรือจาก Master และช่วงวันที่ แล้วอ่านรายการกลุ่ม LEGAL_VIOLATION เจ้าหน้าที่เปิดรายละเอียดพบ case_status เป็น UNDER_INVESTIGATION และ verification_status เป็น UNVERIFIED จึงแจ้งคู่ประสานว่าเป็นข้อมูลระหว่างตรวจสอบ ไม่สรุปว่าตัดสินความผิดแล้ว เมื่อเลขอ้างอิงเอกสารไม่ตรงกับข้อมูลที่ได้รับ จึงสร้าง Data Correction Request พร้อมหลักฐานส่งให้ Inspector โดยไม่แก้ Compliance เอง และกลับมาตรวจข้อมูลหลังผู้รับแจ้งผล
+
+
+09  การสื่อสาร / ข้อความขอแก้ไขข้อมูล
+========================================================================
+
+09.1  วัตถุประสงค์และความหมายของคำขอ
+
+Data Correction Request เป็นช่องทางส่งข้อสังเกตและหลักฐานให้ Role ที่เกี่ยวข้องตรวจสอบข้อมูล ไม่ใช่เครื่องมือแก้ตารางธุรกิจโดยอัตโนมัติ ผู้แจ้งระบุสิ่งที่พบ ประเภทปัญหา ข้อมูลปัจจุบัน และข้อมูลที่ต้องการให้ตรวจหรือแก้ ผู้รับตอบกลับและเลือกสถานะตามงานจริง Category คือคำจำแนกที่ผู้แจ้งเลือก ไม่ใช่ข้อรับรองว่าข้อมูลผิดแน่นอน
+
+ใช้เมนู “ข้อความขอแก้ไขข้อมูล” ซึ่งเปิด public\data_correction_message\index.php หน้าหลักเดียวรวมรายการที่ส่งเองและรายการที่ส่งถึง Role ของตน การเปิดรายละเอียดใช้ Modal ในหน้านี้ ไม่ได้มี Inbox อีกระบบหนึ่งแยกจากกลไกเดิม บทนี้อธิบาย Source ปัจจุบันที่รวม Role-based Recipient และไฟล์คำตอบตามเวอร์ชันที่ระบุในคำชี้แจง ไม่ใช่อ้างเฉพาะ Commit Category รุ่นก่อน
+
+09.2  Recipient Matrix และการมองเห็นคำขอร่วมกัน
+
+ผู้ส่งและผู้รับใช้ Role Code มาตรฐาน superuser, admin, inspector, liaison และ neighboring ผู้ส่ง Superuser เลือกได้ทั้งห้า Role ส่วน Admin, Inspector, Liaison และ Neighboring เลือกได้เฉพาะ Admin, Inspector, Liaison และ Neighboring ดังนั้น Liaison ส่งหา Superuser ไม่ได้ แต่ส่งถึง Role ตนเองได้ ข้อกำหนดนี้ตรวจด้วย DataCorrectionRecipient::isAllowed() ฝั่ง Server ไม่ใช่มีผลเฉพาะ Dropdown
+
+ตาราง Matrix ที่ใช้ในโค้ดปัจจุบันมีดังนี้ โดย “ได้” หมายถึงอนุญาตให้สร้างคำขอถึง Role นั้น ไม่ใช่สิทธิ์อ่านคำขอทุกเรื่องของ Role ดังกล่าว
+
+ผู้ส่ง             Superuser   Admin   Inspector   Liaison   Neighboring
+Superuser         ได้          ได้      ได้          ได้        ได้
+Admin             ไม่ได้        ได้      ได้          ได้        ได้
+Inspector         ไม่ได้        ได้      ได้          ได้        ได้
+Liaison           ไม่ได้        ได้      ได้          ได้        ได้
+Neighboring       ไม่ได้        ได้      ได้          ได้        ได้
+
+ผู้สร้างเห็นคำขอของตน ส่วนสมาชิกทุกคนใน Role ผู้รับเห็นคำขอเดียวกันและจัดการได้ร่วมกัน ไม่ได้มอบหมายเป็น User ID รายบุคคล สมาชิก Liaison คนอื่นจึงเห็นคำขอของเจ้าหน้าที่คนแรกก็ต่อเมื่อ Role ผู้รับเป็น Liaison หรือมีเหตุให้เป็นผู้ส่งเอง ไม่ใช่เพราะอยู่ Role Liaison เหมือนกันอย่างเดียว กรณีส่งถึง Inspector เพื่อน Liaison ที่ไม่ได้ส่งจะไม่เห็น
+
+Admin/Superuser ไม่มีสิทธิ์ข้าม Scope เพื่อเห็นหรือจัดการคำขอทุกเรื่องใน Implementation ปัจจุบัน ต้องเป็นผู้ส่งหรือเป็นสมาชิก Role ผู้รับตามเงื่อนไขเดียวกัน Executive และ International ไม่เห็นเมนูและถูกปฏิเสธทั้งหน้าหลัก API และไฟล์แนบ ไม่มีสิทธิ์สร้าง รับ ตอบ หรือปิดคำขอ
+
+09.3  การใช้รายการ ค้นหา กรอง และแบ่งหน้า
+
+ตารางเริ่ม 10 แถว ซ่อน Internal ID และแสดง Actions ทางซ้ายสำหรับเปิดดูรายละเอียด ID ยังคงถูกส่งกลับภายในเพื่อระบุคำขอ มีข้อมูลหัวข้อ ประเภทข้อมูล ข้อมูลอ้างอิง ผู้ส่ง สถานะ วันที่ส่งและวันที่อัปเดต ไม่ได้มีคอลัมน์ข้อความคำตอบแยกในรายการ Category และ Recipient Role แสดงประกอบใต้หัวข้อ จึงไม่เพิ่ม Column Index ให้เสีย Mapping ของ DataTables
+
+เลือก Filter สถานะ ใส่ประเภทข้อมูลหรือคำค้น แล้วกดกรอง หรือกด Enter ในคำค้น ตัวกรองประเภทข้อมูลเป็นการค้นข้อความบางส่วน ไม่ใช่รายการ Module ที่เป็น Foreign Key คำค้นรวมช่องหัวเรื่อง ประเภทข้อมูล รายการอ้างอิง รายละเอียดปัจจุบัน รายละเอียดที่ขอ หมายเหตุ และข้อมูลชื่อผู้ส่งตาม Query ไม่ได้รวมข้อความคำตอบหรือเพิ่ม Category Filter เฉพาะต่างหาก
+
+ใช้หัวคอลัมน์ที่รองรับการเรียงลำดับและเปลี่ยนจำนวนต่อหน้าได้ตาม DataTables ตัวเลขจำนวนรวมมาจากชุดที่มีสิทธิ์เห็นก่อน แล้วค่อยนับผลหลัง Filter ไม่ใช่จำนวนคำขอทั้งหมดของระบบ การกรองและ Reset ในโค้ดใช้ ajax.reload(null, false) ซึ่งคงเลขหน้าปัจจุบันไว้ หากอยู่หน้าหลังแล้วผลใหม่มีน้อยจนหน้าที่เลือกว่าง ให้กลับหน้าแรกหรือโหลดหน้าใหม่ก่อนสรุปว่าไม่พบข้อมูล นี่เป็นข้อจำกัดปัจจุบัน ไม่ได้แก้ Pagination ในงานคู่มือ
+
+09.4  สร้างคำขอและความหมายของทุกช่อง
+
+กดปุ่ม “สร้างคำขอ” เพื่อเปิด Modal ใหม่ เริ่มจาก “หัวข้อ” (subject) ให้สื่อปัญหาเฉพาะเรื่อง จากนั้นเลือก “ประเภทปัญหา” (Category) หนึ่งประเภทและ “บทบาทผู้รับ” (Recipient Role) หนึ่ง Role ตรวจผู้รับให้ถูกก่อนบันทึก เพราะแบบฟอร์มรายละเอียดหลังสร้างไม่ได้เสนอขั้นตอนเปลี่ยนผู้รับหรือย้ายงานไป Role อื่น
+
+Category มาตรฐานมี 01 Incorrect Data — ข้อมูลไม่ถูกต้อง, 02 Outdated Data — ข้อมูลล้าสมัย, 03 Missing Data — ข้อมูลขาดหาย, 04 Duplicate Data — ข้อมูลซ้ำซ้อน, 05 Conflicting Data — ข้อมูลขัดแย้งกัน, 06 Data Verification — ขอให้ตรวจสอบข้อมูล และ 07 Other — อื่น ๆ ระบบเก็บรหัสสองตัวอักษร ไม่ได้เก็บข้อความภาษาไทยเป็นค่าหลัก การเปลี่ยนภาษาเปลี่ยน Label ไม่เปลี่ยนรหัส
+
+ประเภทข้อมูล (data_type) เป็นข้อความระบุเรื่องหรือชุดข้อมูล เช่น Vessel Master หรือข้อมูลที่ต้องการสื่อสาร ไม่ใช่ตัวเลือกที่ผูกกับชื่อ Table หรือ Entity ของ Module โดยอัตโนมัติ รายการอ้างอิง (reference_value) เป็นข้อความช่วยค้น เช่น เลขทะเบียน เลข Batch หรือเลขอ้างอิงงาน ระบบไม่ได้ตรวจว่าข้อความนั้นเป็น URL หรือระเบียนจริง จึงควรใส่ข้อมูลที่ผู้รับติดตามต่อได้โดยไม่เปิดเผยข้อมูลเกินจำเป็น
+
+ช่อง “ข้อมูลหรือเอกสารที่พบปัญหา” (current_data_detail) เป็นช่องจำเป็น ใช้อธิบายค่าที่พบและจุดที่พบให้ชัด “ข้อมูลที่เสนอให้แก้ไข (ถ้าทราบ)” (requested_data_detail) เป็นช่องเสนอข้อมูลที่ควรเป็นหรือคำถามให้ตรวจสอบ UI ไม่บังคับกรอกและเมื่อว่างใช้ค่าว่างได้ ส่วน “รายละเอียดเพิ่มเติม” (note) เป็นข้อมูลเสริม หัวข้อ Category Recipient ประเภทข้อมูล และรายละเอียดปัจจุบันต้องมีค่าตาม Validation อย่าใส่เพียงคำว่า “ผิด” โดยไม่มีบริบท แม้ผ่านความไม่ว่างก็อาจไม่พอให้ผู้รับตรวจงาน
+
+แนบหลักฐานได้เมื่อ Feature พร้อมตามหัวข้อถัดไป แล้วกดบันทึก ระบบปิดปุ่มระหว่างส่งเพื่อช่วยลดการกดซ้ำ แสดงข้อผิดพลาดในกล่องของ Modal เมื่อไม่สำเร็จ และเมื่อสำเร็จปิด Modal แสดงข้อความและโหลดรายการใหม่ การซ่อนหรือปิด Modal ไม่ใช่การบันทึกร่าง หากยังไม่ได้บันทึกข้อมูลและรายการไฟล์ที่เลือกจะไม่กลายเป็นคำขอในฐานข้อมูล
+
+09.5  การเลือกไฟล์ก่อนบันทึก — หลักฐานและคำตอบใช้รูปแบบเดียวกัน
+
+เมื่อ Feature Attachment พร้อม ช่องเลือกไฟล์รับ JPG/JPEG/PNG และ PDF เลือกหลายไฟล์ได้ ภาพจะแสดง Thumbnail ทันทีใน Browser ก่อนอัปโหลด ส่วน PDF แสดงไอคอนกับชื่อ ไม่ได้เรนเดอร์ทุกหน้าของ PDF เป็นภาพย่อในช่วงเลือกไฟล์ แต่ละรายการมีปุ่ม × สำหรับนำไฟล์นั้นออกจากชุดที่จะส่ง
+
+เลือกเพิ่มจาก File Picker รอบต่อไปได้โดยไฟล์ก่อนหน้ายังคงอยู่ ลบไฟล์หนึ่งด้วย × โดยไฟล์อื่นไม่หาย แล้วเลือกเพิ่มหรือเลือกไฟล์นั้นใหม่ได้ การยกเลิก File Picker โดยไม่เลือกเพิ่มไม่ควรถือเป็นคำสั่งล้างชุดเดิม เมื่อกดบันทึก JavaScript ประกอบ FormData เฉพาะไฟล์ที่ยังอยู่ในรายการ พร้อมจำนวนที่คาดว่าจะส่งให้ฝั่ง Server ตรวจ จึงไม่อัปโหลดไฟล์ที่ลบออกด้วย × แล้ว
+
+Thumbnail ก่อนบันทึกเป็น Object URL ใน Browser ไม่ใช่หลักฐานว่าไฟล์อยู่ใน Private Storage สำเร็จ ถ้า Server ตอบ Validation Error รายการเลือกยังใช้ตรวจและลองส่งใหม่ได้ การปิด Modal/เริ่มฟอร์มใหม่จะ Reset การเลือกและคืนทรัพยากร Preview จึงควรบันทึกงานให้สำเร็จก่อนเปลี่ยนหน้า การลบด้วย × มีไว้สำหรับไฟล์ที่ยังไม่ได้บันทึก ไม่ใช่คำสั่งลบหลักฐานที่เก็บแล้ว
+
+หนึ่งไฟล์ต้องมีข้อมูล ไม่เกิน 10 MiB หรือ 10 × 1024 × 1024 ไบต์ ชื่อมีข้อจำกัด 255 ตัวอักษรตาม Service ส่วนจำนวนไฟล์ต่อคำขอ HTTP และขนาด POST รวมขึ้นกับ PHP Configuration เช่น max_file_uploads และ post_max_size ซึ่งอาจไม่เท่ากันทุก Environment การผ่านขนาดรายไฟล์จึงไม่ได้รับรองว่าชุดไฟล์รวมจะส่งผ่าน
+
+09.6  เปิดรายละเอียดและดูไฟล์ที่บันทึกแล้ว
+
+กดดูในแถวเพื่อเปิด Modal รายละเอียด อ่านหัวเรื่อง Category Role ผู้รับ ผู้ส่ง เวลาสร้าง ประเภทข้อมูล รายการอ้างอิง สถานะ รายละเอียดปัจจุบัน รายละเอียดที่ต้องการ และหมายเหตุ ข้อมูลคำตอบ ผู้ตอบจริงและเวลาตอบแสดงประกอบ หากเป็นผู้ส่งอย่างเดียวจะดูได้แต่แก้สถานะหรือคำตอบไม่ได้
+
+ไฟล์ที่บันทึกแล้วแยกเป็นสองกลุ่มชัดเจน คือหลักฐานจากผู้ส่งและไฟล์ประกอบคำตอบจากผู้รับ แต่ละกลุ่มจัดเป็น Grid ที่ปรับจำนวนคอลัมน์ตามพื้นที่ ภาพ JPG/JPEG/PNG แสดง Thumbnail ผ่าน Endpoint ที่ตรวจสิทธิ์จริง ไม่ใช่ URL เปิด Private Storage ตรง ภาพใช้การย่อแบบคงสัดส่วนเพื่อไม่ตัดเนื้อหาภาพเพื่อความสวยงาม
+
+คลิก Thumbnail เพื่อเปิด Preview ขนาดใหญ่ในแท็บใหม่ ส่วน PDF แสดงไอคอน PDF และชื่อ คลิกเพื่อเปิด Viewer เดิมของ Browser เมื่อ Browser รองรับ ทุกไฟล์มีลิงก์ Download แยกต่างหาก การเปิด PDF แบบ Inline ขึ้นกับ Viewer และนโยบาย Browser ถ้าเครื่องตั้งให้ Download แทน Preview ต้องแยกจากปัญหาสิทธิ์หรือไฟล์หาย
+
+ชื่อไฟล์เป็นข้อความที่ Escape ก่อนแสดง กลุ่มที่ไม่มีไฟล์แสดงเครื่องหมายแทนข้อมูล ไม่ควรคาดหวังปุ่ม × สำหรับไฟล์ที่เก็บแล้ว เพราะหน้า View ไม่ได้ให้ลบหรือแทนไฟล์หลักฐานย้อนหลัง หนึ่งรายการคำขอที่มีหลายไฟล์ใช้สิทธิ์ของคำขอเดียวกันทั้งสองกลุ่ม
+
+09.7  การตอบกลับ เปลี่ยนสถานะ และแนบไฟล์คำตอบ
+
+สมาชิก Role ผู้รับเปิดคำขอแล้วใช้ช่อง “คำตอบจากผู้รับ” และ Dropdown สถานะได้ ช่องแนบไฟล์คำตอบอยู่ใต้ส่วนคำตอบตามรูปแบบเดียวกับ Create เลือก ตรวจ Thumbnail ลบไฟล์ที่ผิดด้วย × แล้วกดบันทึก ผู้ส่งเห็นผลในคำขอเดิม ไม่ต้องสร้างคำขอใหม่เพื่ออ่านคำตอบ
+
+สิทธิ์อัปโหลดคำตอบเป็นสิทธิ์ของผู้มีสิทธิ์ตอบคำขอ ไม่ใช่ทุกคนที่อ่านไฟล์ได้ ผู้สร้างที่ส่งถึง Role อื่นไม่มีสิทธิ์แนบเพิ่มในส่วน Reply หากส่งถึง Role ตนเอง ผู้สร้างมีสองฐานสิทธิ์พร้อมกันคือผู้ส่งและสมาชิก Role ผู้รับ จึงสามารถตอบและเปลี่ยนสถานะได้ Server ตรวจสิทธิ์คำขอและ Role ของผู้อัปโหลดอีกครั้งในเส้นทางจัดเก็บ ไม่ใช่เชื่อชื่อช่องไฟล์ใน Browser
+
+สถานะมี NEW, IN_PROGRESS, RESOLVED และ REJECTED โดย NEW คือคำขอใหม่ IN_PROGRESS คือกำลังดำเนินการ RESOLVED คือแจ้งว่าดำเนินการแล้ว และ REJECTED คือไม่รับดำเนินการหรือปฏิเสธตามคำตอบ การปิดงานใช้สถานะเดิมเหล่านี้ ไม่มีปุ่มที่สร้างสถานะ CLOSED เพิ่ม
+
+ข้อจำกัดสำคัญคือ Endpoint ตรวจว่าค่าเป็นหนึ่งในสี่สถานะ แต่ไม่ได้บังคับลำดับ Transition แบบถาวรหรือ Lock ไม่ให้แก้หลัง RESOLVED/REJECTED ผู้รับที่มีสิทธิ์ยังบันทึกค่าในชุดที่อนุญาตได้ จึงควรใช้ตามข้อเท็จจริงและอธิบายเหตุผลในคำตอบ ไม่อ้างว่าระบบป้องกันทุกการย้อนสถานะแล้ว
+
+คำตอบเก็บใน admin_reply ซึ่งเป็นชื่อคอลัมน์เดิม แม้ผู้ตอบปัจจุบันอาจเป็น Liaison หรือ Inspector ข้อความนี้เป็นคำตอบล่าสุดที่ถูกเขียนทับ ไม่ใช่ Thread สนทนาหลายข้อความ responded_by และ responded_at ชี้ผู้ดำเนินการและเวลาล่าสุด ส่วนไฟล์ REPLY ที่แนบในหลายครั้งสะสมอยู่ในกลุ่มไฟล์คำตอบ ไม่ได้ถูกลบเพียงเพราะแก้ข้อความคำตอบ
+
+09.8  การทำงานร่วมกันและรายการเก่า
+
+ทุกคนใน Role ผู้รับเปิดคำขอเดียวกันและเห็นสถานะจากฐานข้อมูลเดียวกัน การบันทึกใช้ Transaction และ Row Lock เพื่อไม่ให้ SQL ชุดเดียวกันแทรกขัดกันระหว่างอัปเดต แต่ไม่ได้มี Version Token ให้ Browser ตรวจว่าเปิดข้อมูลเก่าค้างอยู่ ผู้ใช้คนหลังจึงอาจบันทึกทับคำตอบ/สถานะล่าสุดของคนก่อนหลัง Lock ถูกปล่อยได้ ควรโหลดรายละเอียดล่าสุดก่อนทำงานและประสานกันเมื่อหลายคนรับเรื่องเดียวกัน
+
+รายการเก่าที่ recipient_role เป็น NULL ใช้ Admin เป็นผู้รับผ่าน effectiveRole() ตาม Workflow เดิม ไม่ได้ย้ายรายการเหล่านั้นไป Liaison อัตโนมัติ category_code ที่เป็น NULL แสดงว่าไม่ได้ระบุประเภท ไม่กำหนด Category ย้อนหลังโดยไม่มีหลักฐาน และหลักฐานเก่าที่ไม่มีการจำแนกคำตอบตั้งแต่เดิมใช้ attachment_type เริ่มต้น REQUEST
+
+รายการเก่ายังคงใช้ผู้ส่งเดิมและสิทธิ์อ่านตาม Scope ปัจจุบัน การไม่เห็นคำขอของเพื่อนร่วม Role ที่ส่งให้ Role อื่นเป็นผลจากเงื่อนไขอ่าน ไม่ใช่หลักฐานว่าข้อมูลสูญหาย หากข้อมูล recipient_role ไม่ใช่ NULL และไม่อยู่ในชุด Code ที่รองรับ Helper จะถือเป็นข้อมูลผิดปกติ ไม่ได้แปลงเป็น Admin โดยเงียบ ๆ
+
+09.9  Frontend → Endpoint → Service → Database
+
+index.php ประกอบ UI และคำแปล TH/EN ใช้ DataTables ส่งคำขอรายการไป datatables.php และใช้ AJAX POST แบบ FormData ไป process.php สำหรับ action=create และ action=admin_update ส่วน action=fetch อ่านรายละเอียดผ่าน POST ที่มี CSRF ชื่อ admin_update เป็นชื่อ Action เดิม ไม่ได้จำกัดสิทธิ์ให้ Admin เท่านั้น การตรวจสิทธิ์จริงใช้ DataCorrectionRecipient
+
+DataCorrectionCategory ตรวจและแปลรหัส Category DataCorrectionRecipient กำหนด Matrix, Effective Role, canRead() และ canManage() ส่วน DataCorrectionAttachmentService ตรวจความพร้อม Validation ชุดไฟล์ บันทึก Private Storage และ Metadata ตลอดจนสร้าง URL ของ protected endpoint public\data_correction_message\attachment.php
+
+การสร้างคำขอผูก Message ใหม่ ไฟล์ Audit และ Notification ใน Transaction เดียวตามเส้นทางนี้ การตอบ Lock แถวคำขอ แล้วบันทึกคำตอบ/สถานะ ไฟล์ใหม่ Audit และ Dispatch Notification ก่อน Commit ถ้าล้มเหลวจะ Rollback และทำความสะอาดไฟล์ใหม่ที่เป็นของรอบนั้น ไม่ลบไฟล์หลักฐานเดิม หากผล Commit ไม่แน่นอน Service มีการบันทึกปัญหาและหลีกเลี่ยงการลบไฟล์อย่างเดาสุ่ม จึงต้องให้ผู้ดูแลตรวจ Log ประกอบ
+
+การเก็บไฟล์ใน Filesystem ไม่ใช่ Transaction ของ Database โดยธรรมชาติ จึงต้องมี Cleanup ดังกล่าว ห้ามสรุปว่า DB Rollback หมายความว่า Storage ภายนอก Rollback เองทุกระบบ การเชื่อมไฟล์กับคำขอใช้ Metadata data_correction_message_id ไม่ใช่เดาเลขคำขอจากชื่อไฟล์
+
+09.10  Database Architecture และ Migration ที่เกี่ยวข้อง
+
+data_correction_messages ใช้ id แบบ INT เป็น PK มี subject VARCHAR(255), data_type VARCHAR(120), reference_value และรายละเอียดข้อความ รวม status ซึ่งเริ่ม NEW, admin_reply, sender_user_id, responded_by, created_at และ responded_at ฟิลด์ category_code เป็น CHAR(2) NULL DEFAULT NULL และ recipient_role เป็น VARCHAR(20) ที่ยอม NULL เพื่อรองรับรายการเก่า
+
+sender_user_id และ responded_by ใช้ Join กับ users.id ตามตรรกะ แต่ Metadata Local ไม่พบ Foreign Key ประกาศสำหรับสองคอลัมน์นี้ อย่าสับสนกับตารางไฟล์ซึ่งมี FK จริง data_correction_message_attachments ใช้ id แบบ BIGINT เป็น PK, data_correction_message_id อ้าง data_correction_messages.id และ uploaded_by อ้าง users.id แบบ Foreign Key ที่ตรวจพบ
+
+Metadata ไฟล์มีชื่อเดิม ชื่อจัดเก็บที่ไม่ซ้ำ MIME ขนาด SHA-256 ผู้แนบ IP และเวลา attachment_type เป็น VARCHAR(10) NOT NULL DEFAULT 'REQUEST' Service ยอมประเภท REQUEST สำหรับหลักฐานและ REPLY สำหรับคำตอบ เส้นทาง Private Storage ไม่ใช่ลิงก์สาธารณะที่ควรแจกแก่ผู้ใช้
+
+Migration Category เพิ่มคอลัมน์ Nullable โดยไม่ใช้ CHECK ที่ต่างกันระหว่าง MySQL 5.7 และ MariaDB จึงพึ่ง Strict PHP Validation สำหรับคำขอใหม่ Migration Recipient และ Reply Attachment เป็นการเพิ่มข้อมูลจำแนกบนโครงสร้างเดิม ไม่ได้เพิ่มตาราง Inbox หรือสถานะใหม่ คู่มือนี้อ่าน Schema ที่มีอยู่แล้วเท่านั้น ไม่ได้ Apply Migration และไม่ยืนยันว่า Schema บน Production ตรงกัน
+
+09.11  Authorization และ Security ของไฟล์
+
+List ใช้ sender_user_id เทียบ User ID ของ Session หรือใช้ Effective Recipient Role เป็น Scope Detail และไฟล์ตรวจ canRead() สำหรับคำขอที่ไฟล์นั้นสังกัด Update ใช้ canManage() ซึ่งต้อง Role ตรงผู้รับ Guest และสอง Role ที่ถูกห้ามไม่สามารถเปิด URL ของไฟล์เพื่อข้ามหน้าจอได้ การรู้ Attachment ID หรือ Message ID จึงไม่ใช่สิทธิ์เข้าถึง
+
+Service ตรวจนามสกุลร่วมกับ MIME ที่ตรวจด้วย Fileinfo ภาพตรวจรูปแบบด้วยกลไกอ่านภาพ และ PDF ตรวจ Signature ไม่เชื่อชื่อไฟล์หรือ Content-Type จาก Browser อย่างเดียว ใช้ชื่อสุ่มและ Extension มาตรฐานในการเก็บนอก Web Root ไม่ใช้ชื่อผู้ใช้เป็น Path ข้อมูล SHA-256 ใช้ตรวจความสอดคล้องของไฟล์ ไม่ได้หมายถึงผ่าน Antivirus หรือพิสูจน์ความน่าเชื่อถือของเนื้อหา
+
+attachment.php ให้ GET/HEAD ตามเงื่อนไข ใช้ Content-Disposition แบบ Inline หรือ Attachment สำหรับ Preview/Download และ Header ลดความเสี่ยง เช่น no-store, nosniff และ CSP/Same-origin ตามโค้ด การดู Thumbnail ก็ผ่านการตรวจสิทธิ์เดียวกับ Preview ไม่เปิด Directory Listing ของ Private Storage
+
+ความพร้อม Feature ใช้ URANS_DATA_CORRECTION_ATTACHMENTS_ENABLED และตรวจ Schema/Path ที่เป็น Absolute นอก Web Root พร้อมสิทธิ์อ่านเขียน ไม่ต้องตั้ง APP_ENV เป็น development เพื่อเปิด Production อย่างไรก็ดีค่าที่ Production ใช้จริง “ยังไม่ยืนยัน” หาก Feature ไม่พร้อม UI ซ่อนช่อง Upload และอธิบายว่ายังส่งคำขอโดยไม่มีไฟล์ได้ ไม่ใช่แสดงปุ่มพร้อมแล้วทิ้งไฟล์เงียบ ๆ
+
+09.12  Validation และ Error Handling
+
+PHP รับ Category แบบ String ในชุด '01'–'07' เท่านั้น ค่า 1, '1', รหัสนอกชุด หรือโครงสร้าง Array ไม่ใช่รหัสมาตรฐานที่ยอมรับสำหรับคำขอใหม่ Recipient ต้องตรง Matrix ของผู้ส่ง Subject/ประเภทข้อมูล/รายละเอียดปัจจุบันต้องผ่านข้อกำหนด ช่องอ้างอิงและรายละเอียดไม่ถูกนำไปรันเป็น SQL หรือเปลี่ยนข้อมูล Module ต้นทางด้วยตัวเอง
+
+ไฟล์ที่ส่งผิดฝั่งถูกปฏิเสธ เช่น ส่งชุด Reply ใน action=create หรือส่งชุดหลักฐานใน action=admin_update ขนาดรวมที่ PHP ไม่รับอาจได้ HTTP 413 จำนวนไฟล์ที่ส่งจริงไม่ตรงจำนวนที่คาดหรือไฟล์ไม่ถูกต้องใช้ 422 Feature/Storage ไม่พร้อมอาจใช้ 503 CSRF ไม่ผ่านใช้ 419 Method ไม่รองรับใช้ 405 และกรณีสิทธิ์/ไม่พบข้อมูลใช้ 401/403/404 ตาม Endpoint ไม่ควรแปลทุกข้อผิดพลาดเป็น “ไฟล์ใหญ่” โดยไม่อ่าน Response
+
+ถ้า Preview ไม่ได้ ให้แยกว่ามองไม่เห็นคำขอเพราะ Scope, Feature ปิด, Metadata มีแต่ไฟล์ไม่อยู่, หรือ Browser ไม่เปิด PDF Inline ก่อน เมื่อแจ้งผู้ดูแลให้ระบุเลขคำขอ/ไฟล์ เวลาทำรายการ สถานะ HTTP และข้อความที่แสดง ไม่แนบ Credentials หรือส่ง Private Path ออกนอกระบบโดยไม่จำเป็น การจัดทำคู่มือนี้ไม่ได้ทดสอบ Browser ซ้ำหรือยืนยัน HTTP ทุกเส้นทางใหม่ใน Environment จริง
+
+09.13  Audit Log, System Log และ System Notification
+
+สร้างคำขอใช้ Audit::log() ด้วย Action DATA_CORRECTION_CREATE ผ่านกลไกเดิมพร้อมข้อมูลจำแนกคำขอที่ปลอดภัย ส่วนอัปเดตใช้ DATA_CORRECTION_STATUS_UPDATE เก็บข้อมูลก่อน/หลัง ผู้กระทำจริง Category และ Recipient ตาม Snapshot ที่กำหนด การแนบชุดไฟล์คำตอบบันทึก Metadata ที่เกี่ยวข้องใน Audit ของการอัปเดต เช่น Attachment ID ชื่อ MIME ขนาด Hash ผู้แนบและประเภท ไม่ใส่ Private Storage Path เป็นข้อมูลแสดงทั่วไป
+
+อย่าตีความว่า Create Audit เก็บรายละเอียดไฟล์หลักฐานทุกไฟล์ครบแบบเดียวกับ Reply Snapshot เพราะเส้นทางเริ่มสร้างไม่ได้เรียก Audit แยกต่อไฟล์ ข้อมูลผู้แนบ เวลาและ Hash ยังอยู่ใน Metadata ไฟล์ ส่วนการเปิด List, Fetch, Preview หรือ Download ไม่พบ Dispatch Audit เฉพาะการอ่านในเส้นทางที่ตรวจ
+
+Notification ใช้ NotificationService และ Event เดิม DATA_CORRECTION_CREATE, DATA_CORRECTION_REPLY และ DATA_CORRECTION_STATUS_CHANGE เส้นทาง DCM ที่ส่ง Context Recipient จะแก้ผู้รับเป็นผู้ส่งที่ Active และสมาชิก Active ทุกคนของ Role ผู้รับ แล้วตัด User ID ซ้ำ รวมผู้กระทำหากอยู่ในกลุ่มนี้ ไม่ได้ปล่อยให้ Role List/Exclude Actor เดิมของ Event เปลี่ยน Scope ผู้รับ DCM แบบใหม่นี้โดยตรง แต่ Event ยังต้อง Active และเปิด send_web
+
+คำตอบที่เปลี่ยนเป็นข้อความที่ไม่ใช่ NULL หรือการแนบไฟล์คำตอบใหม่ทำให้เกิด Event ตอบกลับตามเงื่อนไข หากเปลี่ยนสถานะด้วยอาจมีทั้ง Event คำตอบและ Event สถานะในการบันทึกเดียวกัน Notification แต่ละผู้รับมีสถานะอ่านของตน การอ่านของคนหนึ่งไม่ทำให้ทั้ง Role อ่านแล้ว การตั้ง send_email ใน Policy ไม่ใช่หลักฐานว่ามีตัวส่งอีเมลทำงานใน Service นี้
+
+System Error Log ใช้ error_log() เดิมสำหรับ Exception/Storage/Transaction ที่เกี่ยวข้อง ไม่ใช่ Audit เหตุการณ์ธุรกิจอีกชุดหนึ่ง ถ้าต้องสอบย้อนการตอบ ให้ดู responded_by, Audit และเวลาที่สัมพันธ์กัน ไม่ใช้เพียงชื่อ Role ผู้รับแทนตัวผู้ตอบจริง
+
+09.14  ความสัมพันธ์กับ Module อื่น
+
+คำขออาจอ้าง Vessel Master, PPS Mapping, Compliance, Port หรือ Batch ได้ผ่านข้อความประเภทข้อมูลและรายการอ้างอิง แต่ไม่มี FK อัตโนมัติไปทุก Module ผู้รับต้องเปิด Module ต้นทางด้วยสิทธิ์เดิมเพื่อตรวจและแก้ให้ถูก ขั้นตอนเลือก RESOLVED ไม่เปลี่ยนชื่อเรือ Mapping หรือ Compliance Record ให้อัตโนมัติ และไม่ได้มอบสิทธิ์แก้ต้นทางเพิ่มเพียงเพราะได้รับคำขอ
+
+Category และไฟล์แนบทำให้สื่อสารมีบริบทดีขึ้น แต่ไม่ใช่การเปลี่ยนสถานะทางกฎหมายของเรือ Bell ช่วยเตือนให้กลับมาเปิดคำขอ ส่วน Shared Inbox คือรายการ DCM เดิมที่ Scope ตาม Role ไม่ควรสับสนกับหน้าประวัติ Notification หรือใบแจ้งของ Inspector ที่ใช้คำว่า Notification เช่นกัน
+
+09.15  ตัวอย่างสถานการณ์ตั้งแต่เริ่มจนจบ
+
+Liaison พบเลขทะเบียนในข้อมูลอ้างอิงไม่ตรงเอกสาร จึงเปิดคำขอใหม่ ตั้งหัวเรื่องให้ค้นง่าย เลือก 05 Conflicting Data ระบุประเภทข้อมูลและเลขทะเบียนที่พบ เขียนรายละเอียดค่าทั้งสองแหล่งและขอให้ตรวจสอบ เลือก Inspector เป็น Role ผู้รับ แนบภาพ JPG กับเอกสาร PDF เมื่อเลือกภาพผิดหนึ่งภาพจึงกด × แล้วเลือกภาพใหม่ ตรวจว่ารายการที่เหลือถูกต้องก่อนบันทึก
+
+Inspector ที่ Active ใน Role ผู้รับได้รับ Notification และเห็นคำขอเดียวกัน เมื่อเจ้าหน้าที่ผู้รับคนหนึ่งตรวจแล้วจึงเปิดรายละเอียด ตอบสรุปผล แนบ PNG ประกอบคำตอบและเปลี่ยนเป็น IN_PROGRESS ระหว่างรอตรวจต้นทาง ต่อมาผู้รับที่มีสิทธิ์ใน Module ต้นทางดำเนินการตามกระบวนการนั้น แล้วกลับมาแก้คำตอบและเลือก RESOLVED ระบบบันทึก User ID ของผู้ตอบจริงและแจ้งผู้ส่ง/Role ผู้รับตามกลไกเดิม
+
+Liaison กลับจาก Bell ไปเมนูข้อความขอแก้ไขข้อมูล ค้นหัวเรื่อง เปิดอ่านคำตอบ คลิก Thumbnail ของไฟล์คำตอบเพื่อขยายและ Download PDF หากต้องเก็บหลักฐาน แล้วเปิด Module ต้นทางตรวจผลด้วยตนเอง เพื่อน Liaison ที่ไม่ได้ส่งและไม่ใช่ Role ผู้รับจะไม่เห็นเรื่องนี้ การจบคำขอไม่ได้หมายถึงระบบแก้ข้อมูลต้นทางให้ใน Transaction เดียวกัน
+
+
+10  ข้อมูลอ้างอิง / ท่าเรือ
+========================================================================
+
+10.1  วัตถุประสงค์
+
+รายการท่าเรือใช้ตรวจข้อมูลอ้างอิงเกี่ยวกับชื่อท่า ใบอนุญาต ศูนย์ PIPO ผู้ดำเนินการ จังหวัด ประเภทกิจกรรมและสถานะ ช่วยให้ Liaison ใช้ชื่อเดียวกันในการสื่อสารและตรวจบริบทของงานที่เกี่ยวข้อง แต่การอ่านท่าใน Module นี้ไม่ได้เปิดสิทธิ์จัดทำใบแจ้งเข้าท่าหรือควบคุมการขนถ่ายแบบ Inspector
+
+10.2  รายการ การค้นหาและเปิดดู
+
+เปิด public\port\index.php จากหมวดข้อมูลอ้างอิง หน้านี้ Query ref_port แล้วสร้างแถว HTML ก่อนให้ DataTables ทำ Search/Sort/Pagination ฝั่ง Client จึงต่างจาก DCM หรือ Compliance ที่ขอข้อมูลเป็นหน้า ๆ จาก Endpoint ตารางซ่อน Internal ID ย้าย Actions ซ้ายสุดและเริ่ม 10 แถว สามารถเลือกจำนวนต่อหน้าและค้นคำจากข้อมูลในตารางได้ตาม DataTables
+
+ชื่อท่าไทยและอังกฤษแสดงร่วมในช่องชื่อท่า ไม่ใช่สองระบบท่าคนละชุด ถ้ามีชื่ออังกฤษจะแสดงประกอบใต้ชื่อไทย คอลัมน์ถัดไปคือเลขใบอนุญาต ศูนย์ PIPO ผู้ดำเนินการ จังหวัด ประเภทกิจกรรมและสถานะ Query ไม่ได้ตัด is_active = 0 ออก จึงอาจมีท่าที่ไม่ Active อยู่ในรายการด้วย ให้อ่าน Badge สถานะก่อนนำชื่อไปใช้
+
+Liaison มีปุ่มดูใน Actions เท่านั้น ไม่เห็นปุ่มเพิ่ม แก้ไขหรือลบ กดดูเพื่อเปิด public\port\view.php?id=... ซึ่งแสดง ID ภายในพร้อมสถานะ ชื่อไทย ชื่ออังกฤษ เลขใบอนุญาต ศูนย์ PIPO ผู้ดำเนินการ จังหวัด ประเภทกิจกรรม และเวลาสร้าง/ปรับปรุงตามหน้าจอ จากนั้นใช้ปุ่มย้อนกลับเพื่อกลับรายการ การซ่อน ID ในตารางไม่ได้หมายถึงต้องซ่อนเลขอ้างอิงในหน้ารายละเอียดทุกแห่ง
+
+Schema มีข้อมูลโทรศัพท์และที่อยู่ด้วย แต่ Query ของ List/View ที่ตรวจไม่ได้เลือกสองฟิลด์นั้นมาแสดง จึงไม่ควรคาดหวังว่าหน้านี้เป็นสมุดที่อยู่หรือมีข้อมูลติดต่อครบทุกท่า หากค่าบางช่องแสดงเครื่องหมายแทนข้อมูล หมายถึงไม่มีค่าที่นำมาแสดง ไม่ได้ยืนยันว่าไม่มีข้อมูลในเอกสารต้นฉบับของหน่วยงาน
+
+10.3  Business Process และสิทธิ์ของ Role ที่เกี่ยวข้อง
+
+กระบวนการของ Liaison คือค้นท่าที่เกี่ยวข้อง ตรวจชื่อและสถานะ แล้วนำไปใช้อ้างอิงหรือสื่อสาร หากข้อมูลผิดให้ส่ง Data Correction Request พร้อมเลขอ้างอิงและข้อสังเกต ผู้มีสิทธิ์ดูหน้านี้คือ Inspector, Liaison, Superuser และ Admin แต่ผู้จัดการข้อมูลใน UI นี้คือ Admin/Superuser ไม่ใช่ทุก Role ที่ดูได้
+
+ไม่มีสถานะคำขออนุมัติท่าเรือหรือการรับรองโดย Liaison ในหน้าที่ตรวจ is_active เป็นสถานะข้อมูลอ้างอิง ไม่ใช่สถานะว่าท่าอนุมัติการเข้าท่าสำหรับเรือใด หากผู้ดูแลแก้ท่า ผลจะแสดงในรายการเมื่ออ่านใหม่ ไม่ใช่การยืนยันงานคำขอแก้ไขโดยอัตโนมัติ
+
+10.4  System และ Database Architecture
+
+index.php และ view.php เรียก private\initialize.php และ require_role() ก่อนใช้ Database::connect() อ่าน ref_port โดยตรง ไม่มี Port Service ใหม่คั่นในเส้นทางอ่านนี้ ค่า id ในรายละเอียด Bind เป็น Parameter และ Output ผ่าน h() เพื่อ Escape ข้อความ หน้ารายการส่งข้อมูลทั้งชุดที่ Query ได้ให้ Browser ไม่ได้มี Port AJAX List API แบบ Server-side ในหน้าดังกล่าว
+
+ref_port ใช้ id เป็น Primary Key ฟิลด์สำคัญคือ port_name_th, port_name_en, license_no, pipo_center, operator_name, province, port_activity_type, is_active, created_at และ updated_at Metadata ที่ตรวจไม่พบ Foreign Key ประกาศบนตารางนี้ ไม่ควรสมมติว่าชื่อท่าใน PPS ทุกแถวผูกกับ ref_port.id เสมอ เพราะสถิติ PPS ที่ตรวจใช้ข้อความชื่อท่าของต้นทางด้วย
+
+10.5  Validation, Audit, Notification และความสัมพันธ์
+
+Liaison ไม่มีแบบฟอร์มเขียนข้อมูลใน Module นี้ ถ้าไม่ส่ง ID หรือไม่พบระเบียน view.php Redirect กลับรายการ การมี Query ที่ Bind Parameter ช่วยแยกค่าออกจาก SQL แต่ไม่ได้แปลว่าหน้ารายละเอียดตรวจข้อมูลธุรกิจทุกช่อง การอ่านไม่เรียก Audit หรือ Notification เฉพาะเปิดดูในโค้ดเส้นทางนี้ จึงไม่ควรคาดหวัง Bell หลังดูท่า
+
+Module ref_port ฝั่งจัดการเป็นอีกเส้นทางที่มี Guard ของ Admin/Superuser ไม่ใช่ทางเลือกเพื่อให้ Liaison แก้ข้อมูลตรงได้ ข้อมูลท่าเป็นบริบทให้ Dashboard และงานเรือ/ใบแจ้งบางส่วน แต่ชื่อท่าที่แสดงในสถิติต้องอ่านตามแหล่งจริงของแต่ละ Query ไม่ใช่ถือว่ามาจากตารางอ้างอิงนี้ทั้งหมด
+
+10.6  ตัวอย่างสถานการณ์
+
+Liaison ได้รับข้อความระบุชื่อท่าภาษาอังกฤษ จึงใช้ Search ในรายการท่า เปิดดูชื่อไทยและศูนย์ PIPO ตรวจว่าสถานะ Active แล้วใช้ชื่อทั้งสองภาษาในการประสานงาน หากพบจังหวัดไม่ตรงเอกสาร เจ้าหน้าที่บันทึก ID และชื่อท่าลงในคำขอแก้ไขข้อมูล เลือก Admin เป็นผู้รับ แล้วรอผลจากผู้จัดการข้อมูล ไม่แก้หน้า ref_port โดยตรงและไม่สรุปว่าการปิดคำขอเปลี่ยนข้อมูลท่าให้เอง
+
+
+11  ข้อมูลอ้างอิง / ข้อมูลเรือหลัก — ทางเข้าซ้ำสู่ Module เดิม
+========================================================================
+
+11.1  เหตุที่ต้องมีหัวข้อนี้
+
+Sidebar Liaison มี “ข้อมูลเรือหลัก” ในหมวดทะเบียนเรือและมีลิงก์ชื่อเดียวกันอีกครั้งในหมวดข้อมูลอ้างอิง ทั้งสองชี้ public\vessel\vessel_master.php เดียวกัน การแยกเป็นบทนี้เพื่อรักษาลำดับเมนูจริง ไม่ใช่แสดงว่ามี Master สำเนาสองชุดหรือมีระบบแก้ไขต่างหาก
+
+11.2  การใช้งานและ Workflow
+
+เมื่อเข้าจากหมวดข้อมูลอ้างอิง ให้ใช้ขั้นตอนบท 05 ทั้งหมด ได้แก่ค้นเรือ ตรวจใบอนุญาตและทะเบียน เปิด View ดูข้อมูลและ Compliance ย่อย ใช้ Edit เฉพาะฟิลด์ที่ Liaison ได้รับอนุญาต และจัดการเอกสารเรือเฉพาะเมื่อ Feature พร้อมและผ่านเงื่อนไขผู้แนบ ไม่ต้องนำเข้าเรือซ้ำหรือกดบันทึกซ้ำเพียงเพราะเข้าจากเมนูคนละตำแหน่ง
+
+ไม่มีขั้นตอนอนุมัติหรือสถานะเพิ่มเติมจากการเลือกเมนูนี้ การแก้ owner_name หรือขนาดเรือจากทางเข้าหนึ่งจะปรากฏเมื่อโหลดอีกทางเข้าใหม่ เพราะเป็นแถว vessel_master เดียวกัน ค่าใน Browser ที่เปิดค้างอาจยังเก่าจนกว่าจะ Reload
+
+11.3  Architecture, Database และ Security
+
+Endpoint, Service/Helper, ตารางและ Key ใช้ชุดเดียวกับบท 05 คือ public\vessel\vessel_master.php, view.php, edit.php และเส้นทางใบอนุญาต/เอกสารที่กล่าวไว้ ข้อมูลหลักใช้ vessel_master.id และความสัมพันธ์กับ vessel_licenses, vessel_snapshot, etl_import_batches และตารางประกอบ ไม่สร้าง Table หรือ Session Scope ใหม่จากตำแหน่งเมนู
+
+require_role() และการตรวจสิทธิ์ฟิลด์ฝั่ง Server เป็นตัวตัดสินสิทธิ์ ไม่ใช่หมวดเมนูที่กดเข้า Liaison ไม่ได้ลบเรือหรือแก้ชื่อ/ทะเบียนได้เพิ่มจากการเข้าในหมวดอ้างอิง Validation และข้อจำกัดการรับค่าว่างเหมือนเดิม Audit เช่น VESSEL_UPDATE หรือเหตุการณ์เอกสารเกิดจาก Action ที่ทำจริง ไม่ใช่จากการเลือกทางเข้าซ้ำ และไม่ได้สร้าง Notification เพียงเปิดรายการ
+
+11.4  ความสัมพันธ์และตัวอย่างสถานการณ์
+
+Liaison อ่านท่าเรือจากหมวดอ้างอิงแล้วต้องการตรวจเรือ จึงกดข้อมูลเรือหลักในหมวดเดียวกัน ค้นเลขทะเบียนและเปิด View ตรวจใบอนุญาต จากนั้นไป PPS Mapping เพื่อยืนยันความสัมพันธ์ของชื่อ หากกลับมาจากหมวดทะเบียนเรือก็ยังเป็นเรือลำเดิม กรณีต้องการรายละเอียดฟิลด์ทุกช่อง เอกสาร สิทธิ์ และ Error Handling ให้ใช้บท 05 ซึ่งเป็นคำอธิบายฉบับเต็มของระบบเดียวกัน ไม่ต้องถือว่าขั้นตอนในบทนั้นขาดจากเมนูตำแหน่งนี้
+
+
+12  แถบบน / การแจ้งเตือนและประวัติการแจ้งเตือน
+========================================================================
+
+12.1  วัตถุประสงค์และความต่างของคำว่า Notification
+
+Bell บน Topbar เป็น System Notification ส่วนตัว แจ้งว่ามีกิจกรรมที่เกี่ยวข้อง เช่น คำขอแก้ไขข้อมูล การนำเข้าเรือ หรือการเปลี่ยนรหัสผ่าน ไม่ใช่หน้ารับใบแจ้งเรือของ Inspector ซึ่งใช้ชื่อ Notification เช่นกัน ระบบเดียวกันอาจมีคำนี้ในหลายบริบท จึงต้องดูเส้นทางและตารางให้ถูก
+
+หน้าประวัติการแจ้งเตือนของ Liaison คือ public\notifications\index.php ซึ่งอ่าน system_notifications และ system_notification_reads ส่วน public\notifications\datatable.php เป็น Endpoint ของตารางใบแจ้งงาน Inspector ไม่ใช่ API ประวัติ System Notification ของ Liaison อย่าใช้ URL หลังแทนกันแม้ชื่อโฟลเดอร์ใกล้เคียง
+
+12.2  Bell และการอ่านแจ้งเตือน
+
+Topbar แสดงจำนวนที่ยังไม่อ่านและรายการล่าสุดที่ยังไม่อ่านไม่เกิน 5 รายการ JavaScript ใน public\assets\js\notifications.js โหลดข้อมูลเมื่อ DOM พร้อมและ Poll ทุก 60,000 มิลลิวินาที การเปลี่ยนแปลงอาจไม่ปรากฏทันทีที่อีกคนบันทึกงาน จึงควรรอรอบ Poll หรือโหลดหน้าใหม่ก่อนสรุปว่าไม่แจ้ง
+
+คลิกแจ้งเตือนเพื่อทำเครื่องหมายว่าอ่านแล้ว UI อัปเดต Bell/รายการตามผลตอบกลับ พฤติกรรมที่ตรวจเป็นการ Mark Read ไม่ใช่ Deep Link ไปคำขอหรือ Batch ทุกชิ้น ระบบไม่ได้มีคอลัมน์ link_url ใน system_notifications ที่ตรวจ ดังนั้นเมื่ออ่านชื่อเรื่องแล้วต้องเปิดเมนูงานที่เกี่ยวข้องและค้นคำขอ/Batch ต่อเอง
+
+ปุ่มอ่านทั้งหมดเปลี่ยนเฉพาะแจ้งเตือนของผู้ใช้ปัจจุบัน ไม่เปลี่ยนสถานะงานต้นทาง ไม่ตอบคำขอ ไม่ปิดคำขอ และไม่ทำให้สมาชิก Role คนอื่นอ่านแล้ว การเห็น Bell เป็นศูนย์จึงหมายถึงไม่มีแจ้งเตือนที่ยังไม่อ่านของบัญชีนี้ ไม่ได้หมายถึงไม่มีคำขอรอดำเนินการทั้ง Role
+
+12.3  หน้าประวัติ ตัวกรอง และการแบ่งหน้า
+
+เปิดลิงก์ประวัติจาก Bell เพื่อเข้าสู่หน้าที่แสดงการ์ดจำนวนทั้งหมด ยังไม่อ่าน วันนี้และช่วง 7 วัน ค่าการ์ดคำนวณจากผู้ใช้ปัจจุบัน ไม่ใช่ยอดทั้งระบบหรือยอดของเพื่อนใน Role เดียวกัน รายการเรียงเวลาสร้างล่าสุดก่อนและใช้ ID ช่วยเมื่อเวลาเท่ากัน หน้านี้แบ่งหน้า PHP ครั้งละ 25 รายการ ไม่ใช่ DataTables ที่ต้องเริ่ม 10 แถว
+
+ใช้ช่องค้นหาคำใน title, message หรือ event_code และเลือกสถานะทั้งหมด/ยังไม่อ่าน/อ่านแล้ว แล้วส่งแบบฟอร์มกรอง ใช้ปุ่มล้าง Filter เมื่อจะดูทั้งหมด แถวแสดงหัวเรื่อง ข้อความ ประเภท Event เวลาและสถานะอ่าน พร้อมการทำเครื่องหมายอ่านตาม UI เมื่อ Mark Read จากที่หนึ่ง สถานะเดียวกันจะใช้กับ Bell และ History หลัง Refresh ข้อมูล แต่ไม่ได้ลบประวัติ
+
+การ์ดจำนวนยังสะท้อนยอดของผู้ใช้โดยไม่ใช้เงื่อนไข Search ทุกตัวเหมือนรายการ จึงอาจเห็นจำนวนรวมมากกว่าผลค้นหา รายการเก่าที่เลื่อนพ้นหน้าแรกต้องใช้ Pagination หรือคำค้น ไม่ควรคิดว่าหายเพราะ Bell แสดงเพียงห้าอัน
+
+12.4  Workflow และการเลือกผู้รับ
+
+Module ต้นทางเรียก NotificationService::dispatch(event_code, context) Service อ่าน system_notification_events ตรวจ is_active และ send_web จากนั้นเลือกผู้รับตาม recipient_type ซึ่งอาจเป็น actor, users หรือ roles ถ้าเป็น Role ทั่วไปใช้ system_notification_event_roles Join users ที่ Active แล้วตัด User ID ซ้ำและใช้ exclude_actor ตาม Policy
+
+DCM ที่มี Routing Context เป็นกรณีเฉพาะของ Service เดิม ใช้ผู้ส่ง Active ร่วมกับสมาชิก Active ของ Role ผู้รับ และไม่ตัดผู้กระทำที่อยู่ในกลุ่มนี้ตาม exclude_actor แบบทั่วไป รายละเอียดอยู่บท 09 การนำเข้าเรือใช้ Event กลุ่ม VESSEL_IMPORT_* ตาม Policy Local ส่วน PASSWORD_CHANGE ใช้ actor Compliance มีนโยบายผู้รับต่างออกไปตามบท 08 จึงไม่ใช่ทุก Action ที่ส่งให้ทุก Liaison
+
+หากไม่มี Event, Event ปิด, send_web ปิด หรือไม่มีผู้รับที่ Resolve ได้ dispatch() คืน false ไม่สร้าง Notification การที่งานต้นทางสำเร็จจึงไม่ได้รับรองว่าจะมี Bell เสมอ บางเส้นทางเช่น DCM ใช้ Transaction ร่วมกับงานหลัก ขณะที่เส้นทางอื่นจัดการผลส่งต่างกัน ต้องอ่าน Log และ Implementation ของงานนั้น ไม่เหมารวมการ Rollback แบบเดียวกันทุก Module
+
+12.5  System และ Database Architecture
+
+private\shared\topbar.php ประกอบ Bell และข้อมูลเริ่มต้น notifications.js เรียก public\notifications\fetch.php เพื่อดึงยอด/รายการ และเรียก mark_read.php หรือ mark_all_read.php แบบ POST เพื่อเปลี่ยนสถานะ ประวัติ index.php Query ผ่าน PDO โดย Scope r.user_id จาก Session เสมอ ไม่รับ User ID ปลายทางจากแบบฟอร์มให้เปลี่ยนผู้ดูได้เอง
+
+system_notifications ใช้ id เป็น PK มี event_code, title, message, actor_id และ created_at เก็บตัวเหตุการณ์ ส่วน system_notification_reads ใช้ id เป็น PK มี system_notification_id, user_id, is_read และ read_at เก็บผู้รับและสถานะรายบัญชี หนึ่งเหตุการณ์จึงมีแถวผู้รับหลายแถวได้ และผู้รับแต่ละคนอ่านไม่พร้อมกัน
+
+system_notification_events ใช้ id เป็น PK มี event_code และ Policy เช่น recipient_type, severity, exclude_actor, send_web, send_email และ is_active ตาราง system_notification_event_roles ผูก event_id กับ role เพื่อเลือกสมาชิก ความสัมพันธ์เหล่านี้ใช้ Join ใน Service แต่ Metadata Local ไม่พบ FK ประกาศในชุดตารางนี้ ห้ามอ้างว่าการลบ User หรือ Event มี Cascade อัตโนมัติโดยไม่มี Constraint รองรับ
+
+12.6  Authorization, Validation, Audit และ Error Handling
+
+ทุกเส้นทางต้อง Login ประวัติอ่านเฉพาะแถวผู้รับของตน mark_read.php ใช้ทั้ง system_notification_id และ user_id จาก Session ใน UPDATE จึงไม่สามารถทำให้แจ้งเตือนผู้อื่นอ่านแล้วเพียงเดาเลข ID ได้ Method ที่ไม่ใช่ POST ใช้ 405 CSRF ไม่ถูกต้องใช้ 419 ID ไม่เป็นบวกใช้ 422 และไม่มีแถวที่ตนมีสิทธิ์ใช้ 404 หากอ่านแล้วและเป็นของตน Endpoint ยอมรับอย่าง Idempotent
+
+mark_all_read.php ใช้ Scope ของบัญชีปัจจุบันเช่นกัน ไม่ได้บันทึก Audit Action ธุรกิจใหม่สำหรับทุกการอ่าน ในเส้นทางที่ตรวจไม่มีการส่ง Notification อีกครั้งเพื่อแจ้งว่าอ่าน Notification แล้ว การอ่านไม่เปลี่ยน Workflow ของคำขอหรือสถานะ Import
+
+ถ้า Bell ไม่ขึ้น ให้ตรวจว่างานนั้นมี Dispatch จริงหรือไม่ บัญชียัง Active และเป็นผู้รับขณะเกิด Event หรือไม่ และนโยบายเปิด Web หรือไม่ รายการที่สร้างก่อนมีแถวผู้รับของบัญชีไม่ใช่ว่าจะถูก Backfill ให้อัตโนมัติ ส่วน Browser ที่โหลด JavaScript ไม่ได้อาจทำให้ยอดไม่ Refresh แม้แถวในฐานข้อมูลมีแล้ว การส่งอีเมลจริง “ยังไม่ยืนยัน” เพราะ Service เส้นทางนี้ใช้ send_web และไม่ได้มีตัวส่งอีเมลที่ตรวจพบ
+
+12.7  ความสัมพันธ์และตัวอย่างสถานการณ์
+
+Liaison ส่งคำขอให้ Neighboring ต่อมาสมาชิกผู้รับตอบพร้อมไฟล์ ผู้ส่งเห็น Bell หลังรอบ Poll จึงคลิกทำเครื่องหมายอ่าน แล้วเข้าเมนูคำขอ ค้นหัวเรื่องและอ่านผลจริง เมื่อกลับประวัติแล้วเลือกสถานะอ่านแล้วจะยังพบแจ้งเตือนนั้น เพื่อนผู้รับที่ยังไม่อ่านยังมี Bell ของตน เพราะแถว system_notification_reads คนละแถว การที่ผู้ส่งอ่านไม่ทำให้คำขอถูก RESOLVED หรือยืนยันรับผลโดยอัตโนมัติ
+
+
+13  แถบบน / โปรไฟล์ รูปประจำตัว และรหัสผ่าน
+========================================================================
+
+13.1  วัตถุประสงค์และทางเข้า
+
+โปรไฟล์ใช้ดูตัวตนของบัญชี ปรับข้อมูลติดต่อ รูปประจำตัว และเปลี่ยนรหัสผ่านของตน ไม่ใช่หน้าจัดการสมาชิก Role หรือเปิดสิทธิ์ผู้อื่น กดชื่อผู้ใช้หรือเมนู Profile บน Topbar ลิงก์ public\profile.php ทำหน้าที่พาไป public\profile\index.php โดยใช้ User ID จาก Session
+
+13.2  หน้าจอและการแก้ข้อมูลส่วนตัว
+
+หน้าหลักแสดงรูปประจำตัวพร้อมช่องเลือกรูปและปุ่มอัปโหลด ส่วนข้อมูลบัญชีมี Username, ชื่อ-นามสกุล (full_name), Email, Role และประเทศ Username, Role และประเทศเป็นข้อมูลดูอย่างเดียว ประเทศในหน้านี้อ่านชื่ออังกฤษจากตารางประเทศ จึงไม่ควรคาดหวังว่าการเปลี่ยนภาษา UI จะเปลี่ยนค่าประเทศช่องนี้เป็นไทยทุกกรณี
+
+กรอกชื่อ-นามสกุลและอีเมลที่ต้องการแล้วกดบันทึกในแบบฟอร์มข้อมูลส่วนตัว ชื่อห้ามว่าง อีเมลเว้นว่างได้ หากกรอกต้องผ่านรูปแบบอีเมลและไม่ซ้ำบัญชีอื่น โดย Query ยกเว้น ID ของตนเอง ไม่มีช่องเปลี่ยน Username, country_id, role หรือ is_active ในเส้นทางอัปเดตนี้ การแก้ค่า DOM ใน Browser ไม่ได้ทำให้ Server รับฟิลด์เหล่านั้นเพิ่ม
+
+update.php เรียก User::update() แล้ว Redirect พร้อม Flash Message การเปลี่ยนชื่อใน Database ไม่ได้มีโค้ดอัปเดต $session->full_name ใน Endpoint นี้ จึงอาจเห็นชื่อบน Topbar จาก Session เดิมจน Login ใหม่ อย่าบันทึกซ้ำหลายครั้งเพียงเพราะชื่อส่วนบนยังไม่เปลี่ยน ให้ตรวจชื่อในหน้าบัญชีหลัง Redirect ประกอบ
+
+13.3  รูปประจำตัวและข้อแตกต่างจากไฟล์หลักฐาน
+
+เลือก JPG/JPEG/PNG ขนาดไม่เกิน 2 MiB แล้วกดอัปโหลดรูป ไม่ใช่กดบันทึกชื่อหรือรหัสผ่าน รูปในหน้านี้เป็นภาพบัญชี ไม่ใช่เอกสารหลักฐาน DCM และไม่รองรับ PDF การอัปโหลดสำเร็จเปลี่ยน profile_image ของบัญชีและพยายามลบรูปเก่าที่ไม่ใช่ default-user.svg
+
+Endpoint public\profile\upload_photo.php ตรวจ Extension และค่า MIME ที่มากับ $_FILES['profile_photo']['type'] ไม่ได้ใช้ Fileinfo แบบ Attachment Service ของ DCM จึงห้ามอธิบายว่ากลไกตรวจไฟล์ทั้งสองเหมือนกันทั้งหมด ชื่อที่เก็บใช้รูปแบบ user_<id>_<timestamp>.<extension> ใน public\uploads\profile ซึ่งเป็นตำแหน่ง Public ไม่ใช่ Private Storage สำหรับหลักฐาน
+
+หากย้ายไฟล์ไม่สำเร็จหรืออัปเดต User ไม่ได้จะมี Flash Message และพยายามทำความสะอาดไฟล์ใหม่ตามเส้นทางที่กำหนด การลบไฟล์เก่าบางจุดใช้การไม่แสดง Warning จึงไม่ควรรับรองว่ามี Audit แยกครบทุกการลบรูปใน Filesystem รูปบัญชีไม่ควรใช้เก็บเอกสารลับ เพราะสิทธิ์การแสดงไม่ใช่ protected endpoint ของคำขอ
+
+13.4  เปลี่ยนรหัสผ่าน
+
+ใช้แบบฟอร์มเปลี่ยนรหัสผ่านแยกจากข้อมูลส่วนตัว กรอกรหัสปัจจุบัน รหัสใหม่และยืนยันรหัสใหม่ ทั้งสามช่องต้องไม่ว่าง รหัสใหม่กับยืนยันต้องตรงกัน และ PHP ใช้ strlen() ตรวจขั้นต่ำ 8 จึงเป็นการนับไบต์ใน Implementation ไม่ใช่กฎวัดความแข็งแรงหรือจำนวนอักขระ Unicode แบบละเอียด
+
+Server ตรวจรหัสปัจจุบันด้วย password_verify() แล้วสร้าง Hash ใหม่ด้วย password_hash(..., PASSWORD_DEFAULT) ก่อนบันทึก ไม่เก็บรหัสผ่าน Plaintext ในคู่มือนี้และไม่แสดง Hash จริง การเปลี่ยนสำเร็จแสดง Flash Message และส่ง PASSWORD_CHANGE ผ่านระบบเดิมตาม Event Policy
+
+ไม่พบขั้นตอน Force Logout ทุกอุปกรณ์หรือยกเลิกทุก Session หลังเปลี่ยนรหัสผ่านใน Endpoint นี้ จึงไม่ควรอ้างว่าเกิดขึ้นอัตโนมัติ หากสงสัยว่าบัญชีถูกใช้งานผิดปกติให้ประสานผู้ดูแลตามมาตรการหน่วยงาน ไม่พยายามแก้ตาราง users โดยตรง
+
+13.5  Business Process, System และ Database Architecture
+
+กระบวนงานทั้งสามเป็นการดู/ปรับบัญชีที่ Login อยู่โดยไม่เปลี่ยนสถานะงานธุรกิจ index.php อ่าน User ปัจจุบันและข้อมูลประเทศ จากนั้นแบบฟอร์ม POST แยกไป update.php, upload_photo.php และ change_password.php ทุก Endpoint ผ่าน initialize.php, require_login(), Method Check และ CSRF ก่อนใช้ Model User กับฐานข้อมูล
+
+users ใช้ id แบบ BIGINT เป็น Primary Key มี username, full_name, email, password_hash, profile_image, role, country_id และ is_active โดย country_id เป็น Foreign Key ที่ประกาศจริงไป ref_countries.id Role เป็น Enum ของทั้งเจ็ดบทบาท และบัญชี Active ใช้กับ Login/การเลือกผู้รับ Notification แต่การแก้โปรไฟล์ไม่ใช่แบบฟอร์มเปลี่ยนสองค่านี้
+
+ประเทศใช้ ref_countries.id เป็น PK โดยมี country_code และ country_code_alpha2 เป็น Code คนละรูปแบบ รวมชื่อภาษาไทย/อังกฤษ ไม่ควรใส่ประเทศลง profile_image หรือแก้ Label Role แทนการขอผู้ดูแลตั้งบัญชีอย่างถูกต้อง
+
+13.6  Authorization, Audit, Notification และ Error Handling
+
+สิทธิ์อ้าง $session->get_user_id() ไม่รับ ID ของบัญชีอื่นจากฟอร์ม จึงเป็น Self-service สำหรับทุก Role ที่ Login ไม่ใช่สิทธิ์ Liaison จัดการ User List การเปลี่ยนชื่อ/อีเมลใช้ PROFILE_UPDATE รูปใช้ PROFILE_PHOTO_UPDATE และรหัสผ่านใช้ PASSWORD_CHANGE ผ่าน audit_log() ไม่มี Notification สำหรับการแก้ชื่อหรือรูปในเส้นทางที่ตรวจ ส่วน PASSWORD_CHANGE แจ้ง Actor ตาม Policy Local ที่เปิด Web
+
+ข้อมูลไม่ผ่าน Validation, CSRF ผิด, ไม่มี User หรืออัปโหลดผิดแบบจะ Redirect พร้อมข้อความตามภาษา Error จาก Exception บางจุดถูกนำไปจัดรูปแบบ Flash ตามโค้ดเดิม หากรายงานปัญหาให้เก็บเฉพาะข้อความที่จำเป็นและอย่าส่งรหัสผ่านปัจจุบันหรือรหัสใหม่ให้ผู้อื่น ไม่พบระบบกู้รหัสผ่านผ่านอีเมลในขั้นตอนที่บรรยาย จึงไม่ควรเติมขั้นตอน “ลืมรหัสผ่าน” ที่ยังไม่ยืนยัน
+
+13.7  ความสัมพันธ์และตัวอย่างสถานการณ์
+
+ชื่อบัญชีใช้ประกอบผู้ส่ง ผู้ตอบและผู้กระทำในหลาย Module แต่การแก้ชื่อไม่เปลี่ยน User ID หรือย้ายคำขอไป Role ใหม่ Audit บางรายการมีข้อความ/ชื่อที่เก็บไว้ ณ เวลาเกิดเหตุ จึงไม่ควรคาดหวังว่ารายการประวัติทุกชุดจะเปลี่ยนชื่อย้อนหลังเหมือนการ Join ชื่อปัจจุบัน
+
+เมื่อ Liaison เปลี่ยนอีเมลสำหรับติดต่อ ให้เปิดโปรไฟล์ ตรวจ Username ของตน กรอกชื่อและอีเมลแล้วบันทึก จากนั้นหากต้องเปลี่ยนรูปให้เลือก PNG ภายใน 2 MiB และอัปโหลดแยก หากเปลี่ยนรหัสผ่านให้กรอกสามช่องในแบบฟอร์มเฉพาะ ตรวจ Flash และ Notification ของตน แล้วใช้รหัสใหม่ในการ Login ครั้งต่อไป โดยไม่อ้างว่าการแก้ข้อมูลเหล่านี้แก้ Role หรือสิทธิ์คำขอให้ด้วย
+
+
+14  แถบบน / ภาษา การออกจากระบบ และข้อควรรู้บน Mobile
+========================================================================
+
+14.1  เปลี่ยนภาษาและผลต่อข้อมูล
+
+ตัวเลือกภาษาใช้ public\change_language.php?lang=th หรือ lang=en Endpoint รับเฉพาะภาษาที่รองรับ เก็บใน Session แล้ว Redirect กลับตามเส้นทางเดิม UI เรียก t() ผ่านระบบภาษาที่โหลดจาก private\lang ไม่ได้แปลข้อความที่ผู้ใช้กรอกใน subject, note, admin_reply หรือข้อมูลจากเอกสารให้เป็นอีกภาษาอัตโนมัติ
+
+Category, Role และข้อความ UI ที่มีคำแปลเปลี่ยน Label ตามภาษา แต่รหัสฐานข้อมูลอย่าง category_code, recipient_role และ status ไม่ถูกแก้ตามภาษา การอ่านเรือหรือท่าที่มีสองชื่อขึ้นกับฟิลด์และหน้าจอจริง บางหน้าแสดงสองชื่อร่วมกันและบางหน้าใช้ชื่ออังกฤษ จึงไม่รับรองว่าข้อมูลทุกเซลล์เปลี่ยนภาษาทั้งหมด
+
+ควรบันทึกหรือยกเลิกฟอร์มให้เรียบร้อยก่อนเปลี่ยนภาษา เพราะเป็นการเปลี่ยนหน้า/Reload ไม่ใช่การเก็บ Draft ของทุก Modal รายการไฟล์ที่ยังเลือกใน Browser ไม่ใช่ไฟล์บน Server และอาจถูกล้างเมื่อออกจากหน้า การเปลี่ยนภาษาไม่ใช่ Business Action จึงไม่พบ Audit หรือ Notification เฉพาะเหตุการณ์นี้
+
+14.2  ออกจากระบบและ Session หมดอายุ
+
+ใช้เมนู Logout บน Topbar แทนการปิดแท็บเพียงอย่างเดียว public\logout.php บันทึก LOGOUT ผ่าน Audit เดิม เรียก Session logout แล้วพาไป Login การ Logout ไม่ลบคำขอที่บันทึกแล้ว ไฟล์หลักฐาน สถานะอ่าน Notification หรือประวัติงานในฐานข้อมูล และไม่ได้เป็นคำสั่งยกเลิกคำขอที่กำลังเปิดดู
+
+Session กำหนดอายุและเวลาว่างตามบท 00 เมื่อหมดอายุ Endpoint อาจ Redirect กลับ Login หรือ API ส่งปัญหาการยืนยันตัวตนตามเส้นทาง ไม่ควรกดบันทึกซ้ำต่อเนื่องจาก Modal เก่า ให้ Login ใหม่ กลับไปตรวจว่ามีรายการถูกบันทึกแล้วหรือไม่ ก่อนส่งรอบใหม่ การจัดการของ logout() กับการทำลาย Session เมื่อ Timeout ไม่ใช่โค้ดชุดเดียวกัน จึงไม่กล่าวว่าการ Logout ครั้งเดียวทำลายทุก Session ทุกอุปกรณ์
+
+14.3  Desktop, Mobile และการใช้ตารางอย่างถูกต้อง
+
+ใช้ปุ่มยุบ/ขยาย Sidebar เมื่อต้องการพื้นที่อ่านข้อมูล บน Mobile เมนูซ้อนต้องเปิดกลุ่มก่อนเลือกหน้าปลายทาง ตารางหลายคอลัมน์อยู่ใน Container ที่เลื่อนแนวนอนได้ การเลื่อนดูคอลัมน์ไม่ใช่ข้อมูลหาย และ Responsive ไม่ได้หมายถึงทุกคอลัมน์จะวางเต็มจอมือถือโดยไม่มีการเลื่อน
+
+DCM จัดภาพหลักฐาน/คำตอบเป็น Grid ยืดหยุ่น ส่วน Modal อาจต้องเลื่อนในแนวตั้งเพื่อไปช่องคำตอบและปุ่มบันทึก อย่าสับสนปุ่ม × ของไฟล์ที่เลือกกับปุ่มปิด Modal และอย่าปิดหน้าเมื่ออัปโหลดกำลังทำงาน ถ้าใช้ Browser มือถือที่ไม่แสดง PDF Inline ให้ลอง Download ตามสิทธิ์เดิม แต่ไม่ควรอัปโหลดเอกสารซ้ำเพียงเพื่อทดสอบ Viewer
+
+การใช้งานผ่าน Proxy, HTTPS, Browser Policy, การดาวน์โหลดบนเครื่องหน่วยงาน และขนาดหน้าจอจริงของทุกอุปกรณ์ “ยังไม่ยืนยัน” ในงานเอกสารรอบนี้ โค้ดมีรูปแบบรองรับ Responsive แต่ไม่ใช่การรับรอง UAT ใหม่ทุก Browser
+
+14.4  Architecture, Security และตัวอย่างสถานการณ์
+
+ภาษาและการออกจากระบบใช้ Session เดิม ไม่เพิ่มตารางแปลประวัติผู้ใช้หรือระบบ Logout คู่ขนาน การตรวจ Login และ Role ยังอยู่ในแต่ละ Endpoint หลังเปลี่ยนภาษา ชื่อเมนูที่เปลี่ยนไม่ได้เปลี่ยนสิทธิ์ เมื่อ Logout แล้วการเปิดไฟล์หลักฐานที่ต้องตรวจ Login จะเข้าสู่ข้อจำกัดการเข้าถึงเดิม ไม่ได้ทำให้ URL กลายเป็น Public
+
+ตัวอย่างเช่น Liaison เปิดคำขอบนมือถือ เลื่อนอ่านหลักฐานและต้องการส่งภาพให้ผู้รับ จึงเลือกไฟล์ ตรวจ Thumbnail แล้วบันทึกให้สำเร็จก่อน หลังจากนั้นเปลี่ยนภาษาเพื่อสาธิต Label ภาษาอังกฤษ เปิดคำขอเดิมตรวจว่ารหัสและไฟล์ยังเป็นชุดเดียวกัน แล้ว Logout เมื่อจบงาน หากเลือกไฟล์แต่ยังไม่ได้บันทึก ไม่ควรเปลี่ยนภาษาและคาดหวังว่าระบบจะเก็บไฟล์ร่างไว้
+
+
+ภาคผนวก ก  โครงสร้างระบบและแผนที่ความสัมพันธ์ข้อมูล
+========================================================================
+
+ก.1  เส้นทางการทำงานร่วมของระบบ
+
+หน้า PHP ใน public\ เป็น Frontend/Endpoint ที่เปิดผ่าน Web Server ส่วน private\initialize.php ตั้งค่า Path, Time Zone, Configuration, PDO, Model/Helper/Service และ Session แล้วหน้าแต่ละ Module ตรวจสิทธิ์ของตน การมี Sidebar กลางไม่ได้ทำให้ Endpoint ทุกหน้าใช้ Guard เดียวกัน จึงต้องอ่าน Guard ที่ปลายทางด้วย
+
+Database::connect() อยู่ใน private\database\Database.php ใช้ PDO แบบ Exception และ Native Prepared Statements โดยปิด Emulated Prepare การอ่าน/เขียนผ่าน Query โดยตรง, ActiveRecord หรือ Service ขึ้นกับ Module ไม่ใช่ทุกหน้ามี Controller และ Repository เป็นชั้นบังคับเสมอ ตัวอย่าง Login ใช้ Controller ส่วน Port อ่านผ่าน PDO ในหน้าปลายทางได้โดยตรง
+
+ด้าน Browser ใช้ Layout ร่วมจาก private\shared\header.php, sidebar.php, topbar.php และ footer.php ตารางที่กำหนดใช้ public\assets\js\urans-datatables.js เป็น Helper มาตรฐาน ส่วนการแจ้งเตือนใช้ public\assets\js\notifications.js หน้า DCM มี JavaScript จัด Modal, AJAX, ไฟล์ที่ยังไม่ส่งและ Grid ที่บันทึกแล้วใน index.php ไม่ได้สร้างระบบ Upload ภายนอกเพิ่ม
+
+การอ้างไฟล์ในคู่มือเป็นจุดตรวจย้อนกลับ ไม่ใช่สิทธิ์ให้ผู้ใช้เข้าถึง private\ ผ่าน URL และไม่ควรย้ายไฟล์หลักฐานจาก Private Storage เข้า public\ เพื่อให้เปิดง่าย Security ของไฟล์ขึ้นกับ Endpoint ที่ตรวจผู้ใช้และคำขอ ไม่ใช่การซ่อนชื่อ Directory อย่างเดียว
+
+ก.2  ข้อมูลบัญชี ประเทศ และท่าเรือ
+
+users.id เป็น Key บัญชีที่ใช้ Session, Audit, ผู้สร้าง/ผู้ตอบ และผู้แนบไฟล์ ประเทศของบัญชีใช้ users.country_id → ref_countries.id แบบ FK จริง Role Code มี superuser, admin, inspector, liaison, neighboring, international และ executive ประเทศเป็นข้อมูลอ้างอิง ไม่ใช่หลักฐานว่าทุก Query ของผู้ใช้ถูกกรองประเทศแล้ว
+
+ref_countries.id เป็น PK, country_code เป็น CHAR(3) และ country_code_alpha2 เป็น CHAR(2) โดยเป็น Unique Code คนละรูปแบบ ชื่อจริงใช้ country_name_th และ country_name_en ส่วน is_active ช่วยคัดข้อมูลอ้างอิงตามหน้าที่เลือกใช้ ห้ามนำ Code ประเทศไปแทน ID ตัวเลขในฟิลด์ที่ต้องการ Foreign Key
+
+ref_port.id เป็น PK อิสระของท่าเรือ ชื่อ ใบอนุญาต PIPO ผู้ดำเนินการและสถานะถูกใช้ในหน้าข้อมูลอ้างอิง โดยไม่พบ FK ประกาศบนตารางนี้ การ์ดท่าใน Dashboard นับ Active แต่หน้ารายการท่าไม่ตัด Inactive ออก สองจำนวนจึงไม่ต้องเท่ากัน
+
+ก.3  ข้อมูลทะเบียนเรือและ ETL
+
+etl_import_batches.id เป็น PK ของงานนำเข้า ฟิลด์ source_system, source_country_id, data_type, source_year, source_file_name และ source_file_hash อธิบายต้นทาง ส่วน status, total_rows, success_rows, error_rows, warning_rows, started_at และ finished_at อธิบายผลประมวลผล source_file_hash เป็น Unique และ source_country_id เป็น FK ไปประเทศที่ประกาศจริง imported_by/created_by เป็นข้อมูลติดตามผู้ทำงาน แต่ไม่ได้หมายถึง List กรองเจ้าของ
+
+vessel_snapshot.id เป็น PK ของแถวที่อ่านจากไฟล์ มี batch_id → etl_import_batches.id, source_country_id → ref_countries.id และ vessel_id → vessel_master.id เป็น FK จริง เก็บ row_no, raw_payload_json, row_status, error_message, vessel_action, license_action และ conflict_type สำหรับตรวจที่มา แถวหนึ่งที่มี ERROR อาจไม่มี vessel_id เพราะยังรวม Master ไม่สำเร็จ
+
+vessel_master.id เป็น PK ของตัวเรือ ฟิลด์ registry_id มี Index แต่ไม่ใช่ Unique ตาม Metadata ส่วน license_no แบบเดิมมี Unique Constraint ข้อมูลมิติเป็น DECIMAL(10,2) และ lbr_ratio เป็น Generated Column แบบ Stored จึงไม่ใช่ค่าที่ควรพิมพ์ทับจากหน้า Edit
+
+ความสัมพันธ์ FK จริงของ Master ที่สำคัญคือ flag_state_id และ owner_country_id ไปประเทศ first_seen_batch_id และ last_seen_batch_id ไป Batch และ current_version_id ไป vessel_version_log.id สถานะ data_status แยกจาก is_active และ deleted_at การมี deleted_at ไม่ว่างเป็น Logical Delete ไม่ใช่เปลี่ยนชื่อเรือเป็นคำว่าเลิกใช้
+
+vessel_licenses.id เป็น PK ของใบอนุญาตลูก vessel_id เชื่อม Master ใน Query โดย Metadata ที่ตรวจไม่พบ FK ประกาศบนตารางใบอนุญาตนี้ ฟิลด์ license_no, is_active และ First/Last Seen ช่วยแยกว่าเป็นใบใดและยังใช้งานหรือไม่ หมายเลขใบอนุญาตลูกจึงไม่ใช่ Key ตัวเรือ และการปิดใบหนึ่งไม่เท่ากับลบเรือ
+
+vessel_version_log.id เป็น PK มี FK จริงจาก vessel_id, batch_id และ snapshot_id ไป Master/Batch/Snapshot เก็บ change_type, changed_by, changed_at, changed_fields_json และ snapshot_json ส่วน vessel_remark.id ใช้ vessel_id และ related_version_id เป็น FK และ vessel_dqf_flag.id ใช้ vessel_id กับ based_on_version_id เป็น FK ทั้งสองตารางมีข้อมูลการติดตามของตน แต่การมีโครงสร้าง Version/Remark ไม่ยืนยันว่าเส้นทาง Import/Edit ปัจจุบันเขียนประวัติครบทุกครั้งหรือมี UI ให้ Liaison ทุก Action
+
+vessel_dqf_flag ใช้ dqf_code, severity, evidence_json, is_active และข้อมูล Resolve เพื่อแสดงคุณภาพข้อมูล ระดับ INFO/WARN/HIGH เป็นชุดของ DQF ไม่ใช่ Compliance Severity ตารางสถิติใช้ Active Flag ตาม Query ไม่ได้เปิดหน้าสั่งปิด Flag ด้วยมือให้ Liaison
+
+ก.4  เอกสารของเรือเทียบกับเอกสารของคำขอ
+
+vessel_attachments.id เป็น PK เอกสารเรือ มี FK จริงจาก vessel_id ไป Master, license_id ไปใบอนุญาต และ uploaded_by/deactivated_by ไป users ฟิลด์ document_type แยก VESSEL_REGISTRATION จาก FISHING_LICENSE ส่วน is_active และ Deactivation Metadata เก็บสถานะใช้งาน ชื่อสุ่ม Stored File มี Unique Constraint และไฟล์อยู่ Private Storage ตาม Service ของเอกสารเรือ
+
+data_correction_message_attachments.id เป็น PK ไฟล์ของคำขอ ไม่ใช่ไฟล์ของ Master แม้เนื้อหาอาจเป็นเอกสารฉบับเดียวกัน ใช้ FK data_correction_message_id ไป data_correction_messages และ uploaded_by ไป users ส่วน attachment_type แยก REQUEST/REPLY ไม่มีขั้นตอนอัตโนมัติย้ายเอกสารจากคำขอไป vessel_attachments เมื่อคำขอ RESOLVED
+
+ทั้งสองกลไกเก็บชื่อเดิม ชื่อจัดเก็บ MIME ขนาดและ Hash แต่ Feature Gate และสิทธิ์อาจต่างกัน ส่วนรูปบัญชีเก็บเพียง users.profile_image และอยู่ Public Directory ไม่ใช่หนึ่งในสองตารางนี้ จึงต้องไม่อธิบายกฎการเข้าถึงของทั้งสามแบบเหมือนกัน
+
+ก.5  PPS และตัวเลขสถิติ
+
+pps_import_batches.id เป็น PK ของงานนำเข้า PPS แยกจาก etl_import_batches ของทะเบียนเรือ ฟิลด์ที่ช่วยติดตามคือ original_filename, file_hash, status, port_call_count, item_count, inserted_count, updated_count, skipped_count, error_count, uploaded_by และเวลาจบ Liaison ไม่มีสิทธิ์เปิดหน้าจัดการ Import PPS เพียงเพราะอ่านสถิติ PPS ได้
+
+pps_port_calls.id เป็น PK ของการเข้าท่า มี import_batch_id เป็น Logical Reference ไป Batch PPS และ eta_at สำหรับสถิติ ประกอบชื่อเรือ ทะเบียน vessel_registration_no, psm_port, post_inspection_port และข้อมูลต้นทางอื่น ส่วน pps_catch_items.id เป็น PK รายการสัตว์น้ำ ใช้ port_call_id ไปการเข้าท่าและ import_batch_id ไป Batch ใน Query เก็บ species_name และ quantity_kg สำหรับรวมผล Metadata ไม่พบ FK ประกาศบนตาราง PPS กลุ่มนี้ จึงไม่อ้าง Cascade จากความสัมพันธ์เชิงตรรกะ
+
+pps_vessel_mapping.mapping_id เป็น PK เฉพาะตาราง Mapping ไม่ใช้ชื่อ id ข้อมูล source_vessel_name/source_registration_no และค่าที่ Normalize ช่วยจับคู่กับ vessel_id ของ Master ใช้ match_method, confidence_score, verified_by, verified_at และ remark อธิบายผล Metadata ไม่พบ FK ประกาศสำหรับ vessel_id หรือผู้ตรวจยืนยัน การอ่าน Mapping ต้องดูทั้ง Method กับสถานะยืนยันที่คำนวณจากข้อมูล ไม่ควรหา Column ชื่อ status โดยเดาจาก Label UI
+
+สถิติทั่วไปใช้ PPS Port Call/Catch โดยตรงตามบท 02 ไม่ได้คำนวณเรือไม่ซ้ำด้วย vessel_master.id ทุกกรณี จึงอาจมีจำนวนเรือไม่เท่ากับจำนวน Active Master และไม่ได้พิสูจน์ว่า Mapping ทั้งหมดถูกยืนยันแล้ว
+
+ก.6  Compliance และแหล่งอ้างอิง
+
+vessel_compliance_records.id เป็น PK ใช้ vessel_master_id, record_type_id, country_id, notification_id และ transhipment_control_id เป็น Logical References ฟิลด์ source_reference_no, case_reference_no และ fine_currency เป็นชื่อจริงของช่องอ้างอิงต้นทาง เลขคดีและสกุลเงิน อย่านำชื่อ Label ทั่วไปไปใช้เป็นชื่อคอลัมน์ใน SQL
+
+ref_compliance_record_types.id เป็น PK และมี record_group, record_code, record_name_th/en, default_score และ is_active ส่วน vessel_compliance_status_history.id กับ vessel_compliance_attachments.id อ้าง compliance_record_id ในตรรกะ Metadata ไม่พบ FK ประกาศบนกลุ่ม Compliance ที่ตรวจ การมี Attachment Table ไม่ได้เปิด Preview/Download ในหน้าปัจจุบันดังที่บท 08 ระบุ
+
+notifications เป็นตารางใบแจ้งธุรกิจและ transhipment_controls เป็นตารางควบคุมการขนถ่ายที่ Service/สถิติอ้างผ่าน ID วันที่และสถานะตาม Query การรับรอง Constraint ทุกตัวและการอธิบายแบบฟอร์ม Inspector ทั้งหมดอยู่นอกสิทธิ์ใช้งานของ Liaison ในคู่มือฉบับนี้ ส่วนที่ไม่ได้อ่าน Metadata ครบทุกคอลัมน์ของสองตารางดังกล่าว “ยังไม่ยืนยัน” ไม่ใช้การมองเห็นตัวเลขสรุปเป็นเหตุขยายสิทธิ์ไปงาน Inspector
+
+ก.7  คำขอ Log และ Notification
+
+data_correction_messages.id เป็น PK คำขอ sender_user_id อ้างบัญชีผู้ส่ง responded_by อ้างผู้ตอบล่าสุด recipient_role เป็น Role Code ไม่ใช่ FK ไป User รายบุคคล category_code เป็นมาตรฐานสองหลัก Nullable เพื่อรายการเก่า และไม่มี Table Category อีกชุดหนึ่ง สมาชิก Role อ่านแถวเดียวกันไม่ใช่สำเนาหนึ่งแถวต่อคน
+
+audit_logs.id เป็น PK ของประวัติการกระทำ เก็บ user_id, username, role, action, target_table, record_id, description, ip_address, user_agent และ created_at การบันทึกใช้ Model/Helper เดิม ไม่พบ FK ประกาศที่บังคับทุก target_table/record_id เพราะเป็น Audit หลายชนิด Entity ข้อมูลใน Description อาจเป็นข้อความหรือ Snapshot ตาม Action ไม่ใช่ Schema ของ Business Record สำเนาครบทุกช่อง
+
+system_notifications.id เก็บเหตุการณ์ร่วม ส่วน system_notification_reads.id เก็บสถานะต่อผู้รับ โดย system_notification_id เชื่อมกับเหตุการณ์และ user_id เชื่อมบัญชีตามตรรกะ system_notification_events กับ system_notification_event_roles เป็น Event Matrix ประกาศผู้รับและนโยบาย ไม่ใช่ Workflow State Machine ของทุก Module ไม่มี link_url ในตารางแจ้งเตือนที่ตรวจ และไม่ได้หมายความว่าทุกการเปลี่ยนค่ามี Notification เสมอ
+
+ก.8  วิธีใช้แผนที่ข้อมูลในการสอบย้อน
+
+เมื่อมีข้อสงสัยเรื่องทะเบียน ให้เริ่ม Master ID แล้วตาม last_seen_batch_id ไป Batch และแถว Snapshot ที่ vessel_id ตรงกัน เมื่อมีปัญหา PPS ให้เริ่มคู่ชื่อ/ทะเบียนต้นทางและ Mapping ID แล้วตรวจ Master ที่เลือก เมื่อเป็นคำขอแก้ไขให้เริ่ม Message ID ตามไฟล์ด้วย data_correction_message_id และใช้ Audit เวลาเดียวกันค้นผู้กระทำจริง การเทียบเพียงชื่อเรือหรือชื่อไฟล์อาจผิดรายการเพราะไม่ใช่ Unique Key ทุกแห่ง
+
+การสอบย้อนเป็นหน้าที่ที่ต้องมีสิทธิ์ในแต่ละเส้นทาง Liaison ไม่ได้เข้าหน้า Audit Logs โดยตรงในระบบปัจจุบัน จึงส่งเลขอ้างอิงและเวลาให้ผู้ดูแลช่วยตรวจตามกลไกเดิม ไม่ใช้คู่มือนี้เป็นคำสั่งให้ Query ข้อมูลส่วนบุคคลหรือเปิด Private Storage โดยตรง
+
+
+ภาคผนวก ข  ตารางสิทธิ์และเส้นทางที่ไม่ใช่งานของ Liaison
+========================================================================
+
+ข.1  สรุปขอบเขตที่ใช้งานได้
+
+รายการต่อไปนี้สรุปสิทธิ์ Liaison ที่ตรวจจาก Endpoint ไม่ใช่รายการสิทธิ์ที่เสนอใหม่ รายละเอียดเงื่อนไขแต่ละฟังก์ชันต้องอ่านบทของตน เพราะคำว่าแก้ไขได้ไม่ได้หมายถึงทุกฟิลด์
+
+หน้าภาพรวม                 เปิดได้เฉพาะ Dashboard ของ Liaison; ไม่มี Action เขียนข้อมูล
+สถิติทั่วไป                  อ่านสรุปได้; ไม่มีฟอร์มแก้ข้อมูลต้นทาง
+นำเข้าทะเบียนเรือ           Upload XLSX/ประมวลผลได้; Pipeline ปัจจุบันเฉพาะที่บท 03 อธิบาย
+ประวัตินำเข้า               อ่าน Batch/รายละเอียด/ผลแถวได้; ไม่มี Undo Batch
+ข้อมูลเรือหลัก              อ่านและแก้เฉพาะ Owner/Type/Dimensions/GT ที่อนุญาต
+ใบอนุญาตใน Vessel View    ปรับ Active ของใบตาม Endpoint ได้; ไม่ใช่สิทธิ์แก้เลขทะเบียนเรือ
+เอกสารเรือ                  ดู/Upload เมื่อ Feature พร้อม; ปิด/เปิดเอกสารตนตามสิทธิ์
+สถิติคุณภาพทะเบียน         อ่าน KPI/Chart ได้; ไม่ใช่หน้าปิด DQF ด้วยมือ
+PPS Vessel Mapping         Sync/Confirm/Manual Change ตามเงื่อนไขได้
+Compliance                 Read-only; ไม่มี Add/Edit/Verify/Cancel/Delete ของ Liaison
+Data Correction Request    สร้างตาม Matrix; ดูที่ส่งเอง/รับตาม Role; จัดการเฉพาะเป็นผู้รับ
+ท่าเรือ                     Read-only; ไม่มี Add/Edit/Delete ของ Liaison
+System Notification         อ่าน/Mark Read เฉพาะผู้รับบัญชีตน
+Profile                     แก้ข้อมูลติดต่อ/รูป/รหัสผ่านตน; ไม่แก้ Role/Country/Username
+
+ข.2  ความต่างจาก Role อื่นที่กระทบงานประสาน
+
+Admin/Superuser จัดการข้อมูลอ้างอิงและผู้ใช้ได้มากกว่า Liaison แต่ไม่ใช่สิทธิ์ข้าม Scope DCM ทุกเรื่องใน Working Tree ปัจจุบัน Inspector สร้าง Compliance และดำเนินการใบแจ้ง/การขนถ่ายได้ตาม Guard ของ Module ขณะที่ Liaison เห็นสรุปและประวัติบางส่วนแต่ไม่เปิดหน้า Inspector ทดแทน
+
+Neighboring มีสิทธิ์ Import ทะเบียนตาม Guard ร่วมและเป็น Recipient DCM ได้ แต่ไม่ควรสรุปว่ามี PPS Mapping แบบ Liaison Executive/International อ่านบาง Module ที่ Guard อนุญาต เช่น Compliance ได้ แต่ถูกห้าม Data Correction ทั้ง Menu/Endpoint/Attachment โดยเฉพาะ International อาจเข้าหน้า Audit ตาม Guard ของหน้านั้นได้ซึ่งไม่ได้ทำให้ Liaison เข้าได้
+
+ข.3  หน้าที่ไม่ควรรวมเป็น Module Liaison
+
+หน้าใบแจ้งของ Inspector ใน public\inspector\notification\ และเส้นทาง Preliminary Weight/Notification Port เป็นงาน Role อื่น ส่วน public\transhipment_controls\ กำหนด Guard ต่างหาก การมีเลขรวมในสถิติหรือลิงก์ Reference จาก Compliance ไม่เปลี่ยนสิทธิ์ดังกล่าว
+
+หน้าจัดการ PPS Import, PPS Batch, PPS Data และ PPS Statistics จำกัด Admin/Superuser ตามหน้า ที่ Liaison ใช้จริงคือ PPS Vessel Mapping ไม่ใช่ทุกหน้าภายในโฟลเดอร์ PPS เช่นเดียวกับหน้าจัดการ Models, Admin Users, Ref Person, Ref Port และประเภท Compliance ซึ่งไม่ใช่ Module แก้ไขของ Liaison
+
+public\audit_logs\index.php อนุญาต Admin/Superuser/International ไม่ใช่ Liaison ส่วน Species จำกัด Inspector/Admin/Superuser แม้ชื่อปรากฏในฐานข้อมูลหรือ DataTables ของระบบก็ไม่ควรบรรจุเป็นบทใช้งานสำหรับ Liaison ไม่มีหลักฐานให้ถือว่าการเรียก URL ตรงเป็นวิธีเปิดสิทธิ์ที่ Sidebar ไม่แสดง
+
+Utilities สำหรับพัฒนาและ Directory ที่ไม่มีหน้าธุรกิจใช้งานไม่ถือเป็น Module Liaison คู่มือนี้จึงไม่ได้สอนใช้ Script เครื่องมือของผู้พัฒนาเพื่อข้าม Login หรือจัดการ Credential
+
+ข.4  ตรวจ UI และ Server แยกกัน
+
+ปุ่มที่มองเห็นบอกเพียงว่า Template คิดว่า Role ทำได้ ณ เวลาสร้างหน้า ผลสุดท้ายยังขึ้นกับ Endpoint, สถานะปัจจุบัน, ตัวตนผู้สร้าง/ผู้แนบและ Feature Gate การกดลิงก์ที่มีอยู่แต่ปลายทางปฏิเสธอาจเป็นพฤติกรรมจาก Guard ที่ต่างกัน ไม่ใช่หลักฐานว่าได้รับสิทธิ์แล้ว
+
+Session เก็บ Role และประเทศจาก Login ส่วนบาง Service เช่นการอัปโหลดคำตอบยังอ่านบัญชี Active/Role ปัจจุบันซ้ำตาม Implementation การเปลี่ยน Role โดยผู้ดูแลระหว่างเปิดหน้าอาจต้อง Login ใหม่เพื่อให้ Session ตรงข้อมูล คู่มือไม่ได้รับรองว่าทุก Endpoint Refresh Role จาก Database ทุก Request
+
+
+ภาคผนวก ค  สถานะ กระบวนงาน และคำศัพท์ที่ต้องไม่สับสน
+========================================================================
+
+ค.1  สถานะการนำเข้าและสถานะข้อมูลเรือ
+
+PENDING/SUCCESS/PARTIAL/FAILED/ABORTED ของ etl_import_batches อธิบายงานนำเข้า ไม่ใช่สถานะตัวเรือ บางค่ามีใน Enum แต่เส้นทางประมวลผลที่ตรวจไม่ได้สร้างทุกค่าในทุกเหตุการณ์ โดยเฉพาะ Rollback อาจทำให้ไม่มีแถว FAILED เหลือ การยืนยันผลต้องดู Batch ที่ Commit แล้วกับ Log
+
+OK/ERROR/WARNING ของ Snapshot อธิบายหนึ่งแถว ไม่ใช่ทั้งไฟล์ ส่วน ACTIVE/NOT_IN_LATEST_FILE/RETIRED ของ Master อธิบาย data_status และ is_active/deleted_at เป็นอีกมิติ การไม่พบในไฟล์ใหม่ไม่ได้ยืนยันว่ามีขั้นตอนอัตโนมัติเปลี่ยน NOT_IN_LATEST_FILE ใน Pipeline ปัจจุบันตามที่บท 03 ชี้ไว้
+
+VESSEL_REGISTRATION/FISHING_LICENSE เป็นชนิดเอกสารเรือ ส่วน REQUEST/REPLY เป็นชนิดไฟล์คำขอ ไม่ใช่ชนิดนามสกุล PDF/JPG/PNG การปิด Active เอกสารไม่ใช่ลบ Metadata หรือทำให้ Hash เปลี่ยน
+
+ค.2  สถานะและวิธีจับคู่ PPS
+
+REGISTRATION_EXACT และ NAME_EXACT เป็น Method ที่จับคู่ตามข้อมูลต้นทาง MANUAL คือผู้มีสิทธิ์เลือก Master พร้อมเหตุผล AMBIGUOUS คือมีหลายตัวเลือก และ UNMATCHED คือไม่จับคู่ตามเงื่อนไข ส่วน VERIFIED เป็นสถานะที่หน้าแสดงจากข้อมูลยืนยัน ไม่ใช่ Method ใหม่ที่ต้องเขียนทับ NAME_EXACT ทุกครั้ง
+
+ค่าความมั่นใจ 100 จาก Exact Registration, 90 จาก Exact Name และ 100 หลัง Confirm/Manual เป็นกฎใน Service ไม่ใช่ผลวิเคราะห์ความเสี่ยงเรือหรือร้อยละว่าข้อมูลทุกฟิลด์ถูกต้อง การเปลี่ยน Mapping ไม่เปลี่ยนชื่อดิบจาก PPS
+
+ค.3  สถานะ Compliance สามแกน
+
+verification_status บอกการยืนยันข้อมูล case_status บอกสถานการณ์คดี และ record_status บอกการใช้งานของแถว ตัวอย่าง VERIFIED ไม่ได้เท่ากับ CONVICTED และ CANCELLED ของแถวไม่ได้หมายถึงคดีถูก DISMISSED ต้องอ่านทั้งสามแกนพร้อมแหล่งข้อมูล
+
+Severity INFORMATION/LOW/MEDIUM/HIGH/CRITICAL ใน Compliance แยกจาก DQF INFO/WARN/HIGH แม้คำคล้ายกัน ไม่พบหลักฐานพอให้กล่าวว่าเปิดหน้าสถิติแล้วคำนวณ Severity ของ Compliance ให้อัตโนมัติหรือปรับ Risk Model ทุกครั้ง
+
+ค.4  สถานะคำขอ Category และผู้รับ
+
+NEW/IN_PROGRESS/RESOLVED/REJECTED เป็นชุดสถานะ DCM ที่มีอยู่ การเลือก RESOLVED คือผลดำเนินการที่ผู้รับบันทึก ไม่ใช่คำสั่งแก้ทุก Entity ที่ข้อความอ้างถึง category_code '01'–'07' จำแนกข้อสังเกต ไม่มีผลรับรองความผิดของข้อมูลหรือของเรือ และ category_code NULL ของรายการเก่ายังหมายถึงไม่ระบุ
+
+recipient_role NULL ใช้ Admin ตาม Legacy Workflow ส่วน Code ของ Role ที่ระบุแล้วเป็นผู้รับร่วม ไม่ใช่ผู้ตอบคนล่าสุด responded_by ต่างหากชี้ผู้กระทำจริง Self-role ส่งได้ตาม Matrix และผู้ส่งจึงมีสิทธิ์จัดการได้เมื่อ Role ตรงผู้รับเท่านั้น ไม่ได้จัดการทุกคำขอที่ตนสร้างเสมอ
+
+ค.5  อ่านแล้ว Audit และ System Log
+
+is_read/read_at ของ System Notification เป็นสถานะรายผู้ใช้ ไม่ใช่การอนุมัติ การรับผิดชอบงาน หรือเปลี่ยน DCM Status Audit เป็นบันทึก Action ผู้กระทำกับเป้าหมาย ส่วน error_log() เป็นข้อมูลวินิจฉัยการทำงาน การไม่มี Error ไม่ใช่หลักฐานว่าผู้รับอ่าน Notification แล้ว และการมี Audit ไม่ยืนยันว่ามีอีเมลถูกส่ง
+
+คำว่า “Private” ในเอกสารหลักฐานหมายถึงไม่เปิดไฟล์ตรงผ่าน Web Root และต้องตรวจผ่าน Endpoint ไม่ได้หมายถึงผู้แนบเท่านั้นที่ดูได้ ผู้ส่งและสมาชิก Role ผู้รับมีสิทธิ์ดูไฟล์ DCM ตาม Scope ส่วนคำว่า “Read-only” ใน Compliance ไม่ได้หมายความว่ามองเห็นเฉพาะข้อมูลที่ตนสร้าง
+
+
+ภาคผนวก ง  แนวทางตรวจสอบปัญหาตามกลไกเดิม
+========================================================================
+
+ง.1  ลำดับตรวจที่ไม่ทำให้เกิดข้อมูลซ้ำ
+
+เมื่อหน้าไม่ทำงาน ให้เริ่มจาก Session และ Role ก่อน ตรวจว่าอยู่ Module ที่ Liaison มีสิทธิ์และไม่ได้เปิดหน้า Inspector จากลิงก์ Reference จากนั้นดู Filter และ Pagination ว่ามีเงื่อนไขเก่าค้างหรือไม่ แล้วจึงแยกว่าเป็นข้อมูลไม่พบหรือ AJAX/Database Error ห้ามสรุปจากตารางว่างอย่างเดียว
+
+กรณีกดบันทึกแล้วไม่แน่ใจผล ให้ตรวจรายการด้วยหัวเรื่อง เลขทะเบียนหรือ Batch ที่เกี่ยวข้องก่อนกดใหม่ เพราะการส่งซ้ำอาจเป็นอีกคำขอ/อีกการอัปเดต ไม่ได้มี Idempotency Token ทุกฟอร์ม แม้ Import ตรวจ Hash ซ้ำและ Mark Read ทำซ้ำได้ ก็ไม่ใช่คุณสมบัติของทุก Action
+
+ง.2  ปัญหา Import และ Master
+
+ไฟล์ Import ที่ถูกปฏิเสธก่อนเริ่มอาจไม่มี Batch ใหม่ ให้ดูข้อความปฏิเสธและ VESSEL_IMPORT_REJECTED ตามจุดที่เกิด ถ้ามี Batch PARTIAL ให้ดู Snapshot แยก ERROR กับ WARNING และตรวจ conflict_type ไม่เปลี่ยนชื่อไฟล์เดิมแล้วหวังให้ผ่านการตรวจ Hash หากเนื้อหายังเท่าเดิม
+
+ถ้าปุ่มแก้ไขไม่ปรากฏให้ตรวจ Role ก่อน ถ้าแก้บางฟิลด์แล้วไม่เปลี่ยนให้ดู Allowlist ของ Liaison และกฎค่าว่าง ไม่ตีความว่าหน้าจอควรแก้ชื่อ/ทะเบียนได้เพราะมีช่องข้อมูลแสดงอยู่ การที่ใบอนุญาตหนึ่งไม่แสดงใน List อาจเป็นเพราะ Inactive ต้องดูรายการใบอนุญาตใน View ตามสิทธิ์ ไม่สร้างเรือซ้ำเพื่อให้เลขใบอนุญาตกลับมา
+
+ง.3  ปัญหา Mapping และ Compliance
+
+Mapping ที่เลือก Vessel เดิมและบันทึกไม่ผ่านเป็น Validation ที่ตั้งไว้ ไม่ใช่ความผิดพลาดของ Database Confirm ต้องตรงเงื่อนไข NAME_EXACT/90 หากไม่ตรงให้ตรวจรายละเอียดล่าสุดก่อน และอย่าลดข้อมูลต้นทางให้เหมือนกันเพื่อบังคับ Exact Match
+
+Compliance ที่เปิดเอกสารต้นทางไม่ได้อาจเป็น Guard คนละ Module การพบค่าความรุนแรงว่างหรือไม่มี Timeline ไม่ใช่เหตุให้สร้างข้อมูลรับรองแทนผู้มีหน้าที่ รายการ DELETED ที่ยังอ่านได้ในหน้ารายการทั้งหมดเป็นพฤติกรรมที่อธิบายในบท 08 แต่การอ่านนั้นไม่ได้ให้ Liaison กู้คืนหรือแก้รายการ
+
+ง.4  ปัญหาแนบไฟล์และ Viewer
+
+ถ้าไม่มีช่องแนบ ให้ดูข้อความ Feature ไม่พร้อมก่อน ไม่ตั้ง APP_ENV หรือ Path เองจากบัญชีผู้ใช้ ถ้าเลือกแล้วส่งไม่ได้ ให้ตรวจไฟล์ที่ยังอยู่หลังลบด้วย × ขนาดรายไฟล์ จำนวนไฟล์และขนาดรวมที่ Server แสดง ภาพย่อก่อนส่งไม่ได้พิสูจน์ว่า MIME หรือเนื้อหาจะผ่าน Validation ฝั่ง Server
+
+ถ้าบันทึกสำเร็จแต่ Preview ไม่เปิด ให้ตรวจว่าสถานะ Login ยังอยู่ เปิดคำขอได้หรือไม่ และ Network Response เป็น 403/404/503 หรือ Viewer ของ Browser ไม่รองรับ รูปที่เป็นหลักฐานไม่ควรแก้เป็น Public URL เพื่อแก้ปัญหาเฉพาะหน้า หาก Download ได้แต่ PDF ไม่ Inline ให้แยก Browser Policy จากปัญหาไฟล์ด้วย
+
+ง.5  ปัญหา Bell และการประสานผู้ดูแล
+
+รอรอบ Poll แล้วตรวจ History ของบัญชีปัจจุบันและ Filter อ่าน/ยังไม่อ่าน หากงานไม่มี Dispatch หรือ Event ปิดจะไม่สร้าง Bell ให้ตรวจ Policy กับผู้ดูแลโดยอ้าง Event Code จริง ไม่สร้าง Notification ใหม่ด้วยมือเพียงเพื่อให้ตัวเลขดูครบ
+
+เมื่อส่งเรื่องให้ผู้ดูแล ควรระบุ Module, URL ภายใน, เลขอ้างอิงที่ไม่ใช่ความลับ, เวลา/เขตเวลา, Role, ขั้นตอนที่ทำ, ข้อความหน้าจอ และ HTTP Status ถ้าทราบ ผู้ดูแลจึงตาม Audit action/record_id และ System Log ได้ ห้ามแนบรหัสผ่าน Session Cookie CSRF Token หรือ Private Backup ในข้อความทั่วไป
+
+Liaison ไม่มีเมนู Audit Logs ที่เปิดได้ตาม Guard ปัจจุบัน การตรวจ Audit เชิงลึกจึงเป็นการประสานผู้มีสิทธิ์ ไม่ใช่ขั้นตอนให้ Liaison เปลี่ยน Role หรือติดต่อฐานข้อมูลตรง การแก้ปัญหาต้องคงกลไก Audit/Notification เดิมตาม Implementation
+
+
+ภาคผนวก จ  ข้อจำกัด สิ่งที่ยังไม่ยืนยัน และดัชนี Source Code
+========================================================================
+
+จ.1  ขอบเขตหลักฐานและความใหม่ของเอกสาร
+
+เอกสารยืนยันความสามารถจาก Sidebar, Guard, หน้าจอและ Endpoint ที่เรียกจริง รวม Service/Helper/Model ที่เกี่ยวข้อง และ Metadata Schema Local ไม่ได้สรุปจากชื่อ Menu หรือ Table อย่างเดียว รายละเอียด Database เน้น Key/ฟิลด์ที่มีผลต่อกระบวนงาน ไม่คัดลอกทุกคอลัมน์และไม่เปิดเผยข้อมูลระเบียนจริงของผู้ใช้
+
+ขณะเริ่มงาน HEAD เป็น f071ec7 และมีงาน Recipient/Attachment ค้าง ต่อมาพบ HEAD bf36f0e ซึ่งนำงานนั้นเข้า Commit การตรวจ Tracked Diff ของไฟล์เดิมเทียบฐานเริ่มต้นให้ SHA-256 เดิม 276c693b6d7735c4d5169bd4963e93ac831406c7b8056d912cc4887128ed9ecb จึงแยกได้ว่าการเปลี่ยนสถานะ Git ดังกล่าวไม่ได้ทำให้เนื้อหา Tracked เดิมที่ศึกษาเปลี่ยน งานเอกสารนี้ไม่ Stage ไม่ Commit และไม่ย้อนการเปลี่ยนแปลงของผู้อื่น
+
+Production Deployment, PHP/Database Version, Feature Flag, Storage Permission, HTTPS/Proxy, Event Matrix และ Browser Policy ของหน่วยงานจริง “ยังไม่ยืนยัน” จาก Local เพียงแห่งเดียว โดยเฉพาะเอกสารเรือกับเอกสาร DCM มี Gate ต่างกัน และ Category ที่ไม่มี CHECK ต้องอาศัย Strict PHP Validation สำหรับคำขอใหม่
+
+จ.2  ความสามารถที่ห้ามตีความเกิน Source
+
+ยังไม่ยืนยันกระบวนการ Verify Compliance แบบครบลำดับ การคำนวณ Severity อัตโนมัติ และการเขียน/แสดง Status History หรือ Attachment ของ Compliance ผ่านหน้าปัจจุบัน การมี Enum, canVerify() หรือ Table ไม่ใช่หลักฐานว่าผู้ใช้มีปุ่มใช้งานแล้ว
+
+ยังไม่ยืนยันว่า Import/Edit ปัจจุบันเขียน vessel_version_log ครบทุกการเปลี่ยน หรือว่า locked_by_th ป้องกันทุกฟิลด์และมีการทำเครื่องหมายเรือที่ไม่อยู่ในไฟล์ล่าสุดโดยอัตโนมัติ คู่มือนี้จึงอธิบาย Snapshot/Audit และพฤติกรรมที่พบ ไม่รับรอง Version History จากชื่อ Schema
+
+ยังไม่ยืนยันระบบส่งอีเมลจริง การตั้ง send_email ใน Event Policy ไม่เพียงพอ Service ที่ตรวจใช้การแจ้งผ่าน Web ไม่ได้มี Deep Link ที่บันทึกใน system_notifications ทุกกิจกรรม และไม่ได้ Backfill ผู้รับเก่าย้อนหลังให้ทุกผู้ใช้ใหม่โดยอัตโนมัติ
+
+ยังไม่ยืนยันผลกับ MySQL 5.7 จริงในรอบคู่มือนี้ ฐาน Local ที่อ่านเป็น MariaDB 10.4.32 การอธิบาย Migration Category แบบไม่ใช้ CHECK เป็นคำอธิบาย Source ไม่ใช่ผลรัน Migration ใหม่หรือการรับรอง Schema Production
+
+จ.3  Known Issues และพฤติกรรมที่ต้องแจ้งผู้ใช้
+
+ประเด็น Landing 404/jQuery, SweetAlert CSS 404 และ Dashboard กลุ่ม DASHBOARD_SCALAR HY093 มีบันทึกเป็น Known Issues จากงานก่อนหน้า ไม่ได้แก้หรือรันทวนอาการผ่าน Browser ในรอบนี้ สถานะปัจจุบันบนเครื่องผู้ใช้หรือ Production “ยังไม่ยืนยัน” หาก Dashboard แสดงศูนย์ผิดคาดให้ตรวจ Error Log ไม่สรุปว่าข้อมูลหายจากหน้าจออย่างเดียว
+
+DCM Filter คงเลขหน้าเดิม การตอบเก็บเพียงข้อความล่าสุด ไฟล์ Reply สะสม และไม่มี Permanent Close Lock/Version Conflict UI เป็นพฤติกรรมที่ต้องเข้าใจก่อนทำงานหลายคน ส่วน Compliance แบบ Standalone กับ Subview ใน Vessel มีการกรอง DELETED ต่างกัน การอธิบายนี้เป็นการบันทึกตามโค้ด ไม่ได้เสนอหรือปรับนโยบายใหม่
+
+รูปบัญชีอยู่ Public และตรวจ MIME จาก Upload Header ต่างจากไฟล์หลักฐาน Private ที่ตรวจ Fileinfo; Vessel Attachment มี Development Gate ต่างจาก DCM; Profile อาจมีชื่อบน Session เก่าหลังแก้ไข และลิงก์เอกสาร Inspector จาก Compliance อาจถูกปฏิเสธสำหรับ Liaison เหล่านี้ควรสาธิตโดยใช้สิทธิ์ที่ถูกต้อง ไม่ใช้บัญชี Role อื่นแล้วกล่าวว่าเป็นสิทธิ์ Liaison
+
+จ.4  ดัชนีจุดอ้างอิงระบบกลาง
+
+private\initialize.php เป็นจุดเริ่มต้นร่วม private\config\config.php เป็น Configuration โดยไม่คัดลอกค่าลับ private\database\Database.php สร้าง PDO และ private\database\ActiveRecord.php รองรับ Model ส่วน private\controllers\LoginController.php กับ private\classes\Session.php อธิบาย Login/Session
+
+private\helpers\auth.php, private\helpers\csrf.php, private\helpers\validation.php, private\helpers\functions.php และ private\helpers\language.php เป็นจุดตรวจสิทธิ์ Token Validation ข้อความ/Redirect และภาษา ส่วน private\classes\Audit.php, private\models\AuditLog.php และ private\helpers\audit_helper.php เป็น Audit เดิม
+
+private\shared\sidebars\sidebar_liaison.php เป็นหลักฐานลำดับเมนู private\shared\sidebar.php เลือก Sidebar ตาม Role และ private\shared\topbar.php ประกอบ Bell/Language/Profile/Logout private\lang\th และ private\lang\en มี Label ตามแต่ละ Module ไม่ใช่ตารางคำแปลของข้อมูลผู้ใช้
+
+จ.5  ดัชนี Dashboard และสถิติ
+
+public\liaison\index.php ใช้ private\dashboard\dashboard_config.php กับ private\dashboard\dashboard_renderer.php เพื่อเลือก Widget เส้นทาง Overview ที่ใช้งานจริงอยู่ใน private\dashboard\services\overview_service.php ซึ่งมี dashboard_overview_liaison() ไม่ใช่นำ private\dashboard\services\overview\liaison.php ที่เก่ามาแทนคำอธิบาย
+
+Widget ประกอบอยู่ใน private\dashboard\widgets\overview.php, notification_statistics.php และ recent_activities.php และใช้ Service ใน private\dashboard\services\notification_statistics_service.php, recent_activities_service.php และ dashboard_shared_service.php ตามการเรียกจริง ส่วนสถิติทั่วไปคือ public\statistics\index.php และ private\classes\StatisticsService.php
+
+จ.6  ดัชนีทะเบียนเรือ
+
+public\vessel\import.php เป็นแบบฟอร์ม public\vessel\download_import_template.php ส่ง Template และ storage\templates\vessel_import_template.xlsx เป็นไฟล์แม่แบบ public\vessel\import\process.php ทำการอ่าน/Validate/Snapshot/Merge โดยมี private\classes\SimpleXLSX.php และ private\helpers\vessel_data.php ช่วย ไม่ควรสมมติว่ามี Vessel Import Service Class แยกเพราะกระบวนการหลักอยู่ใน Process และฟังก์ชันของไฟล์นี้
+
+public\vessel\batches\index.php กับ public\vessel\batches\view.php เป็นประวัติ/รายละเอียด ส่วน public\vessel\batch_history.php, snapshot.php, warnings.php และ errors.php เป็นเส้นทางเก่าส่งต่อ ไม่ใช่ระบบ Batch อีกชุด public\vessel\upload_registry.php มีข้อจำกัดของ Action เดิมตามบท 03
+
+public\vessel\vessel_master.php, public\vessel\view.php, public\vessel\edit.php และ public\vessel\license_status.php เป็นรายการ รายละเอียด แก้ข้อมูลและ Active ใบอนุญาตตามลำดับ ส่วน public\vessel\statistics\index.php เป็นสถิติคุณภาพทะเบียน ไม่ใช่หน้า public\statistics\index.php
+
+private\classes\VesselAttachmentService.php, private\config\vessel_attachments.php และ private\shared\vessel_attachments.php ร่วมกับ public\vessel\attachments\upload.php, download.php, deactivate.php และ reactivate.php เป็นระบบเอกสารเรือ Migration ที่เกี่ยวข้องคือ private\database\migrations\20261020_vessel_attachments.sql
+
+จ.7  ดัชนี PPS Mapping, Compliance และ Port
+
+public\pps_vessel_mapping\index.php กับ public\pps_vessel_mapping\edit.php ใช้ private\classes\PpsVesselMappingService.php สำหรับ Sync/Manual Mapping พร้อม Confirm ตาม Endpoint ไม่ใช่หน้าผู้ใช้ Liaison สำหรับ Import PPS
+
+public\compliance_records\index.php, data.php และ view.php เป็นหน้ารายการ JSON และรายละเอียด ใช้ private\classes\CompliancePermissionService.php และ private\classes\ComplianceRecordService.php เส้นทาง add.php, edit.php, cancel.php, delete.php และ reference_options.php ในโฟลเดอร์เดียวกันช่วยยืนยันข้อจำกัดการเขียนของ Liaison แต่ไม่ได้เป็นคำแนะนำให้ Liaison เรียก Action เหล่านี้
+
+public\port\index.php และ public\port\view.php เป็นหน้าข้อมูลท่าที่ Liaison เปิดได้ เส้นทาง public\ref_port\ เป็นฝั่งจัดการสำหรับ Role ที่ Guard อนุญาต ไม่ใช่แบบฟอร์มแก้ข้อมูลเดียวกันที่ Liaison มีสิทธิ์ใช้
+
+จ.8  ดัชนี Data Correction Request
+
+public\data_correction_message\index.php เป็น UI ทั้ง Create/Detail/Reply และการแสดงไฟล์ public\data_correction_message\datatables.php ควบคุม List Scope/Mapping ส่วน public\data_correction_message\process.php ทำ Create/Fetch/Update และ public\data_correction_message\attachment.php ให้ Preview/Download ที่ตรวจสิทธิ์
+
+private\classes\DataCorrectionCategory.php เก็บ Category มาตรฐาน private\classes\DataCorrectionRecipient.php กำหนด Matrix และ Scope ส่วน private\classes\DataCorrectionAttachmentService.php จัดการไฟล์ตาม private\config\data_correction_attachments.php ทั้งหมดใช้ private\classes\NotificationService.php และ Audit เดิม ไม่ได้ตั้ง Engine ขึ้นใหม่
+
+Migration เพิ่ม Category อยู่ใน private\database\migrations\20261021_data_correction_message_category.sql เพิ่มผู้รับใน private\database\migrations\20261021_data_correction_message_recipient.sql และจำแนกไฟล์คำตอบใน private\database\migrations\20261021_data_correction_reply_attachments.sql การระบุชื่อไฟล์เหล่านี้เป็นการตรวจย้อนกลับ ไม่ใช่คำสั่งให้รัน Migration ในงานอ่านคู่มือ
+
+จ.9  ดัชนี Notification และบัญชี
+
+private\classes\NotificationService.php, public\assets\js\notifications.js, public\notifications\fetch.php, mark_read.php, mark_all_read.php และ index.php เป็นจุดแจ้งเตือน Web/สถานะอ่าน ส่วน private\models\User.php และ public\profile\index.php, update.php, upload_photo.php และ change_password.php เป็นโปรไฟล์
+
+public\profile.php เป็นทางเข้าที่ส่งต่อ public\change_language.php เปลี่ยนภาษา และ public\logout.php ออกจากระบบ public\login.php ใช้ LoginController การดูและบันทึกบัญชีอาศัย Session ปัจจุบัน ไม่ใช่ส่ง User ID อื่นมาเปลี่ยนข้อมูล
+
+จ.10  สรุปการใช้เอกสารสำหรับปฏิบัติงานและสาธิต
+
+เริ่มสาธิตด้วยบัญชี Liaison ที่หน่วยงานอนุมัติ เปิด Dashboard เพื่ออธิบายภาพรวม แล้วเดินตาม Sidebar ตามบท 01–11 จากนั้นอธิบาย Bell/Profile/Language ตามบท 12–14 เมื่อต้องทำ Action ที่เขียนข้อมูลจริงต้องได้รับอนุญาตใน Environment นั้นแยกจากการอ่านคู่มือ ใช้ข้อมูลสังเคราะห์ที่จัดเตรียมถูกต้องและไม่ใช้การสร้างรายการจริงเพื่อพิสูจน์ข้อความในเอกสารโดยไม่มีแผน
+
+ในงานประจำให้แยกหน้าที่ให้ชัด: Import นำข้อมูลต้นทางเข้าระบบ Master เป็นข้อมูลอ้างอิงปัจจุบัน Mapping เชื่อมตัวตน PPS Compliance เป็นประวัติที่ Liaison อ่านเพื่อประสาน และ Data Correction เป็นการส่งประเด็นให้ผู้รับตรวจ/ดำเนินการ ไม่ใช่การแก้ทุกข้อมูลในปุ่มเดียว หากติดสิทธิ์หรือข้อจำกัดให้ใช้งานประสานและกลไกเดิม ไม่เปลี่ยน Workflow จากการตีความชื่อเมนู
+
+จบเอกสาร
+========================================================================
