@@ -40,6 +40,8 @@ if ($id <= 0) {
     redirect_to(url_for('/vessel/vessel_master.php'));
 }
 
+VesselLicenseStatusService::syncForVessel($database, $id, 'vessel_model_view');
+
 $sql = "
     SELECT
         id,
@@ -57,6 +59,7 @@ $sql = "
         lbr_ratio,
         source_system,
         data_status,
+        is_active,
         first_seen_batch_id,
         last_seen_batch_id,
         last_seen_at,
@@ -78,7 +81,7 @@ if (!$vessel) {
 }
 
 $sql_licenses = "
-    SELECT id, license_no, is_active
+    SELECT id, license_no, expiry_date, is_active
     FROM vessel_licenses
     WHERE vessel_id = :vessel_id
     ORDER BY id DESC
@@ -332,7 +335,8 @@ include(SHARED_PATH . '/topbar.php');
                         <?php
                         $value = $vessel[$field] ?? null;
                         if ($field === 'data_status' && $value !== null && $value !== '') {
-                            $value = t('vessel', 'data_status_' . strtolower((string) $value));
+                            $display_status = (int) ($vessel['is_active'] ?? 0) === 0 ? 'INACTIVE' : (string) $value;
+                            $value = t('vessel', 'data_status_' . strtolower($display_status));
                         }
                         ?>
                         <div class="col-md-4 mb-3" data-vessel-field="<?= h($field); ?>">
@@ -355,7 +359,10 @@ include(SHARED_PATH . '/topbar.php');
                                     $command_label = t('vessel', $license_active ? 'deactivate_license' : 'activate_license');
                                     ?>
                                     <div class="d-flex flex-wrap align-items-center justify-content-between border-bottom py-2" data-license-id="<?= h((string) $license_item['id']); ?>">
-                                        <span class="text-break mr-2"><?= h(vessel_detail_value($license_item['license_no'])); ?></span>
+                                        <span class="text-break mr-2">
+                                            <?= h(vessel_detail_value($license_item['license_no'])); ?>
+                                            <span class="small text-muted d-block"><?= h(t('vessel', 'license_expiry_date')); ?>: <?= h(vessel_detail_value($license_item['expiry_date'] ?? null)); ?></span>
+                                        </span>
                                         <div class="d-inline-flex align-items-center flex-shrink-0">
                                             <span class="badge <?= $license_active ? 'badge-success' : 'badge-secondary'; ?> mr-2" data-license-status="<?= $license_active ? '1' : '0'; ?>"><?= h(t('vessel', $license_active ? 'license_active' : 'license_inactive')); ?></span>
                                             <?php if ($can_manage_licenses) { ?>

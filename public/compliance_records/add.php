@@ -119,7 +119,9 @@ if (is_post_request()) {
                 $database->rollBack();
             }
             error_log('[COMPLIANCE_CREATE] ' . $exception->getMessage());
-            $errors[] = t('compliance', 'save_failed');
+            $errors[] = $exception instanceof DomainException && $exception->getMessage() === 'active_vessel_license_required'
+                ? t('compliance', 'active_vessel_license_required')
+                : t('compliance', 'save_failed');
         }
     }
 }

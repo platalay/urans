@@ -50,6 +50,7 @@ try {
             throw new RuntimeException('Unable to write license status audit.');
         }
     }
+    VesselLicenseStatusService::syncForVessel($database, (int) $vessel_id, 'license_status_change');
     $database->commit();
     $_SESSION['success_message'] = t('vessel', 'license_status_updated');
     redirect_to(url_for('/vessel/view.php?id=' . $vessel_id));

@@ -99,6 +99,8 @@ class ComplianceRecordService
 
     public static function fetchVesselOptions(PDO $database): array
     {
+        VesselLicenseStatusService::syncAll($database, 'compliance_vessel_options');
+
         $sql = '
             SELECT
                 vm.id,
@@ -517,9 +519,14 @@ class ComplianceRecordService
         if ($payload['vessel_master_id'] <= 0) {
             $errors[] = t('compliance', 'invalid_vessel');
         } else {
+            if ($mode === 'create') {
+                VesselLicenseStatusService::syncForVessel($database, $payload['vessel_master_id'], 'compliance_record_validation');
+            }
             $context['vessel'] = self::fetchVesselById($database, $payload['vessel_master_id']);
             if ($context['vessel'] === null) {
                 $errors[] = t('compliance', 'vessel_master_required');
+            } elseif ($mode === 'create' && !VesselLicenseStatusService::hasActiveLicenseWithValidExpiry($database, $payload['vessel_master_id'])) {
+                $errors[] = t('compliance', 'active_vessel_license_required');
             }
         }
 
@@ -687,6 +694,19 @@ class ComplianceRecordService
 
     public static function insertRecord(PDO $database, array $payload, int $user_id, ?string $ip_address): int
     {
+        VesselLicenseStatusService::syncForVessel(
+            $database,
+            (int) $payload['vessel_master_id'],
+            'compliance_record_create'
+        );
+        if (!VesselLicenseStatusService::hasActiveLicenseWithValidExpiry(
+            $database,
+            (int) $payload['vessel_master_id'],
+            true
+        )) {
+            throw new DomainException('active_vessel_license_required');
+        }
+
         $sql = '
             INSERT INTO vessel_compliance_records (
                 vessel_master_id,

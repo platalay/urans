@@ -6,15 +6,17 @@ require_login();
 require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring']);
 
 $current_role = (string) ($session->role ?? '');
-$can_manage = in_array($current_role, ['superuser', 'admin'], true);
-$can_edit = in_array($current_role, ['superuser', 'admin', 'liaison'], true);
+$can_manage = $current_role === 'liaison';
+$can_edit = in_array($current_role, ['superuser', 'liaison'], true);
+$can_add = $current_role === 'superuser';
 
 $page_title = t('vessel', 'menu_vessel_master');
 $show_top_search = false;
 $show_notifications = true;
 
 $extra_css = [
-    url_for('/assets/datatables/dataTables.bootstrap4.min.css')
+    url_for('/assets/datatables/dataTables.bootstrap4.min.css'),
+    url_for('/assets/css/vessel-master.css')
 ];
 
 $extra_js = [
@@ -24,6 +26,7 @@ $extra_js = [
 ];
 
 $database = Database::connect();
+VesselLicenseStatusService::syncAll($database, 'vessel_master_list');
 
 $sql = "
     SELECT
@@ -38,6 +41,8 @@ $sql = "
         width_m,
         gross_tonnage_gt,
         data_status,
+        is_active,
+        manual_deactivated,
         first_seen_batch_id,
         last_seen_batch_id,
         last_seen_at,
@@ -109,7 +114,7 @@ include(SHARED_PATH . '/topbar.php');
             </p>
         </div>
 
-        <?php if ($can_manage) { ?>
+        <?php if ($can_add) { ?>
             <a href="<?= url_for('/vessel/add.php'); ?>" class="btn btn-sm btn-primary shadow-sm">
                 <i class="fas fa-plus fa-sm text-white-50"></i>
                 <?= h(t('port', 'add_new')); ?>
@@ -124,9 +129,14 @@ include(SHARED_PATH . '/topbar.php');
                 <?= h(t('vessel', 'vessel_master_data')); ?>
             </h6>
 
-            <a href="<?php echo url_for('/vessel/batches/index.php'); ?>" class="btn btn-sm btn-secondary">
-                <?= h(t('vessel', 'menu_batch_history')); ?>
-            </a>
+            <div class="d-flex">
+                <a href="<?php echo url_for('/vessel/batches/index.php'); ?>" class="btn btn-sm btn-secondary">
+                    <?= h(t('vessel', 'menu_batch_history')); ?>
+                </a>
+                <a href="<?= url_for('/vessel/download_excel.php'); ?>" class="btn btn-sm btn-success ml-2">
+                    <?= h(t('vessel', 'download_excel')); ?>
+                </a>
+            </div>
         </div>
 
         <div class="card-body">
@@ -148,7 +158,33 @@ include(SHARED_PATH . '/topbar.php');
                             <th><?= h(t('vessel', 'status')); ?></th>
                             <th><?= h(t('vessel', 'last_seen_at')); ?></th>
                             <th><?= h(t('vessel', 'updated_at')); ?></th>
-                            <th><?= h(t('common', 'actions')); ?></th>
+                            <th class="vessel-master-actions-cell">
+                                <?= h(t('common', 'actions')); ?>
+                                <?php if ($can_manage) { ?>
+                                    <div class="vessel-master-actions vessel-master-actions-heading">
+                                        <?php foreach (['deactivate', 'reactivate'] as $action) { ?>
+                                            <form method="post" action="<?= url_for('/vessel/manual_status.php'); ?>">
+                                                <?= csrf_field(); ?>
+                                                <input type="hidden" name="action" value="<?= h($action); ?>">
+                                                <input type="hidden" name="scope" value="all">
+                                                <input type="hidden" name="confirmed" value="0">
+                                                <button type="button" class="vessel-master-action vessel-master-action-<?= h($action); ?> btn-vessel-status"
+                                                        data-confirm="<?= h(t('vessel', $action . '_all_confirm')); ?>"
+                                                        aria-label="<?= h(t('vessel', $action . '_all')); ?>"
+                                                        title="<?= h(t('vessel', $action . '_all')); ?>">
+                                                    <?php if ($action === 'deactivate') { ?>
+                                                        <i class="fas fa-ban" aria-hidden="true"></i>
+                                                    <?php } else { ?>
+                                                        <svg class="rotate-ccw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/>
+                                                        </svg>
+                                                    <?php } ?>
+                                                </button>
+                                            </form>
+                                        <?php } ?>
+                                    </div>
+                                <?php } ?>
+                            </th>
                         </tr>
                     </thead>
 
@@ -169,35 +205,54 @@ include(SHARED_PATH . '/topbar.php');
                                 <td><?php echo h($vessel['gross_tonnage_gt']); ?></td>
 
                                 <td>
-                                    <span class="badge <?= h(vessel_master_status_badge($vessel['data_status'] ?? 'NOT_IN_LATEST_FILE')); ?>">
-                                        <?= h(vessel_master_status_label($vessel['data_status'] ?? 'NOT_IN_LATEST_FILE')); ?>
+                                    <?php $display_status = (int) ($vessel['is_active'] ?? 0) === 0 ? 'INACTIVE' : (string) ($vessel['data_status'] ?? 'NOT_IN_LATEST_FILE'); ?>
+                                    <span class="badge <?= h(vessel_master_status_badge($display_status)); ?>">
+                                        <?= h(vessel_master_status_label($display_status)); ?>
                                     </span>
+                                    <?php if ((int) $vessel['manual_deactivated'] === 1) { ?>
+                                        <span class="d-block small text-muted"><?= h(t('vessel', 'manually_deactivated')); ?></span>
+                                    <?php } ?>
                                 </td>
 
                                 <td><?php echo h($vessel['last_seen_at']); ?></td>
                                 <td><?php echo h($vessel['updated_at']); ?></td>
-                                <td>
-                                    <div class="btn-group btn-group-sm" role="group" aria-label="<?= h(t('common', 'actions')); ?>">
+                                <td class="vessel-master-actions-cell">
+                                    <div class="vessel-master-actions" role="group" aria-label="<?= h(t('common', 'actions')); ?>">
                                         <a href="<?= url_for('/vessel/view.php?id=' . urlencode((string) $vessel['id'])); ?>"
-                                           class="btn btn-outline-info"
+                                           class="vessel-master-action vessel-master-action-view"
+                                           aria-label="<?= h(t('common', 'view')); ?>"
                                            title="<?= h(t('common', 'view')); ?>">
-                                            <i class="fas fa-eye"></i>
+                                            <i class="fas fa-eye" aria-hidden="true"></i>
                                         </a>
 
                                         <?php if ($can_edit) { ?>
                                             <a href="<?= url_for('/vessel/edit.php?id=' . urlencode((string) $vessel['id'])); ?>"
-                                               class="btn btn-outline-warning"
+                                               class="vessel-master-action vessel-master-action-edit"
+                                               aria-label="<?= h(t('common', 'edit')); ?>"
                                                title="<?= h(t('common', 'edit')); ?>">
-                                                <i class="fas fa-edit"></i>
+                                                <i class="fas fa-edit" aria-hidden="true"></i>
                                             </a>
                                         <?php } ?>
 
                                         <?php if ($can_manage) { ?>
-                                            <form method="post" action="<?= url_for('/vessel/delete.php'); ?>" class="d-inline">
+                                            <?php $action = (int) $vessel['is_active'] === 1 ? 'deactivate' : 'reactivate'; ?>
+                                            <form method="post" action="<?= url_for('/vessel/manual_status.php'); ?>">
                                                 <?= csrf_field(); ?>
                                                 <input type="hidden" name="id" value="<?= h((string) $vessel['id']); ?>">
-                                                <button type="button" class="btn btn-outline-danger btn-delete-vessel" title="<?= h(t('common', 'delete')); ?>">
-                                                    <i class="fas fa-trash"></i>
+                                                <input type="hidden" name="action" value="<?= h($action); ?>">
+                                                <input type="hidden" name="scope" value="single">
+                                                <input type="hidden" name="confirmed" value="0">
+                                                <button type="button" class="vessel-master-action vessel-master-action-<?= h($action); ?> btn-vessel-status"
+                                                        data-confirm="<?= h(t('vessel', $action . '_confirm')); ?>"
+                                                        aria-label="<?= h(t('vessel', $action)); ?>"
+                                                        title="<?= h(t('vessel', $action)); ?>">
+                                                    <?php if ($action === 'deactivate') { ?>
+                                                        <i class="fas fa-ban" aria-hidden="true"></i>
+                                                    <?php } else { ?>
+                                                        <svg class="rotate-ccw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/>
+                                                        </svg>
+                                                    <?php } ?>
                                                 </button>
                                             </form>
                                         <?php } ?>
@@ -256,23 +311,25 @@ $(document).ready(function () {
         }
     });
 
-    $('#vesselMasterTable').on('click', '.btn-delete-vessel', function (e) {
+    $('#vesselMasterTable').on('click', '.btn-vessel-status', function (e) {
         e.preventDefault();
+        e.stopPropagation();
 
         const form = $(this).closest('form');
 
         Swal.fire({
-            title: "<?= h(t('vessel', 'delete_confirm_title')); ?>",
-            html: "<?= h(t('vessel', 'delete_confirm_text')); ?>",
+            title: "<?= h(t('vessel', 'manual_status_confirm_title')); ?>",
+            text: this.dataset.confirm,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#6c757d',
-            confirmButtonText: "<?= h(t('vessel', 'delete_confirm_button')); ?>",
+            confirmButtonText: "<?= h(t('vessel', 'manual_status_confirm_button')); ?>",
             cancelButtonText: "<?= h(t('common', 'cancel')); ?>"
         }).then((result) => {
             if (result.isConfirmed) {
-                form.submit();
+                form.find('input[name="confirmed"]').val('1');
+                form[0].submit();
             }
         });
     });

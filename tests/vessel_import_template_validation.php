@@ -34,17 +34,23 @@ foreach (token_get_all($process) as $token) {
     }
 }
 
-vessel_template_assert(count($headers) === 10, 'Unable to read the ten ETL required headers.');
+vessel_template_assert(count($headers) === 11, 'Unable to read the eleven ETL required headers.');
+$expectedHeaders = [
+    'id', 'vessel_name', 'owner_name', 'license_no', 'flag_country',
+    'vessel_type', 'registry_id', 'length_m', 'width_m', 'gross_tonnage_gt',
+    'license_expiry_date',
+];
+vessel_template_assert($headers === $expectedHeaders, 'Canonical headers must end with license_expiry_date in Column K, not L.');
 $path = $root . '/storage/templates/vessel_import_template.xlsx';
 $xlsx = SimpleXLSX::parse($path);
 vessel_template_assert($xlsx !== false, 'Template cannot be parsed: ' . SimpleXLSX::parseError());
 vessel_template_assert(count($xlsx->sheetNames()) === 1, 'Template must contain exactly one worksheet.');
-vessel_template_assert($xlsx->rows() === [$headers], 'Template must contain only the exact ETL headers in canonical order.');
-echo "PASS: production SimpleXLSX reader; one sheet, exact ten ETL headers, no data rows\n";
+vessel_template_assert($xlsx->rows() === [$expectedHeaders], 'Template must contain only the exact ETL headers in canonical order.');
+echo "PASS: production SimpleXLSX reader; one sheet, exact eleven ETL headers, no data rows\n";
 
 foreach ($xlsx->getPackage()['entries'] as $entry) {
     $name = ltrim($entry['path'] . '/' . $entry['name'], '/');
-    vessel_template_assert(substr($name, -4) === '.xml' || substr($name, -5) === '.rels', 'Unexpected workbook part: ' . $name);
+    vessel_template_assert(substr($name, -4) === '.xml' || substr($name, -5) === '.rels' || substr($name, -4) === '.vml', 'Unexpected workbook part: ' . $name);
     vessel_template_assert(in_array($entry['cm'], [-1, 0, 8], true), 'Unsupported ZIP compression.');
     $content = $entry['cm'] === 8 ? gzinflate($entry['data']) : $entry['data'];
     vessel_template_assert(is_string($content) && $content !== '', 'Empty workbook part: ' . $name);
@@ -55,6 +61,13 @@ foreach ($xlsx->getPackage()['entries'] as $entry) {
     vessel_template_assert($xpath->query('//*[local-name()="Relationship"][@TargetMode="External"]')->length === 0, 'External relationship found.');
 }
 echo "PASS: XLSX package XML; no formulas, macros, or external links\n";
+
+$instruction = 'Upload an Excel file (.xlsx). For the License Expiry Date, the recommended format is DD/MM/YYYY (e.g., 31/03/2027). The system also accepts YYYY-MM-DD, DD-MM-YYYY, and Excel date cells. Buddhist Era (B.E.) years are automatically converted to Common Era (C.E.) years.';
+foreach (['th', 'en'] as $language) {
+    $strings = require $root . '/private/lang/' . $language . '/vessel.php';
+    vessel_template_assert($strings['accepted_format_note'] === $instruction, 'Approved English instruction must be displayed in both language modes.');
+}
+echo "PASS: approved English import instruction in both existing language resources\n";
 
 $page = file_get_contents($root . '/public/vessel/import.php');
 $download = file_get_contents($root . '/public/vessel/download_import_template.php');

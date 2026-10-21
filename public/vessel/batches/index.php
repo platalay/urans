@@ -158,7 +158,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <td class="text-right"><?= number_format((int) ($batch['id'] ?? 0)); ?></td>
                                 <td><?= h($batch['source_system'] ?: '-'); ?></td>
                                 <td><?= h($batch['data_type'] ?: '-'); ?></td>
-                                <td class="text-right"><?= number_format((int) ($batch['source_year'] ?? 0)); ?></td>
+                                <td class="text-right"><?= (int) ($batch['source_year'] ?? 0); ?></td>
                                 <td><?= h($batch['source_file_name'] ?: '-'); ?></td>
                                 <td>
                                     <span class="badge <?= h(vessel_batch_status_badge($batch['status'] ?? 'PENDING')); ?>">

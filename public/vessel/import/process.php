@@ -82,12 +82,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
         'license_master_conflict' => 0,
     ];
 
-    $stmt_batch_scope = $database->prepare('SELECT source_system, data_type FROM etl_import_batches WHERE id = :batch_id');
-    $stmt_batch_scope->execute([':batch_id' => $batch_id]);
-    $batch_scope = $stmt_batch_scope->fetch(PDO::FETCH_ASSOC) ?: [];
-    $is_myanmar_registry = ($batch_scope['source_system'] ?? '') === 'MYANMAR_REGISTRY'
-        && ($batch_scope['data_type'] ?? '') === 'VESSEL_REGISTRY';
-    $matching_scope_sql = $is_myanmar_registry ? " AND flag_country = 'MYANMAR'" : '';
+    $matching_scope_sql = " AND flag_country = 'MYANMAR'";
 
     $stmt_error_rows = $database->prepare(
         "
@@ -108,6 +103,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             id,
             row_no,
             license_no,
+            license_expiry_date,
             vessel_name,
             owner_name,
             vessel_type,
@@ -156,8 +152,8 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
     $matching_license_rows = $stmt_matching_licenses->fetchAll(PDO::FETCH_ASSOC);
     $scoped_master_rows = array_values(array_filter(
         $matching_master_rows,
-        static function (array $master) use ($is_myanmar_registry): bool {
-            return !$is_myanmar_registry || ($master['flag_country'] ?? null) === 'MYANMAR';
+        static function (array $master): bool {
+            return ($master['flag_country'] ?? null) === 'MYANMAR';
         }
     ));
 
@@ -251,6 +247,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
         UPDATE vessel_licenses
         SET
             license_no = :license_no,
+            expiry_date = :expiry_date,
             source_system = :source_system,
             last_seen_batch_id = :last_seen_batch_id,
             last_seen_at = NOW(),
@@ -266,6 +263,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
         INSERT INTO vessel_licenses (
             vessel_id,
             license_no,
+            expiry_date,
             source_system,
             first_seen_batch_id,
             last_seen_batch_id,
@@ -277,6 +275,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
         ) VALUES (
             :vessel_id,
             :license_no,
+            :expiry_date,
             :source_system,
             :first_seen_batch_id,
             :last_seen_batch_id,
@@ -305,6 +304,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
         "
     );
 
+    $status_vessel_ids = [];
     foreach ($rows as $row) {
         $snapshot_id = (int) ($row['id'] ?? 0);
         $license_no = vessel_import_normalize_whitespace((string) ($row['license_no'] ?? ''));
@@ -339,11 +339,11 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             }
         }
 
-        if ($vessel_name === '' && $registry_id === '') {
+        if ($registry_id === '') {
             $vessel_action = 'ERROR';
             $license_action = 'NOT_PROCESSED';
             $row_status = 'ERROR';
-            $error_message = 'DQF-002: vessel_name ว่าง';
+            $error_message = 'REGISTRY_ID_MISSING: registry_id is required to identify a Myanmar vessel';
             $result['errors']++;
         } else {
             $master_row = null;
@@ -353,16 +353,17 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                 $registry_matches = vessel_import_find_normalized_matches($database, $scoped_master_rows, 'vessel_master', 'registry_id', $registry_id);
                 $registry_count = count($registry_matches);
                 $foreign_registry_only = false;
-                if ($is_myanmar_registry && $registry_count === 0) {
-                    $foreign_master_rows = array_values(array_filter(
-                        $matching_master_rows,
-                        static function (array $master): bool {
-                            return ($master['flag_country'] ?? '') !== 'MYANMAR';
-                        }
-                    ));
-                    $registry_matches = vessel_import_find_normalized_matches($database, $foreign_master_rows, 'vessel_master', 'registry_id', $registry_id);
-                    $registry_count = count($registry_matches);
-                    $foreign_registry_only = $registry_count > 0;
+                $foreign_master_rows = array_values(array_filter(
+                    $matching_master_rows,
+                    static function (array $master): bool {
+                        return ($master['flag_country'] ?? '') !== 'MYANMAR';
+                    }
+                ));
+                $foreign_registry_matches = vessel_import_find_normalized_matches($database, $foreign_master_rows, 'vessel_master', 'registry_id', $registry_id);
+                if ($foreign_registry_matches !== []) {
+                    $registry_matches = $foreign_registry_matches;
+                    $registry_count = count($foreign_registry_matches);
+                    $foreign_registry_only = true;
                 }
 
                 if ($registry_count === 1 && !$foreign_registry_only) {
@@ -388,39 +389,13 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                 }
             }
 
-            if ($resolved_vessel_id === null && $conflict_type === null && $registry_id === '') {
-                error_log('MERGE-FIND-NAME-EXECUTE');
-                $name_matches = vessel_import_find_normalized_matches($database, $scoped_master_rows, 'vessel_master', 'vessel_name', $vessel_name);
-                $name_count = count($name_matches);
-
-                if ($name_count === 1) {
-                    $resolved_vessel_id = (int) $name_matches[0]['id'];
-                } elseif ($name_count > 1) {
-                    $ids = array_map(
-                        static function ($match): string {
-                            return (string) ((int) ($match['id'] ?? 0));
-                        },
-                        $name_matches
-                    );
-                    $vessel_action = 'CONFLICT';
-                    $license_action = 'NOT_PROCESSED';
-                    $conflict_type = 'NAME_AMBIGUOUS';
-                    $row_status = 'ERROR';
-                    $error_message = 'NAME_AMBIGUOUS: vessel_name=' . $vessel_name . ' matched vessel_id=[' . implode(',', $ids) . ']';
-                    $result['vessel_conflict']++;
-                    $result['name_ambiguous']++;
-                    $result['license_not_processed']++;
-                    $result['errors']++;
-                }
-            }
-
             if ($conflict_type === null) {
                 $incoming = [
                     'vessel_name' => $vessel_name,
                     'license_no' => $license_no,
                     'owner_name' => $owner_name,
                     'vessel_type' => $vessel_type,
-                    'flag_country' => $is_myanmar_registry ? 'MYANMAR' : $flag_country,
+                    'flag_country' => 'MYANMAR',
                     'registry_id' => $registry_id,
                     'length_m' => $length_m,
                     'width_m' => $width_m,
@@ -563,9 +538,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                 ];
                 $all_master_rows[] = $inserted_master;
                 $matching_master_rows[] = $inserted_master;
-                if (!$is_myanmar_registry || $flag_country === 'MYANMAR') {
-                    $scoped_master_rows[] = $inserted_master;
-                }
+                $scoped_master_rows[] = $inserted_master;
                 $vessel_action = 'INSERTED';
                 $result['vessel_inserted']++;
             }
@@ -650,6 +623,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                         error_log('MERGE-UPDATE-LICENSE-EXECUTE');
                         $stmt_update_license->execute([
                             ':license_no' => $incoming_license_no,
+                            ':expiry_date' => $row['license_expiry_date'],
                             ':source_system' => 'MYANMAR_REGISTRY',
                             ':last_seen_batch_id' => $batch_id,
                             ':id' => (int) $license_row['id'],
@@ -658,6 +632,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                         foreach ($matching_license_rows as &$matching_license) {
                             if ((int) $matching_license['id'] === (int) $license_row['id']) {
                                 $matching_license['license_no'] = $incoming_license_no;
+                                $matching_license['expiry_date'] = $row['license_expiry_date'];
                                 break;
                             }
                         }
@@ -670,6 +645,7 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                         $stmt_insert_license->execute([
                             ':vessel_id' => $resolved_vessel_id,
                             ':license_no' => $incoming_license_no,
+                            ':expiry_date' => $row['license_expiry_date'],
                             ':source_system' => 'MYANMAR_REGISTRY',
                             ':first_seen_batch_id' => $batch_id,
                             ':last_seen_batch_id' => $batch_id,
@@ -678,11 +654,16 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
                             'id' => (int) $database->lastInsertId(),
                             'vessel_id' => $resolved_vessel_id,
                             'license_no' => $incoming_license_no,
+                            'expiry_date' => $row['license_expiry_date'],
                         ];
 
                         $license_action = 'INSERTED';
                         $result['license_inserted']++;
                     }
+                }
+
+                if ($resolved_vessel_id !== null && $conflict_type === null && $row_status !== 'ERROR') {
+                    $status_vessel_ids[$resolved_vessel_id] = $resolved_vessel_id;
                 }
             }
         }
@@ -707,6 +688,10 @@ function vessel_merge_batch_to_master(PDO $database, int $batch_id): array
             ':raw_payload_json' => json_encode($payload, JSON_UNESCAPED_UNICODE),
             ':snapshot_id' => $snapshot_id,
         ]);
+    }
+
+    if ($status_vessel_ids !== []) {
+        VesselLicenseStatusService::syncForVessels($database, array_values($status_vessel_ids), 'vessel_import');
     }
 
     $sql_delete_dqf_flags = "
@@ -888,6 +873,7 @@ if (!$xlsx) {
     );
 }
 
+$xlsx->setDateTimeFormat(false);
 $rows = $xlsx->rows();
 
 if (!is_array($rows) || count($rows) < 2) {
@@ -907,7 +893,8 @@ $required_headers = [
     'registry_id',
     'length_m',
     'width_m',
-    'gross_tonnage_gt'
+    'gross_tonnage_gt',
+    'license_expiry_date'
 ];
 
 $header_row = array_values((array) ($rows[0] ?? []));
@@ -989,6 +976,7 @@ try {
             source_country_id,
             row_no,
             license_no,
+            license_expiry_date,
             vessel_name,
             owner_name,
             vessel_type,
@@ -1009,6 +997,7 @@ try {
             :source_country_id,
             :row_no,
             :license_no,
+            :license_expiry_date,
             :vessel_name,
             :owner_name,
             :vessel_type,
@@ -1035,6 +1024,9 @@ try {
         $vessel_name = vessel_cell_value($row, $header_map, 'vessel_name');
         $owner_name = vessel_cell_value($row, $header_map, 'owner_name');
         $license_no = vessel_cell_value($row, $header_map, 'license_no');
+        $raw_license_expiry_date = $header_map['license_expiry_date'] !== null
+            ? ($row[$header_map['license_expiry_date']] ?? '')
+            : '';
         $flag_country = vessel_cell_value($row, $header_map, 'flag_country');
         $vessel_type = vessel_cell_value($row, $header_map, 'vessel_type');
         $registry_id = vessel_cell_value($row, $header_map, 'registry_id');
@@ -1042,6 +1034,7 @@ try {
         $width_m = vessel_cell_value($row, $header_map, 'width_m');
         $gross_tonnage_gt = vessel_cell_value($row, $header_map, 'gross_tonnage_gt');
         $xlsx_id = vessel_cell_value($row, $header_map, 'id');
+        $license_expiry_date = null;
 
         $vessel_name = mb_convert_encoding($vessel_name, 'UTF-8', 'auto');
         $owner_name = mb_convert_encoding($owner_name, 'UTF-8', 'auto');
@@ -1056,6 +1049,7 @@ try {
             'vessel_name' => $vessel_name,
             'owner_name' => $owner_name,
             'license_no' => $license_no,
+            'license_expiry_date' => $raw_license_expiry_date,
             'flag_country' => $flag_country,
             'vessel_type' => $vessel_type,
             'registry_id' => $registry_id,
@@ -1074,12 +1068,36 @@ try {
         $registry_id = $normalized_import_fields['registry_id'];
         $license_no = $normalized_import_fields['license_no'];
 
+        if ($registry_id === '') {
+            $row_status = 'ERROR';
+            $error_message = 'REGISTRY_ID_MISSING: registry_id is required to identify a Myanmar vessel';
+        }
+        $countryCode = mb_strtoupper(trim($flag_country), 'UTF-8');
+        if ($countryCode !== '' && !in_array($countryCode, ['MYANMAR', 'MMR', 'MM'], true)) {
+            $row_status = 'ERROR';
+            $error_message = 'COUNTRY_NOT_SUPPORTED: Vessel Model imports Myanmar vessels only';
+        }
+
+        $expiry_validation = vessel_import_validate_license_expiry(
+            $license_no,
+            $raw_license_expiry_date,
+            (int) $xlsx->date1904
+        );
+        $license_expiry_date = $expiry_validation['expiry_date'];
+        if ($expiry_validation['error_message'] !== null && $row_status !== 'ERROR') {
+            $row_status = 'ERROR';
+            $error_message = $expiry_validation['error_message'];
+        }
+        $raw_payload['normalized_license_expiry_date'] = $license_expiry_date;
+        $raw_payload_json = json_encode($raw_payload, JSON_UNESCAPED_UNICODE);
+
         error_log('STEP-SNAPSHOT-EXECUTE');
         $stmt_snapshot->execute([
             ':batch_id' => $batch_id,
             ':source_country_id' => 2,
             ':row_no' => $row_no,
             ':license_no' => $license_no,
+            ':license_expiry_date' => $license_expiry_date,
             ':vessel_name' => $vessel_name,
             ':owner_name' => $owner_name,
             ':vessel_type' => $vessel_type,

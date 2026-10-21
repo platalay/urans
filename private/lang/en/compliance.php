@@ -190,6 +190,7 @@ return [
     'cancel_success' => 'Compliance record cancelled successfully.',
     'delete_success' => 'Compliance record deleted successfully.',
     'invalid_vessel' => 'Invalid vessel selection.',
+    'active_vessel_license_required' => 'This vessel has no active, unexpired license and cannot be used for a new compliance record.',
     'invalid_notification_reference' => 'Invalid port entry notification reference for the selected vessel.',
     'invalid_transhipment_reference' => 'Invalid transhipment control reference for the selected vessel.',
     'record_type_required' => 'Record type is required.',

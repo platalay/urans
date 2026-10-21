@@ -5,7 +5,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 require_once PRIVATE_PATH . '/helpers/vessel_data.php';
 
 require_login();
-require_roles(['superuser', 'admin', 'liaison']);
+require_roles(['superuser', 'liaison']);
 $is_liaison = (string) ($session->role ?? '') === 'liaison';
 
 $page_title = t('common', 'edit');

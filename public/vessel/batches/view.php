@@ -58,6 +58,7 @@ $sql_snapshot = "
         license_action,
         conflict_type,
         license_no,
+        license_expiry_date,
         vessel_name,
         owner_name,
         vessel_type,
@@ -315,6 +316,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <th><?= h(t('vessel', 'license_action')); ?></th>
                                 <th><?= h(t('vessel', 'conflict_type')); ?></th>
                                 <th><?= h(t('vessel', 'license_no')); ?></th>
+                                <th><?= h(t('vessel', 'license_expiry_date')); ?></th>
                                 <th><?= h(t('vessel', 'vessel_name')); ?></th>
                                 <th><?= h(t('vessel', 'error_message')); ?></th>
                             </tr>
@@ -328,6 +330,7 @@ include(SHARED_PATH . '/topbar.php');
                                     <td><?= h($row['license_action'] ?? '-'); ?></td>
                                     <td><?= h($row['conflict_type'] ?? '-'); ?></td>
                                     <td><?= h($row['license_no']); ?></td>
+                                    <td><?= h($row['license_expiry_date'] ?? "\u{2014}"); ?></td>
                                     <td><?= h($row['vessel_name']); ?></td>
                                     <td class="text-warning"><?= vessel_display_error_message($row['error_message'] ?? null); ?></td>
                                 </tr>
@@ -357,6 +360,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <th><?= h(t('vessel', 'license_action')); ?></th>
                                 <th><?= h(t('vessel', 'conflict_type')); ?></th>
                                 <th><?= h(t('vessel', 'license_no')); ?></th>
+                                <th><?= h(t('vessel', 'license_expiry_date')); ?></th>
                                 <th><?= h(t('vessel', 'vessel_name')); ?></th>
                                 <th><?= h(t('vessel', 'error_message')); ?></th>
                             </tr>
@@ -370,6 +374,7 @@ include(SHARED_PATH . '/topbar.php');
                                     <td><?= h($row['license_action'] ?? '-'); ?></td>
                                     <td><?= h($row['conflict_type'] ?? '-'); ?></td>
                                     <td><?= h($row['license_no']); ?></td>
+                                    <td><?= h($row['license_expiry_date'] ?? "\u{2014}"); ?></td>
                                     <td><?= h($row['vessel_name']); ?></td>
                                     <td class="text-danger"><?= vessel_display_error_message($row['error_message'] ?? null); ?></td>
                                 </tr>
@@ -400,6 +405,7 @@ include(SHARED_PATH . '/topbar.php');
                                 <th><?= h(t('vessel', 'license_action')); ?></th>
                                 <th><?= h(t('vessel', 'conflict_type')); ?></th>
                                 <th><?= h(t('vessel', 'license_no')); ?></th>
+                                <th><?= h(t('vessel', 'license_expiry_date')); ?></th>
                                 <th><?= h(t('vessel', 'vessel_name')); ?></th>
                                 <th><?= h(t('vessel', 'owner_name')); ?></th>
                                 <th><?= h(t('vessel', 'vessel_type')); ?></th>
@@ -425,6 +431,7 @@ include(SHARED_PATH . '/topbar.php');
                                     <td><?= h($row['license_action'] ?? '-'); ?></td>
                                     <td><?= h($row['conflict_type'] ?? '-'); ?></td>
                                     <td><?= h($row['license_no']); ?></td>
+                                    <td><?= h($row['license_expiry_date'] ?? "\u{2014}"); ?></td>
                                     <td><?= h($row['vessel_name']); ?></td>
                                     <td><?= h($row['owner_name']); ?></td>
                                     <td><?= h($row['vessel_type']); ?></td>

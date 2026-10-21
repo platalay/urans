@@ -1,0 +1,72 @@
+#vesselMasterTable .vessel-master-actions-cell {
+    text-align: center;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+#vesselMasterTable .vessel-master-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+#vesselMasterTable .vessel-master-actions-heading {
+    margin-top: 2px;
+}
+
+#vesselMasterTable .vessel-master-actions form {
+    display: flex;
+    margin: 0;
+}
+
+#vesselMasterTable .vessel-master-action {
+    display: inline-flex;
+    flex: 0 0 28px;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 16px;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+#vesselMasterTable .vessel-master-action:hover {
+    background: transparent;
+    opacity: 0.75;
+}
+
+#vesselMasterTable .vessel-master-action:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+#vesselMasterTable .vessel-master-action-view {
+    color: #17a2b8;
+}
+
+#vesselMasterTable .vessel-master-action-edit {
+    color: #f6c23e;
+}
+
+#vesselMasterTable .vessel-master-action-deactivate {
+    color: #dc3545;
+}
+
+#vesselMasterTable .vessel-master-action-reactivate {
+    color: #28a745;
+}
+
+#vesselMasterTable .vessel-master-action i,
+#vesselMasterTable .vessel-master-action svg {
+    width: 16px;
+    height: 16px;
+}

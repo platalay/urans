@@ -81,12 +81,12 @@ function run_vessel_import_whitespace_validation(PDO $test, callable $import, ca
         'registry_id' => 'ACCENT-REG',
         'license_no' => 'ACCENT-LIC',
     ]);
-    $snapshot = $import([$importRow('CAFE SHIP', 'ACCENT-LIC', '')]);
+    $snapshot = $import([$importRow('CAFE SHIP', 'ACCENT-LIC', 'ACCENT-REG')]);
     vessel_db_assert(
         $snapshot['vessel_action'] === 'UPDATED'
         && (int) $snapshot['vessel_id'] === $accentVesselId
         && $master($accentVesselId)['vessel_name'] === 'CAFE SHIP',
-        'Import matching diverged from the existing accent-insensitive database collation.'
+        'Registry identity matching diverged from the existing accent-insensitive database collation.'
     );
 
     $snapshot = $import([$importRow("NEW\t  VESSEL", "000\u{202F} 019", "NEW\u{3000} REG")]);
@@ -132,14 +132,14 @@ function run_vessel_import_whitespace_validation(PDO $test, callable $import, ca
         'registry_id' => 'AMBIG-REG-B',
         'license_no' => 'AMBIG-LIC-B',
     ]);
-    $snapshot = $import([$importRow('AMBIG SHIP', 'AMBIG-LIC-NEW', '')]);
+    $snapshot = $import([$importRow('AMBIG SHIP', 'AMBIG-LIC-NEW', 'AMBIG-NEW-REG')]);
     vessel_db_assert(
-        $snapshot['conflict_type'] === 'NAME_AMBIGUOUS'
-        && $snapshot['vessel_action'] === 'CONFLICT'
-        && $snapshot['vessel_id'] === null
+        $snapshot['vessel_action'] === 'INSERTED'
+        && (int) $snapshot['vessel_id'] !== $duplicateNameA
+        && (int) $snapshot['vessel_id'] !== $duplicateNameB
         && $master($duplicateNameA)['vessel_name'] === 'AMBIG  SHIP'
         && $master($duplicateNameB)['vessel_name'] === "AMBIG\tSHIP",
-        'Normalized duplicate names were not held as a conflict.'
+        'Duplicate names were used for matching despite the registry identity rule.'
     );
 
     $licenseTargetId = $seedVessel([

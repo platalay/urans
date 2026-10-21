@@ -15,6 +15,88 @@ function vessel_import_normalize_whitespace(string $value): string
     return trim($normalized, ' ');
 }
 
+function vessel_import_parse_license_expiry_date($value, int $date1904 = 0): ?string
+{
+    if ($value === null || (is_string($value) && trim($value) === '')) {
+        return null;
+    }
+    if (!is_scalar($value)) {
+        throw new InvalidArgumentException('license_expiry_date_invalid');
+    }
+
+    $value = trim((string) $value);
+    if ($value === '') {
+        return null;
+    }
+
+    if (is_numeric($value)) {
+        $serial = (float) $value;
+        if (!is_finite($serial) || $serial < 0 || $serial > 2958465 || ($date1904 !== 1 && $serial === 0.0)) {
+            throw new InvalidArgumentException('license_expiry_date_invalid');
+        }
+
+        $wholeDays = (int) floor($serial);
+        if ($date1904 !== 1 && $wholeDays === 60) {
+            throw new InvalidArgumentException('license_expiry_date_invalid');
+        }
+
+        $baseDate = $date1904 === 1
+            ? new DateTimeImmutable('1904-01-01')
+            : new DateTimeImmutable($wholeDays < 60 ? '1899-12-31' : '1899-12-30');
+        $date = $baseDate->modify('+' . $wholeDays . ' days');
+        if ($date === false || (int) $date->format('Y') > 9999) {
+            throw new InvalidArgumentException('license_expiry_date_invalid');
+        }
+
+        return $date->format('Y-m-d');
+    }
+
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $parts) === 1) {
+        $year = (int) $parts[1];
+        $month = (int) $parts[2];
+        $day = (int) $parts[3];
+    } elseif (preg_match('/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/D', $value, $parts) === 1) {
+        $day = (int) $parts[1];
+        $month = (int) $parts[2];
+        $year = (int) $parts[3];
+    } else {
+        throw new InvalidArgumentException('license_expiry_date_invalid');
+    }
+
+    if ($year >= 2400 && $year <= 3000) {
+        $year -= 543;
+    }
+    if ($year < 1 || $year > 9999 || !checkdate($month, $day, $year)) {
+        throw new InvalidArgumentException('license_expiry_date_invalid');
+    }
+
+    return sprintf('%04d-%02d-%02d', $year, $month, $day);
+}
+
+function vessel_import_validate_license_expiry(string $licenseNo, $value, int $date1904 = 0): array
+{
+    try {
+        $expiryDate = vessel_import_parse_license_expiry_date($value, $date1904);
+        if ($licenseNo !== '' && $expiryDate === null) {
+            throw new InvalidArgumentException('license_expiry_date_missing');
+        }
+        if ($licenseNo === '' && $expiryDate !== null) {
+            throw new InvalidArgumentException('license_expiry_date_without_license');
+        }
+
+        return ['expiry_date' => $expiryDate, 'error_message' => null];
+    } catch (InvalidArgumentException $exception) {
+        $error = $exception->getMessage();
+        $message = $error === 'license_expiry_date_missing'
+            ? 'LICENSE_EXPIRY_DATE_MISSING: license_expiry_date is required when license_no is supplied'
+            : ($error === 'license_expiry_date_without_license'
+                ? 'LICENSE_EXPIRY_DATE_WITHOUT_LICENSE: license_expiry_date requires license_no'
+                : 'LICENSE_EXPIRY_DATE_INVALID: unsupported or invalid date');
+
+        return ['expiry_date' => null, 'error_message' => $message];
+    }
+}
+
 function vessel_import_normalize_fields(array $values): array
 {
     foreach (['vessel_name', 'registry_id', 'license_no'] as $field) {

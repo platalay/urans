@@ -8,13 +8,16 @@ function vessel_ui_assert(bool $condition, string $message): void
 $root = dirname(__DIR__);
 $sandbox = sys_get_temp_dir() . '/urans_vessel_ui_' . bin2hex(random_bytes(6));
 mkdir($sandbox . '/private', 0777, true);
+mkdir($sandbox . '/private/classes', 0777, true);
 mkdir($sandbox . '/public/vessel', 0777, true);
 mkdir($sandbox . '/documents',0777,true);
+mkdir($sandbox . '/documents/attachments/vessels',0777,true);
 foreach (['vessel_master.php', 'view.php', 'edit.php'] as $file) { copy($root . '/public/vessel/' . $file, $sandbox . '/public/vessel/' . $file); }
 $bootstrap = <<<'PHP'
 <?php
 define('PRIVATE_PATH', SOURCE_ROOT . '/private');
 define('SHARED_PATH', PRIVATE_PATH . '/shared');
+define('STORAGE_PATH', dirname(__DIR__) . '/documents');
 define('WWW_ROOT', '');
 define('CSRF_TOKEN_NAME', 'ui_test_token');
 define('APP_ENV','development');
@@ -28,6 +31,7 @@ require PRIVATE_PATH . '/helpers/auth.php';
 require PRIVATE_PATH . '/helpers/csrf.php';
 require PRIVATE_PATH . '/helpers/role_theme_helper.php';
 require PRIVATE_PATH . '/classes/CompliancePermissionService.php';
+require SOURCE_ROOT . '/private/classes/VesselLicenseStatusService.php';
 function current_lang() { return $_SESSION['lang']; }
 function t($group, $key) { $strings = require PRIVATE_PATH . '/lang/' . $_SESSION['lang'] . '/' . $group . '.php'; return $strings[$key] ?? $key; }
 $session = new class {
@@ -39,6 +43,7 @@ $session = new class {
     public function get_user_id() { return 1; }
 };
 class User { public static function find_by_id($id) { return ['profile_image' => '']; } }
+class Audit { public static function log($action, $target_table = null, $record_id = null, $description = null) { return true; } }
 class NotificationService {
     public static function unread_count($id) { return 0; }
     public static function latest($id, $limit) { return []; }
@@ -55,14 +60,14 @@ class VesselUiPDO extends PDO {
     }
 }
 $database = new VesselUiPDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
-$database->exec('CREATE TABLE vessel_master (id INTEGER PRIMARY KEY, license_no TEXT, vessel_name TEXT, owner_name TEXT, vessel_type TEXT, flag_country TEXT, registry_id TEXT, imo_number TEXT, call_sign TEXT, length_m TEXT, width_m TEXT, gross_tonnage_gt TEXT, lbr_ratio TEXT, source_system TEXT, data_status TEXT, first_seen_batch_id INTEGER, last_seen_batch_id INTEGER, last_seen_at TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
-$statement = $database->prepare('INSERT INTO vessel_master VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+$database->exec('CREATE TABLE vessel_master (id INTEGER PRIMARY KEY, license_no TEXT, vessel_name TEXT, owner_name TEXT, vessel_type TEXT, flag_country TEXT, registry_id TEXT, imo_number TEXT, call_sign TEXT, length_m TEXT, width_m TEXT, gross_tonnage_gt TEXT, lbr_ratio TEXT, source_system TEXT, data_status TEXT, first_seen_batch_id INTEGER, last_seen_batch_id INTEGER, last_seen_at TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT, is_active INTEGER NOT NULL DEFAULT 1, manual_deactivated INTEGER NOT NULL DEFAULT 0)');
+$statement = $database->prepare('INSERT INTO vessel_master (id,license_no,vessel_name,owner_name,vessel_type,flag_country,registry_id,imo_number,call_sign,length_m,width_m,gross_tonnage_gt,lbr_ratio,source_system,data_status,first_seen_batch_id,last_seen_batch_id,last_seen_at,created_at,updated_at,deleted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
 for ($index=1; $index<=35; $index++) {
     $statement->execute([$index, sprintf('LIC-%03d',$index), sprintf('Synthetic vessel %02d',$index), $index===35 ? '<script>unsafe</script>' : 'Synthetic owner', 'Carrier', 'MYANMAR', 'REG-'.$index, null, null, (string)($index+30), '5.00', $index===35 ? '0.00' : '100.00', '6.0000', 'MYANMAR_REGISTRY', 'ACTIVE', $index===35 ? null : 7, 9, '2026-10-01 10:00:00', '2026-01-01 09:00:00', '2026-10-02 11:00:00', null]);
 }
 $statement->execute([937, 'Not available14', 'Synthetic acceptance vessel 937', 'Synthetic owner', 'Cargo', 'MYANMAR', 'ON-102468', null, null, '24.31', '7.28', '202.00', null, 'MYANMAR_REGISTRY', 'ACTIVE', 32, 34, '2026-10-20 05:36:16', '2026-07-22 15:55:11', '2026-10-20 05:51:47', null]);
-$database->exec('CREATE TABLE vessel_licenses (id INTEGER PRIMARY KEY, vessel_id INTEGER, license_no TEXT, is_active INTEGER DEFAULT 1)');
-$database->exec("INSERT INTO vessel_licenses (id,vessel_id,license_no) VALUES (1,35,'RELATED-TEST')");
+$database->exec('CREATE TABLE vessel_licenses (id INTEGER PRIMARY KEY, vessel_id INTEGER, license_no TEXT, is_active INTEGER DEFAULT 1, expiry_date TEXT)');
+$database->exec("INSERT INTO vessel_licenses (id,vessel_id,license_no,expiry_date) VALUES (1,35,'RELATED-TEST','2026-12-31')");
 $database->exec("INSERT INTO vessel_licenses (id,vessel_id,license_no) VALUES (3,35,'RELATED-NEW'),(2,35,'Not available14'),(4,34,'CANONICAL-ONLY'),(5,35,'<b>LICENSE-TEXT</b>'),(446,937,'Not available14'),(447,937,'ON-102468'),(448,937,'ON-1024681')");
 $database->exec('UPDATE vessel_licenses SET is_active=0 WHERE id IN (3,4,446)');
 $database->exec('CREATE TABLE vessel_compliance_records (id INTEGER, vessel_master_id INTEGER, record_date TEXT, record_group TEXT, record_type_id INTEGER, title TEXT, source_agency TEXT, case_status TEXT, fine_amount NUMERIC, fine_currency TEXT, record_status TEXT, created_by INTEGER, created_at TEXT)');
@@ -130,12 +135,12 @@ try {
             foreach (['vessel_master.php','view.php','edit.php'] as $page) {
                 $context = stream_context_create(['http'=>['ignore_errors'=>true,'follow_location'=>0,'timeout'=>10]]);
                 $body = file_get_contents('http://'.$address.'/vessel/'.$page.'?id=35&test_role='.$role.'&test_lang='.$language, false, $context);
-                $allowed = $role !== 'guest' && ($page === 'view.php' || ($page === 'edit.php' ? in_array($role,['admin','superuser','liaison'],true) : !in_array($role,['international','executive'],true)));
+                $allowed = $role !== 'guest' && ($page === 'view.php' || ($page === 'edit.php' ? in_array($role,['superuser','liaison'],true) : !in_array($role,['international','executive'],true)));
                 if (!$allowed) {
                     vessel_ui_assert(strpos($http_response_header[0], '302') !== false, 'Role denial changed: '.$role.' '.$page);
                     continue;
                 }
-                vessel_ui_assert(strpos($http_response_header[0], '200') !== false, 'Page failed: '.$role.' '.$page);
+                vessel_ui_assert(strpos($http_response_header[0], '200') !== false, 'Page failed: '.$role.' '.$page.' | '.$http_response_header[0].' | '.substr(strip_tags($body), 0, 500).' | '.(file_get_contents($sandbox.'/stderr.log') ?: ''));
                 vessel_ui_assert(strpos($body, '</html>') !== false && strpos($body, '/assets/jquery/jquery.min.js') !== false, 'Incomplete shared layout: '.$page);
                 $document = new DOMDocument();
                 @$document->loadHTML('<?xml encoding="UTF-8">'.$body);
@@ -143,7 +148,7 @@ try {
                 if ($page === 'vessel_master.php') {
                     vessel_ui_assert($xpath->query('//table[@id="vesselMasterTable"]/thead/tr/th')->length === 12, 'List header mapping mismatch.');
                     vessel_ui_assert($xpath->query('//table[@id="vesselMasterTable"]/tbody/tr')->length === 36, 'License rows duplicated or removed vessels.');
-                    vessel_ui_assert($xpath->query('//meta[@name="test-vessel-query-count"]')->item(0)->getAttribute('content') === '2', 'License loading must use two vessel queries, not N+1.');
+                    vessel_ui_assert($xpath->query('//meta[@name="test-vessel-query-count"]')->item(0)->getAttribute('content') === '4', 'List status reconciliation and License loading must use batched queries, not N+1.');
                     foreach ([937=>['ON-102468','ON-1024681'],35=>['RELATED-TEST','Not available14','<b>LICENSE-TEXT</b>'],34=>["\u{2014}"],33=>['LIC-033']] as $vesselId=>$expectedLicenses) {
                         $row = $xpath->query('//table[@id="vesselMasterTable"]/tbody/tr[td[12]//a[contains(@href,"/vessel/view.php?id=' . $vesselId . '")]]')->item(0);
                         vessel_ui_assert($row !== null, 'Missing license-display vessel: ' . $vesselId);
@@ -155,10 +160,17 @@ try {
                     foreach ($xpath->query('//table[@id="vesselMasterTable"]/tbody/tr') as $row) {
                         vessel_ui_assert($xpath->query('./td',$row)->length === 12, 'List data column mismatch.');
                     }
-                    $canEdit = in_array($role,['admin','superuser','liaison'],true);
-                    $canManage = in_array($role,['admin','superuser'],true);
+                    $canEdit = in_array($role,['superuser','liaison'],true);
+                    $canManage = $role === 'liaison';
                     vessel_ui_assert(($xpath->query('//a[contains(@href,"/vessel/edit.php?id=")]')->length>0) === $canEdit, 'Edit button permissions changed.');
-                    vessel_ui_assert(($xpath->query('//form[contains(@action,"/vessel/delete.php")]')->length>0) === $canManage, 'Delete button permissions changed.');
+                    vessel_ui_assert(($xpath->query('//form[contains(@action,"/vessel/manual_status.php")]')->length>0) === $canManage, 'Manual status button permissions changed.');
+                    vessel_ui_assert($xpath->query('//link[contains(@href,"/assets/css/vessel-master.css")]')->length === 1, 'Page-scoped action stylesheet missing.');
+                    foreach ($xpath->query('//table[@id="vesselMasterTable"]//*[contains(concat(" ",normalize-space(@class)," ")," vessel-master-action ")]') as $icon) {
+                        vessel_ui_assert(trim($icon->textContent) === '' && $icon->getAttribute('title') !== ''
+                            && $icon->getAttribute('aria-label') === $icon->getAttribute('title'), 'Action must be icon-only with localized tooltip and accessible name.');
+                        vessel_ui_assert($xpath->query('.//i[@aria-hidden="true"]|.//svg[@aria-hidden="true"]', $icon)->length === 1, 'Action icon missing.');
+                    }
+                    vessel_ui_assert($xpath->query('//thead//*[contains(@class,"vessel-master-actions-heading")]//button')->length === ($canManage ? 2 : 0), 'Bulk action icons missing from header.');
                 } elseif ($page === 'view.php') {
                     $expected = ['id'=>'35','license_no'=>'LIC-035','vessel_name'=>'Synthetic vessel 35','owner_name'=>'<script>unsafe</script>','vessel_type'=>'Carrier','flag_country'=>'MYANMAR','registry_id'=>'REG-35','imo_number'=>"\u{2014}",'call_sign'=>"\u{2014}",'length_m'=>'65','width_m'=>'5.00','gross_tonnage_gt'=>'0.00','lbr_ratio'=>'6.0000','source_system'=>'MYANMAR_REGISTRY','first_seen_batch_id'=>"\u{2014}",'last_seen_batch_id'=>'9','last_seen_at'=>'2026-10-01 10:00:00','created_at'=>'2026-01-01 09:00:00','updated_at'=>'2026-10-02 11:00:00'];
                     vessel_ui_assert($xpath->query('//*[@data-vessel-field]')->length===20, 'Detail fields missing.');
@@ -169,6 +181,8 @@ try {
                     vessel_ui_assert(strpos($body,'&lt;script&gt;unsafe&lt;/script&gt;')!==false, 'Unescaped vessel data.');
                     vessel_ui_assert(strpos($body,'RELATED-TEST')!==false, 'Related licenses lost.');
                     vessel_ui_assert($xpath->query('//*[@data-license-id]')->length === 4 && $xpath->query('//*[@data-license-status="1"]')->length === 3 && $xpath->query('//*[@data-license-status="0"]')->length === 1, 'License active/inactive rows missing.');
+                    vessel_ui_assert(strpos($xpath->query('//*[@data-license-id="1"]')->item(0)->textContent, '2026-12-31') !== false, 'License expiry date is not displayed with its License.');
+                    vessel_ui_assert(strpos($xpath->query('//*[@data-license-id="2"]')->item(0)->textContent, "\u{2014}") !== false, 'Missing License expiry must display a dash.');
                     $canManageLicenses = in_array($role,['admin','superuser','liaison'],true);
                     vessel_ui_assert($xpath->query('//form[contains(@class,"js-license-status-form")]')->length === ($canManageLicenses ? 4 : 0), 'License control permission mismatch.');
                 } else {

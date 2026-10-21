@@ -31,6 +31,18 @@ if ($vessel_master_id === false || $vessel_master_id === null || $vessel_master_
     exit;
 }
 
+VesselLicenseStatusService::syncForVessel($database, (int) $vessel_master_id, 'compliance_reference_options');
+if (!VesselLicenseStatusService::hasActiveLicenseWithValidExpiry($database, (int) $vessel_master_id)) {
+    http_response_code(422);
+    echo json_encode([
+        'ok' => false,
+        'message' => t('compliance', 'active_vessel_license_required'),
+        'notifications' => [],
+        'transhipment_controls' => [],
+    ]);
+    exit;
+}
+
 $vessel_stmt = $database->prepare('SELECT id FROM vessel_master WHERE id = :id AND deleted_at IS NULL LIMIT 1');
 $vessel_stmt->bindValue(':id', (int)$vessel_master_id, PDO::PARAM_INT);
 $vessel_stmt->execute();
