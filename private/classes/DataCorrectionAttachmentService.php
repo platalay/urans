@@ -17,15 +17,16 @@ class DataCorrectionAttachmentService
             throw new RuntimeException('dcm_attachment_storage_unavailable');
         }
 
-        $publicRoots = [
-            defined('PUBLIC_PATH') ? PUBLIC_PATH : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public',
-            $_SERVER['DOCUMENT_ROOT'] ?? '',
-        ];
-        foreach ($publicRoots as $publicRoot) {
-            $publicRoot = $publicRoot === '' ? false : realpath($publicRoot);
-            if ($publicRoot !== false && self::within($root, $publicRoot)) {
-                throw new RuntimeException('dcm_attachment_storage_unavailable');
-            }
+        $storageRootPath = defined('STORAGE_PATH') ? STORAGE_PATH : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage';
+        $storageRoot = realpath($storageRootPath);
+        if ($storageRoot === false || !self::within($root, $storageRoot)) {
+            throw new RuntimeException('dcm_attachment_storage_unavailable');
+        }
+
+        $publicRootPath = defined('PUBLIC_PATH') ? PUBLIC_PATH : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public';
+        $publicRoot = realpath($publicRootPath);
+        if ($publicRoot !== false && self::within($root, $publicRoot)) {
+            throw new RuntimeException('dcm_attachment_storage_unavailable');
         }
 
         $this->database->query(
