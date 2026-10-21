@@ -5,6 +5,51 @@ function vessel_data_fields(): array
     return ['vessel_name', 'owner_name', 'vessel_type', 'flag_country', 'registry_id', 'length_m', 'width_m', 'gross_tonnage_gt'];
 }
 
+function vessel_import_normalize_whitespace(string $value): string
+{
+    $normalized = preg_replace('/[\p{Z}\x{0009}-\x{000D}\x{0085}]+/u', ' ', $value);
+    if ($normalized === null) {
+        throw new UnexpectedValueException('Unable to normalize invalid UTF-8 vessel import value.');
+    }
+
+    return trim($normalized, ' ');
+}
+
+function vessel_import_normalize_fields(array $values): array
+{
+    foreach (['vessel_name', 'registry_id', 'license_no'] as $field) {
+        if (array_key_exists($field, $values) && is_scalar($values[$field])) {
+            $values[$field] = vessel_import_normalize_whitespace((string) $values[$field]);
+        }
+    }
+
+    return $values;
+}
+
+function vessel_import_normalized_key(string $value): string
+{
+    return mb_strtolower(vessel_import_normalize_whitespace($value), 'UTF-8');
+}
+
+function vessel_import_find_normalized_matches(array $rows, string $field, string $value): array
+{
+    $value_key = vessel_import_normalized_key($value);
+    if ($value_key === '') {
+        return [];
+    }
+
+    return array_values(array_filter(
+        $rows,
+        static function (array $row) use ($field, $value_key): bool {
+            if (!isset($row[$field]) || !is_scalar($row[$field])) {
+                return false;
+            }
+
+            return vessel_import_normalized_key((string) $row[$field]) === $value_key;
+        }
+    ));
+}
+
 function vessel_data_snapshot_decimal($value)
 {
     if ($value === null || $value === '' || !is_scalar($value) || !preg_match('/^[+-]?(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/D', (string) $value) || abs((float) $value) > 99999999.99) {
@@ -81,7 +126,7 @@ function vessel_data_validation(array $values, bool $requireDimensions = true): 
 function vessel_data_changes(array $current, array $effective): array
 {
     $changes = [];
-    foreach (array_merge(vessel_data_fields(), ['data_status']) as $field) {
+    foreach (array_merge(vessel_data_fields(), ['license_no', 'data_status']) as $field) {
         if (!array_key_exists($field, $effective)) {
             continue;
         }
@@ -89,6 +134,8 @@ function vessel_data_changes(array $current, array $effective): array
         $new = $effective[$field];
         if (in_array($field, ['length_m', 'width_m', 'gross_tonnage_gt'], true) && is_numeric($old) && is_numeric($new)) {
             $same = number_format((float) $old, 2, '.', '') === number_format((float) $new, 2, '.', '');
+        } elseif (in_array($field, ['vessel_name', 'registry_id', 'license_no'], true)) {
+            $same = (string) $old === vessel_import_normalize_whitespace((string) $new);
         } else {
             $same = trim((string) $old) === trim((string) $new);
         }

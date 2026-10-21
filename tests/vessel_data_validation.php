@@ -28,4 +28,46 @@ foreach ([['length_m' => '0'], ['length_m' => '-1'], ['length_m' => 'abc'], ['le
 vessel_data_assert(vessel_data_validation(array_replace($current, ['gross_tonnage_gt' => '0'])) === [], 'GT warning value incorrectly rejected.');
 vessel_data_assert(vessel_data_validation(array_replace($current, ['length_m' => null])) !== [], 'New vessel missing dimensions accepted.');
 vessel_data_assert(vessel_data_snapshot_decimal('abc') === null && vessel_data_snapshot_decimal('0') === '0', 'Snapshot storage must preserve zero and defer invalid raw numeric validation.');
-echo "PASS: server allowlist, non-empty overwrite, zero, decimal equality and schema/DQF validation\n";
+foreach ([
+    "  SEA\t \tSTAR  " => 'SEA STAR',
+    "\u{00A0}SEA\u{2003}\u{2003}STAR\u{3000}" => 'SEA STAR',
+    "000\u{202F}123" => '000 123',
+    "SEA\u{0085}STAR" => 'SEA STAR',
+] as $inputValue => $expectedValue) {
+    vessel_data_assert(vessel_import_normalize_whitespace($inputValue) === $expectedValue, 'Whitespace normalization failed.');
+}
+vessel_data_assert(vessel_import_normalize_whitespace('00 012') === '00 012', 'Normalization changed leading zeroes.');
+vessel_data_assert(vessel_import_normalize_whitespace('Sea Star') === 'Sea Star', 'Normalization changed source letter case.');
+vessel_data_assert(
+    vessel_import_normalize_fields(['vessel_name' => 'SEA  STAR', 'registry_id' => "REG\t 123", 'license_no' => 'LIC   009']) === [
+        'vessel_name' => 'SEA STAR',
+        'registry_id' => 'REG 123',
+        'license_no' => 'LIC 009',
+    ],
+    'Import identifier fields were not normalized consistently.'
+);
+vessel_data_assert(
+    vessel_data_changes(
+        ['vessel_name' => 'SEA  STAR', 'registry_id' => 'REG  123', 'license_no' => 'LIC  009'],
+        ['vessel_name' => 'SEA STAR', 'registry_id' => 'REG 123', 'license_no' => 'LIC 009']
+    ) === [
+        'vessel_name' => ['old' => 'SEA  STAR', 'new' => 'SEA STAR'],
+        'registry_id' => ['old' => 'REG  123', 'new' => 'REG 123'],
+        'license_no' => ['old' => 'LIC  009', 'new' => 'LIC 009'],
+    ],
+    'Legacy formatting changes were not detected for canonical updates.'
+);
+vessel_data_assert(
+    count(vessel_import_find_normalized_matches([
+        ['id' => 1, 'registry_id' => 'REG  123'],
+        ['id' => 2, 'registry_id' => "REG\t123"],
+    ], 'registry_id', 'REG 123')) === 2,
+    'Normalized duplicate candidates were not retained for conflict handling.'
+);
+vessel_data_assert(
+    count(vessel_import_find_normalized_matches([
+        ['id' => 1, 'vessel_name' => 'Sea Star'],
+    ], 'vessel_name', 'SEA  STAR')) === 1,
+    'Matching no longer follows the existing case-insensitive database collation.'
+);
+echo "PASS: server allowlist, validation, decimal equality and import whitespace normalization\n";

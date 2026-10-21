@@ -491,6 +491,8 @@ PHP;
     $snapshot = $import([['', 'Synthetic vessel', '', 'NEW-NAME-LIC', 'MYANMAR', 'Carrier', '', '30', '5', '100']]);
     vessel_db_assert($snapshot['conflict_type'] === 'NAME_AMBIGUOUS', 'Ambiguous name conflict changed.');
 
+    require_once $root . '/tests/vessel_import_whitespace_validation.php';
+    run_vessel_import_whitespace_validation($test, $import, $request);
     $seedMatchingVessel = static function (string $license, string $name, string $registry, ?string $flag, string $sourceSystem) use ($test): int {
         vessel_db_seed($test, 'vessel_master', ['license_no'=>$license,'vessel_name'=>$name,'registry_id'=>$registry,'vessel_type'=>'Carrier','flag_country'=>$flag,'source_system'=>$sourceSystem,'length_m'=>'30','width_m'=>'5','gross_tonnage_gt'=>'100']);
         return (int) $test->lastInsertId();
