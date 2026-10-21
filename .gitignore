@@ -61,6 +61,8 @@ desktop.ini
 !private/database/migrations/20261020_vessel_attachments.sql
 !private/database/migrations/20261020_data_correction_message_attachments.sql
 !private/database/migrations/20261021_data_correction_message_category.sql
+!private/database/migrations/20261021_data_correction_message_recipient.sql
+!private/database/migrations/20261021_data_correction_reply_attachments.sql
 *.dump
 
 # Certificates & Keys

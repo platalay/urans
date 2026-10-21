@@ -8,6 +8,7 @@ function dcm_attachment_assert(bool $condition, string $message): void
 function run_data_correction_attachment_validation(PDO $database, string $address, string $storage): void
 {
     require_once dirname(__DIR__) . '/private/classes/DataCorrectionAttachmentService.php';
+    require_once dirname(__DIR__) . '/private/classes/DataCorrectionRecipient.php';
     $configPath = dirname(__DIR__) . '/private/config/data_correction_attachments.php';
     $envKeys = ['URANS_DATA_CORRECTION_ATTACHMENTS_ENABLED', 'URANS_DATA_CORRECTION_ATTACHMENT_ROOT'];
     $savedRequestEnv = [];
@@ -84,8 +85,8 @@ function run_data_correction_attachment_validation(PDO $database, string $addres
         foreach (glob($storage.'/*') ?: [] as $path) { $snapshot['files'][basename($path)] = hash_file('sha256',$path); }
         return hash('sha256',serialize($snapshot));
     };
-    $base = ['action'=>'create','subject'=>'Read-only evidence request','category_code'=>'06','data_type'=>'Information not limited to a vessel','reference_value'=>'','current_data_detail'=>'A document value may be inconsistent.','requested_data_detail'=>'','note'=>'Optional details for review.'];
-    $roles = ['inspector','liaison','neighboring','international','executive'];
+    $base = ['action'=>'create','subject'=>'Read-only evidence request','category_code'=>'06','recipient_role'=>'admin','data_type'=>'Information not limited to a vessel','reference_value'=>'','current_data_detail'=>'A document value may be inconsistent.','requested_data_detail'=>'','note'=>'Optional details for review.'];
+    $roles = ['inspector','liaison','neighboring','admin','superuser'];
     $before = $state();
     $eventState = static function () use ($database): string {
         return hash('sha256',serialize($database->query('SELECT * FROM system_notification_events ORDER BY id')->fetchAll())
@@ -131,9 +132,9 @@ function run_data_correction_attachment_validation(PDO $database, string $addres
     dcm_attachment_assert((int)$database->query("SELECT COUNT(*) FROM system_notifications WHERE event_code='DATA_CORRECTION_CREATE'")->fetchColumn()>=5,'Existing DATA_CORRECTION_CREATE Notification did not run.');
     dcm_attachment_assert((int)$database->query('SELECT COUNT(*) FROM data_correction_message_attachments')->fetchColumn()===0,'No-file requests unexpectedly created attachments.');
 
-    foreach (['admin','superuser'] as $role) {
+    foreach (['international','executive'] as $role) {
         $result = $send($role,$base);
-        dcm_attachment_assert($result['status']===403,'Admin role gained request submission permission: '.$role);
+        dcm_attachment_assert($result['status']===401,'Excluded role gained request submission permission: '.$role);
     }
     $stateBeforeCsrf = $state();
     dcm_attachment_assert($send('liaison',$base,[],false)['status']===419 && $state()===$stateBeforeCsrf,'CSRF rejection created request/Audit/Notification data.');
@@ -205,13 +206,13 @@ function run_data_correction_attachment_validation(PDO $database, string $addres
         $roleRequestId=(int)json_decode($result['body'],true)['id'];
         $attachmentId=(int)$database->query('SELECT id FROM data_correction_message_attachments WHERE data_correction_message_id='.$roleRequestId)->fetchColumn();
         dcm_attachment_assert(count(json_decode($fetch($role,$roleRequestId)['body'],true)['data']['attachments']??[])===1,'Owner metadata unavailable for '.$role);
-        foreach (array_merge($roles,['admin','superuser','guest','port']) as $reader) {
+        foreach (array_merge($roles,['international','executive','guest','port']) as $reader) {
             $result=$read($attachmentId,$reader,'preview');
-            $expectedStatus=in_array($reader,[$role,'admin','superuser'],true) ? 200 : ($reader==='guest' ? 302 : 403);
+            $expectedStatus=in_array($reader,[$role,'admin'],true) ? 200 : ($reader==='guest' ? 302 : 403);
             dcm_attachment_assert($result['status']===$expectedStatus,'Attachment access mismatch: '.$role.' / '.$reader.' HTTP '.$result['status']);
         }
     }
-    echo "PASS: all five submitter roles upload/read own evidence; admin/superuser read all; cross-user/same-role/guest/other-role denied; exact 10 MiB accepted and +1 byte rejected\n";
+    echo "PASS: all five sender roles upload/read own evidence; recipient Admin reads shared files, unrelated roles including Superuser denied; exact 10 MiB accepted and +1 byte rejected\n";
 
     $missingId=(int)$metadata[0]['id'];
     $stored=$metadata[0]['stored_file_name'];
@@ -268,18 +269,18 @@ function run_data_correction_attachment_validation(PDO $database, string $addres
     $inboxRequestId=(int)json_decode($inboxCreate['body'],true)['id'];
     $notificationId=(int)$database->query("SELECT MAX(id) FROM system_notifications WHERE event_code='DATA_CORRECTION_CREATE'")->fetchColumn();
     $recipientIds=$database->query('SELECT user_id FROM system_notification_reads WHERE system_notification_id='.$notificationId.' ORDER BY user_id')->fetchAll(PDO::FETCH_COLUMN);
-    dcm_attachment_assert(array_map('intval',$recipientIds)===[1,2],'Create recipients differ from the existing Admin/Superuser Event Matrix.');
-    foreach (['admin','superuser'] as $role) {
+    dcm_attachment_assert(array_map('intval',$recipientIds)===[1,3],'Create notification must reach recipient role and sender.');
+    foreach (['admin','liaison'] as $role) {
         $inbox=$notificationRequest($role,'fetch.php');
         dcm_attachment_assert($inbox['status']===200 && in_array($notificationId,array_map('intval',array_column($inbox['json']['items']??[],'id')),true),'Create notification absent from real inbox endpoint for '.$role);
     }
     $readFields=['test_token'=>'valid-test-token','system_notification_id'=>$notificationId];
-    dcm_attachment_assert($notificationRequest('liaison','mark_read.php',$readFields)['status']===404,'Non-recipient marked Admin notification as read.');
+    dcm_attachment_assert($notificationRequest('superuser','mark_read.php',$readFields)['status']===404,'Unrelated Superuser marked notification as read.');
     dcm_attachment_assert($notificationRequest('admin','mark_read.php',['system_notification_id'=>$notificationId])['status']===419,'Inbox accepted missing CSRF.');
     dcm_attachment_assert($notificationRequest('admin','mark_read.php',$readFields)['status']===200,'Recipient could not mark own notification read.');
     $adminInbox=$notificationRequest('admin','fetch.php');
     dcm_attachment_assert(!in_array($notificationId,array_map('intval',array_column($adminInbox['json']['items']??[],'id')),true),'Read notification still appears in unread inbox.');
-    dcm_attachment_assert((int)$database->query('SELECT is_read FROM system_notification_reads WHERE system_notification_id='.$notificationId.' AND user_id=2')->fetchColumn()===0,'Mark-read altered another recipient inbox.');
+    dcm_attachment_assert((int)$database->query('SELECT is_read FROM system_notification_reads WHERE system_notification_id='.$notificationId.' AND user_id=3')->fetchColumn()===0,'Mark-read altered sender inbox.');
     $updated=$send('admin',['action'=>'admin_update','id'=>$inboxRequestId,'status'=>'IN_PROGRESS','admin_reply'=>'Reviewing evidence']);
     dcm_attachment_assert($updated['status']===200,'Inbox flow reply/status update failed.');
     $updateAudit=$database->query("SELECT user_id,description FROM audit_logs WHERE action='DATA_CORRECTION_STATUS_UPDATE' AND record_id=".$inboxRequestId.' ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
@@ -290,17 +291,17 @@ function run_data_correction_attachment_validation(PDO $database, string $addres
     foreach ($replyNotifications as $notification) {
         $id=(int)$notification['id'];
         $recipients=$database->query('SELECT user_id FROM system_notification_reads WHERE system_notification_id='.$id)->fetchAll(PDO::FETCH_COLUMN);
-        dcm_attachment_assert(array_map('intval',$recipients)===[3] && in_array($id,array_map('intval',array_column($liaisonInbox['json']['items']??[],'id')),true),'Reply/status inbox not scoped to the request sender.');
+        dcm_attachment_assert(array_map('intval',$recipients)===[1,3] && in_array($id,array_map('intval',array_column($liaisonInbox['json']['items']??[],'id')),true),'Reply/status inbox not scoped to sender and recipient role.');
     }
     echo 'DCM_INBOX_EVIDENCE='.json_encode([
         'create_recipient_ids'=>array_map('intval',$recipientIds),
         'reply_status_events'=>array_column($replyNotifications,'event_code'),
         'reply_status_recipient_id'=>3,
-        'admin_read_does_not_mark_superuser_read'=>true,
+        'admin_read_does_not_mark_sender_read'=>true,
         'status_audit_actor'=>(int)$updateAudit['user_id'],
         'status_audit_request_id'=>$inboxRequestId,
     ],JSON_UNESCAPED_SLASHES)."\n";
-    echo "PASS: existing notification fetch/mark-read endpoints, Admin/Superuser create inbox, sender-only reply/status inbox, CSRF/ownership/read isolation, and inbox-insert rollback\n";
+    echo "PASS: existing notification fetch/mark-read endpoints, sender and recipient role inboxes, CSRF/ownership/read isolation, and inbox-insert rollback\n";
 
     $getPage = static function () use (&$address): string {
         $context=stream_context_create(['http'=>['header'=>"X-Test-Role: liaison\r\nX-Test-Lang: en",'ignore_errors'=>true,'follow_location'=>0,'timeout'=>10]]);
@@ -382,7 +383,7 @@ function run_data_correction_attachment_validation(PDO $database, string $addres
     file_put_contents($workerPath, <<<'PHP'
 <?php
 $url=$argv[1]; $subject=$argv[2]; $bytes=base64_decode($argv[3],true); $sessionId=bin2hex(random_bytes(12)); $boundary='DCMCONCURRENT'.bin2hex(random_bytes(8));
-$fields=['test_token'=>'valid-test-token','action'=>'create','subject'=>$subject,'category_code'=>'06','data_type'=>'Concurrent review','reference_value'=>'','current_data_detail'=>'Concurrent evidence test','requested_data_detail'=>'','note'=>''];
+$fields=['test_token'=>'valid-test-token','action'=>'create','subject'=>$subject,'category_code'=>'06','recipient_role'=>'admin','data_type'=>'Concurrent review','reference_value'=>'','current_data_detail'=>'Concurrent evidence test','requested_data_detail'=>'','note'=>''];
 $body=''; foreach($fields as $name=>$value){$body.='--'.$boundary."\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";}
 $body.='--'.$boundary."\r\nContent-Disposition: form-data; name=\"evidence_files[]\"; filename=\"concurrent.pdf\"\r\nContent-Type: application/pdf\r\n\r\n".$bytes."\r\n--".$boundary."--\r\n";
 $context=stream_context_create(['http'=>['method'=>'POST','header'=>"X-Test-Role: inspector\r\nCookie: URANS_VESSEL_ISOLATED_TEST=$sessionId\r\nContent-Type: multipart/form-data; boundary=$boundary",'content'=>$body,'ignore_errors'=>true,'follow_location'=>0,'timeout'=>30]]);

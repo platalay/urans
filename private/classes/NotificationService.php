@@ -29,7 +29,9 @@ class NotificationService
             return false;
         }
 
-        if ((int)$event['exclude_actor'] === 1 && !empty($actor_id)) {
+        $routedCorrection = in_array($event_code, ['DATA_CORRECTION_CREATE', 'DATA_CORRECTION_REPLY', 'DATA_CORRECTION_STATUS_CHANGE'], true)
+            && array_key_exists('recipient_role', $context);
+        if (!$routedCorrection && (int)$event['exclude_actor'] === 1 && !empty($actor_id)) {
             $recipients = array_filter($recipients, function ($user_id) use ($actor_id) {
                 return (int)$user_id !== (int)$actor_id;
             });
@@ -73,6 +75,20 @@ class NotificationService
      */
     private static function resolve_recipients($event, $context = [])
     {
+        if (in_array($event['event_code'], ['DATA_CORRECTION_CREATE', 'DATA_CORRECTION_REPLY', 'DATA_CORRECTION_STATUS_CHANGE'], true)
+            && array_key_exists('recipient_role', $context)) {
+            global $database;
+            $role = $context['recipient_role'];
+            $senderId = $context['sender_user_id'] ?? null;
+            if (!is_string($role) || !in_array($role, DataCorrectionRecipient::ROLES, true)
+                || !is_int($senderId) || $senderId <= 0) {
+                throw new InvalidArgumentException('Invalid data correction notification recipients.');
+            }
+            $statement = $database->prepare('SELECT id FROM users WHERE is_active = 1 AND (role = :role OR id = :sender_id) ORDER BY id');
+            $statement->execute([':role' => $role, ':sender_id' => $senderId]);
+            return $statement->fetchAll(PDO::FETCH_COLUMN);
+        }
+
         $recipient_type = $event['recipient_type'] ?? 'roles';
 
         if ($recipient_type === 'actor') {

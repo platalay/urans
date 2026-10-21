@@ -31,7 +31,7 @@ function run_data_correction_category_validation(PDO $database, string $address,
         }
         return hash('sha256', serialize($rows));
     };
-    $base = ['action' => 'create', 'subject' => 'Category validation', 'category_code' => '01', 'data_type' => 'Any module',
+    $base = ['action' => 'create', 'subject' => 'Category validation', 'category_code' => '01', 'recipient_role' => 'admin', 'data_type' => 'Any module',
         'current_data_detail' => 'Reported issue, not a confirmed error', 'requested_data_detail' => '', 'note' => ''];
     $codes = ['01', '02', '03', '04', '05', '06', '07'];
     $labels = [
@@ -110,7 +110,7 @@ function run_data_correction_category_validation(PDO $database, string $address,
     echo "PASS: missing/blank/unknown/noncanonical/multiple/array/XSS categories rejected by PHP in TH/EN with HTTP 422 and no side effects; existing CSRF enforced\n";
 
     foreach (['th' => 'ไม่ระบุ', 'en' => 'Not specified'] as $language => $unspecified) {
-        foreach (['liaison', 'admin', 'superuser'] as $role) {
+        foreach (['liaison', 'admin'] as $role) {
             $legacy = $request($role, ['action' => 'fetch', 'id' => 800001], $language);
             $assert($legacy['status'] === 200 && $legacy['json']['data']['category_code'] === null
                 && $legacy['json']['data']['category_label'] === $unspecified, 'Legacy detail unavailable or reclassified.');
@@ -121,7 +121,7 @@ function run_data_correction_category_validation(PDO $database, string $address,
     }
     $assert($request('liaison', ['action' => 'fetch', 'id' => 800001], 'en', true, 'process.php', 8)['status'] === 403, 'Other Liaison reads legacy request.');
     foreach ([800001, $ids[0]] as $id) {
-        foreach (['admin', 'superuser'] as $role) {
+        foreach (['admin'] as $role) {
             $result = $request($role, ['action' => 'admin_update', 'id' => $id, 'status' => 'IN_PROGRESS', 'admin_reply' => 'Original review workflow', 'category_code' => '07']);
             $assert($result['status'] === 200 && !empty($result['json']['success']), 'Existing review failed.');
             $category = $database->query('SELECT category_code FROM data_correction_messages WHERE id=' . $id)->fetchColumn();
@@ -135,18 +135,18 @@ function run_data_correction_category_validation(PDO $database, string $address,
                 && $beforeReview['category_code'] === $category && $afterReview['category_code'] === $category, 'Existing status Audit must retain exact category/NULL in before and after values.');
         }
     }
-    echo "PASS: legacy NULL requests display without backfill; Admin/Superuser review leaves NULL/selected category unchanged and preserves original status workflow\n";
+    echo "PASS: legacy NULL requests display without backfill; recipient Admin review leaves NULL/selected category unchanged and preserves original status workflow\n";
 
-    foreach (['inspector', 'liaison', 'neighboring', 'international', 'executive'] as $role) {
+    foreach (['inspector', 'liaison', 'neighboring', 'admin', 'superuser'] as $role) {
         $result = $request($role, array_replace($base, ['subject' => 'Category role ' . $role, 'category_code' => '07']));
         $assert($result['status'] === 200, 'Original submitter cannot create: ' . $role);
         $id = (int)$result['json']['id'];
         foreach (['inspector', 'liaison', 'neighboring', 'international', 'executive', 'admin', 'superuser', 'guest', 'port'] as $reader) {
             $detail = $request($reader, ['action' => 'fetch', 'id' => $id]);
-            $expected = in_array($reader, [$role, 'admin', 'superuser'], true) ? 200 : (in_array($reader, ['guest', 'port'], true) ? 401 : 403);
+            $expected = in_array($reader, [$role, 'admin'], true) ? 200 : (in_array($reader, ['international', 'executive', 'guest', 'port'], true) ? 401 : 403);
             $assert($detail['status'] === $expected, 'Category changed detail access: ' . $role . '/' . $reader);
             $list = $request($reader, ['draw' => 1, 'search' => ['value' => 'Category role ' . $role]], 'en', true, 'datatables.php');
-            if (in_array($reader, ['guest', 'port'], true)) {
+            if (in_array($reader, ['international', 'executive', 'guest', 'port'], true)) {
                 $assert($list['status'] === 401, 'Category list accepts unauthorized role.');
             } else {
                 $assert($list['status'] === 200 && $list['json']['recordsFiltered'] === ($expected === 200 ? 1 : 0), 'Category changed list visibility.');
@@ -154,20 +154,26 @@ function run_data_correction_category_validation(PDO $database, string $address,
         }
         $before = $state();
         $denied = $request($role, ['action' => 'admin_update', 'id' => $id, 'status' => 'RESOLVED', 'admin_reply' => 'Not permitted']);
-        $assert($denied['status'] === 403 && $state() === $before, 'Submitter gained review permission.');
+        $assert($role === 'admin' ? $denied['status'] === 200 : ($denied['status'] === 403 && $state() === $before), 'Review permission must follow recipient role.');
     }
-    foreach (['admin' => 403, 'superuser' => 403, 'guest' => 401, 'port' => 401] as $role => $status) {
+    foreach (['international' => 401, 'executive' => 401, 'guest' => 401, 'port' => 401] as $role => $status) {
         $before = $state();
         $assert($request($role, $base)['status'] === $status && $state() === $before, 'Category changed create permissions.');
     }
-    echo "PASS: original five submitter roles and Admin/Superuser review; own-only list/detail, same-role other user, guest/unsupported-role and unauthorized review/create isolation\n";
+    echo "PASS: five sender roles with recipient-only review; sender/shared-recipient list/detail and excluded-role/unauthorized review isolation\n";
 
     $notices = $database->query('SELECT * FROM system_notifications WHERE id>' . $notificationBefore . ' ORDER BY id')->fetchAll();
     $assert(count($notices) > 0, 'Category requests lost notifications.');
     foreach ($notices as $notice) {
         $assert(in_array($notice['event_code'], ['DATA_CORRECTION_CREATE', 'DATA_CORRECTION_REPLY', 'DATA_CORRECTION_STATUS_CHANGE'], true), 'New notification event introduced.');
         $recipients = $database->query('SELECT user_id FROM system_notification_reads WHERE system_notification_id=' . (int)$notice['id'] . ' ORDER BY user_id')->fetchAll(PDO::FETCH_COLUMN);
-        $assert(array_map('intval', $recipients) === ($notice['event_code'] === 'DATA_CORRECTION_CREATE' ? [1, 2] : [3]), 'Category changed original notification recipients.');
+        $senderId = (int)$notice['actor_id'];
+        if ($notice['event_code'] !== 'DATA_CORRECTION_CREATE') {
+            $senderId = strpos($notice['message'], 'Category role admin') !== false ? 1 : 3;
+        }
+        $expectedRecipients = array_values(array_unique([1, $senderId]));
+        sort($expectedRecipients);
+        $assert(array_map('intval', $recipients) === $expectedRecipients, 'Notification did not reach sender and recipient role.');
     }
     $assert($eventBefore === serialize($database->query('SELECT * FROM system_notification_events ORDER BY id')->fetchAll())
         . serialize($database->query('SELECT * FROM system_notification_event_roles ORDER BY id')->fetchAll()), 'Event Matrix changed.');

@@ -92,7 +92,7 @@ function dcm_actions(array $row): string
 }
 
 try {
-    if (!isset($session) || !$session->is_logged_in() || !in_array((string) ($session->role ?? ''), ['inspector', 'liaison', 'neighboring', 'international', 'executive', 'admin', 'superuser'], true)) {
+    if (!isset($session) || !$session->is_logged_in() || !in_array((string) ($session->role ?? ''), DataCorrectionRecipient::ROLES, true)) {
         dcm_datatable_error($draw, 'DCM datatable unauthorized access', 401);
     }
 
@@ -150,10 +150,11 @@ try {
     $where = [];
     $params = [];
 
-    if (!in_array($current_role, ['admin', 'superuser'], true)) {
-        $where[] = 'm.sender_user_id = :sender_user_id';
-        $params[':sender_user_id'] = $current_user_id;
-    }
+    $where[] = '(m.sender_user_id = :sender_user_id OR COALESCE(m.recipient_role, "admin") = :recipient_role)';
+    $params[':sender_user_id'] = $current_user_id;
+    $params[':recipient_role'] = $current_role;
+    $visibility_sql = ' WHERE ' . $where[0];
+    $visibility_params = $params;
 
     if ($status_filter !== '') {
         $where[] = 'm.status = :status_filter';
@@ -196,8 +197,8 @@ try {
         INNER JOIN users sender ON sender.id = m.sender_user_id
         LEFT JOIN users responder ON responder.id = m.responded_by';
 
-    $stmt_total = $database->prepare('SELECT COUNT(*) FROM data_correction_messages');
-    $stmt_total->execute();
+    $stmt_total = $database->prepare('SELECT COUNT(*) FROM data_correction_messages m' . $visibility_sql);
+    $stmt_total->execute($visibility_params);
     $records_total = (int) $stmt_total->fetchColumn();
 
     $stmt_filtered = $database->prepare('SELECT COUNT(*) ' . $from_sql . $where_sql);
@@ -212,6 +213,7 @@ try {
             m.id,
             m.subject,
             m.category_code,
+            m.recipient_role,
             m.data_type,
             m.reference_value,
             m.status,
@@ -241,7 +243,9 @@ try {
             'id' => (int) ($row['id'] ?? 0),
             'subject' => h((string) ($row['subject'] ?? ''))
                 . '<small class="d-block text-muted">' . h(t('data_correction_message', 'category')) . ': '
-                . h(DataCorrectionCategory::label($row['category_code'])) . '</small>',
+                . h(DataCorrectionCategory::label($row['category_code'])) . '</small>'
+                . '<small class="d-block text-muted">' . h(t('data_correction_message', 'recipient_role')) . ': '
+                . h(DataCorrectionRecipient::label($row['recipient_role'])) . '</small>',
             'data_type' => h((string) (($row['data_type'] ?? '') !== '' ? $row['data_type'] : '-')),
             'reference_value' => h((string) (($row['reference_value'] ?? '') !== '' ? $row['reference_value'] : '-')),
             'sender_name' => h((string) (($row['sender_name'] ?? '') !== '' ? $row['sender_name'] : '-')),

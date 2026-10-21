@@ -26,7 +26,7 @@ class DataCorrectionAttachmentService
 
         $this->database->query(
             'SELECT id,data_correction_message_id,original_file_name,stored_file_name,mime_type,'
-            . 'file_size,sha256,uploaded_by,uploaded_ip,created_at FROM data_correction_message_attachments LIMIT 0'
+            . 'file_size,sha256,uploaded_by,uploaded_ip,created_at,attachment_type FROM data_correction_message_attachments LIMIT 0'
         );
         $this->root = $root;
     }
@@ -70,12 +70,9 @@ class DataCorrectionAttachmentService
         return $path === $directory || strpos($path, $directory . '/') === 0;
     }
 
-    public static function canReadRequest(string $role, int $actorId, int $senderId): bool
+    public static function canReadRequest(string $role, int $actorId, int $senderId, ?string $recipientRole = null): bool
     {
-        return in_array($role, ['admin', 'superuser'], true)
-            || (in_array($role, ['inspector', 'liaison', 'neighboring', 'international', 'executive'], true)
-                && $actorId > 0
-                && $actorId === $senderId);
+        return DataCorrectionRecipient::canRead($role, $actorId, $senderId, $recipientRole);
     }
 
     public static function hasFileInput(?array $input): bool
@@ -172,10 +169,25 @@ class DataCorrectionAttachmentService
         ];
     }
 
-    public function storeForRequest(int $requestId, array $files, int $actorId, ?string $ipAddress): array
+    public function storeForRequest(int $requestId, array $files, int $actorId, ?string $ipAddress, string $attachmentType = 'REQUEST'): array
     {
+        if (!in_array($attachmentType, ['REQUEST', 'REPLY'], true)) {
+            throw new InvalidArgumentException('Invalid data correction attachment type.');
+        }
+        if ($attachmentType === 'REPLY') {
+            $statement = $this->database->prepare(
+                'SELECT u.role,m.recipient_role FROM data_correction_messages m '
+                . 'INNER JOIN users u ON u.id=? AND u.is_active=1 WHERE m.id=?'
+            );
+            $statement->execute([$actorId, $requestId]);
+            $request = $statement->fetch(PDO::FETCH_ASSOC);
+            if (!$request || !DataCorrectionRecipient::canManage($request['role'], $actorId, $request['recipient_role'])) {
+                throw new DomainException('dcm_attachment_denied');
+            }
+        }
         $createdPaths = [];
         $storedNames = [];
+        $attachments = [];
         try {
             foreach ($files as $file) {
                 $storedName = bin2hex(random_bytes(24)) . '.' . $file['stored_extension'];
@@ -204,8 +216,8 @@ class DataCorrectionAttachmentService
 
                 $statement = $this->database->prepare(
                     'INSERT INTO data_correction_message_attachments '
-                    . '(data_correction_message_id,original_file_name,stored_file_name,mime_type,file_size,sha256,uploaded_by,uploaded_ip,created_at) '
-                    . 'VALUES (?,?,?,?,?,?,?,?,NOW())'
+                    . '(data_correction_message_id,original_file_name,stored_file_name,mime_type,file_size,sha256,uploaded_by,uploaded_ip,attachment_type,created_at) '
+                    . 'VALUES (?,?,?,?,?,?,?,?,?,NOW())'
                 );
                 $statement->execute([
                     $requestId,
@@ -216,10 +228,20 @@ class DataCorrectionAttachmentService
                     $file['sha256'],
                     $actorId,
                     $ipAddress,
+                    $attachmentType,
                 ]);
+                $attachments[] = [
+                    'id' => (int)$this->database->lastInsertId(),
+                    'original_file_name' => $file['original_file_name'],
+                    'mime_type' => $file['mime_type'],
+                    'file_size' => $file['file_size'],
+                    'sha256' => $file['sha256'],
+                    'uploaded_by' => $actorId,
+                    'attachment_type' => $attachmentType,
+                ];
             }
 
-            return ['paths' => $createdPaths, 'stored_names' => $storedNames];
+            return ['paths' => $createdPaths, 'stored_names' => $storedNames, 'attachments' => $attachments];
         } catch (Throwable $exception) {
             $this->cleanup($createdPaths);
             throw $exception;
@@ -237,18 +259,18 @@ class DataCorrectionAttachmentService
 
     public function listForRequest(int $requestId, int $actorId, string $role): array
     {
-        $request = $this->database->prepare('SELECT sender_user_id FROM data_correction_messages WHERE id=? LIMIT 1');
+        $request = $this->database->prepare('SELECT sender_user_id,recipient_role FROM data_correction_messages WHERE id=? LIMIT 1');
         $request->execute([$requestId]);
-        $senderId = $request->fetchColumn();
-        if ($senderId === false) {
+        $row = $request->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
             throw new DomainException('dcm_record_not_found');
         }
-        if (!self::canReadRequest($role, $actorId, (int)$senderId)) {
+        if (!self::canReadRequest($role, $actorId, (int)$row['sender_user_id'], $row['recipient_role'])) {
             throw new DomainException('dcm_attachment_denied');
         }
 
         $statement = $this->database->prepare(
-            'SELECT id,data_correction_message_id,original_file_name,mime_type,file_size,created_at '
+            'SELECT id,data_correction_message_id,original_file_name,mime_type,file_size,created_at,uploaded_by,attachment_type '
             . 'FROM data_correction_message_attachments WHERE data_correction_message_id=? ORDER BY id ASC'
         );
         $statement->execute([$requestId]);
@@ -258,7 +280,7 @@ class DataCorrectionAttachmentService
     public function open(int $attachmentId, int $actorId, string $role): array
     {
         $statement = $this->database->prepare(
-            'SELECT a.*,m.sender_user_id FROM data_correction_message_attachments a '
+            'SELECT a.*,m.sender_user_id,m.recipient_role FROM data_correction_message_attachments a '
             . 'INNER JOIN data_correction_messages m ON m.id=a.data_correction_message_id '
             . 'WHERE a.id=? LIMIT 1'
         );
@@ -267,7 +289,7 @@ class DataCorrectionAttachmentService
         if (!$record) {
             throw new DomainException('dcm_attachment_not_found');
         }
-        if (!self::canReadRequest($role, $actorId, (int)$record['sender_user_id'])) {
+        if (!self::canReadRequest($role, $actorId, (int)$record['sender_user_id'], $record['recipient_role'])) {
             throw new DomainException('dcm_attachment_denied');
         }
         if (!preg_match('/^[a-f0-9]{48}\.(pdf|jpg|png)$/D', (string)$record['stored_file_name'])) {
