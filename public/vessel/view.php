@@ -2,6 +2,7 @@
 
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
+require_once PRIVATE_PATH . '/helpers/vessel_status_display.php';
 require_once PRIVATE_PATH . '/classes/VesselAttachmentService.php';
 
 require_login();
@@ -61,6 +62,7 @@ $sql = "
         source_system,
         data_status,
         is_active,
+        manual_deactivated,
         first_seen_batch_id,
         last_seen_batch_id,
         last_seen_at,
@@ -335,14 +337,14 @@ include(SHARED_PATH . '/topbar.php');
                     <?php foreach ($fields as $field => $label) { ?>
                         <?php
                         $value = $vessel[$field] ?? null;
-                        if ($field === 'data_status' && $value !== null && $value !== '') {
-                            $display_status = (int) ($vessel['is_active'] ?? 0) === 0 ? 'INACTIVE' : (string) $value;
-                            $value = t('vessel', 'data_status_' . strtolower($display_status));
-                        }
                         ?>
                         <div class="col-md-4 mb-3" data-vessel-field="<?= h($field); ?>">
                             <div class="small text-muted"><?= h(t('vessel', $label)); ?></div>
-                            <div class="font-weight-bold text-break"><?= h(vessel_detail_value($value)); ?></div>
+                            <?php if ($field === 'data_status') { ?>
+                                <?php $status_licenses = $licenses; include SHARED_PATH . '/vessel_status.php'; ?>
+                            <?php } else { ?>
+                                <div class="font-weight-bold text-break"><?= h(vessel_detail_value($value)); ?></div>
+                            <?php } ?>
                         </div>
                     <?php } ?>
                     <?php if ($group_label === 'identity_section') { ?>

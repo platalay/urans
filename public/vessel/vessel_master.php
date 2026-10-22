@@ -1,6 +1,7 @@
 <?php
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
+require_once PRIVATE_PATH . '/helpers/vessel_status_display.php';
 
 require_login();
 require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring']);
@@ -58,42 +59,21 @@ $stmt->execute();
 $vessels = $stmt->fetchAll();
 
 $stmt_licenses = $database->query(
-    "SELECT vl.vessel_id, vl.license_no, vl.is_active
+    "SELECT vl.vessel_id, vl.license_no, vl.is_active, vl.expiry_date
      FROM vessel_licenses vl
      INNER JOIN vessel_master vm ON vm.id = vl.vessel_id
      WHERE vm.deleted_at IS NULL
      ORDER BY vl.id ASC"
 );
 $licenses_by_vessel = [];
+$status_licenses_by_vessel = [];
 foreach ($stmt_licenses->fetchAll(PDO::FETCH_ASSOC) as $license) {
     $license_vessel_id = (int) $license['vessel_id'];
+    $status_licenses_by_vessel[$license_vessel_id][] = $license;
     $licenses_by_vessel[$license_vessel_id] ??= [];
     if ((int) $license['is_active'] === 1) {
         $licenses_by_vessel[$license_vessel_id][] = $license['license_no'];
     }
-}
-
-function vessel_master_status_badge(string $status): string
-{
-    switch (strtoupper($status)) {
-        case 'ACTIVE':
-            return 'badge-success';
-
-        case 'INACTIVE':
-            return 'badge-secondary';
-
-        case 'RETIRED':
-            return 'badge-dark';
-
-        case 'NOT_IN_LATEST_FILE':
-        default:
-            return 'badge-warning';
-    }
-}
-
-function vessel_master_status_label(string $status): string
-{
-    return t('vessel', 'data_status_' . strtolower($status));
 }
 
 include(SHARED_PATH . '/header.php');
@@ -205,13 +185,10 @@ include(SHARED_PATH . '/topbar.php');
                                 <td><?php echo h($vessel['gross_tonnage_gt']); ?></td>
 
                                 <td>
-                                    <?php $display_status = (int) ($vessel['is_active'] ?? 0) === 0 ? 'INACTIVE' : (string) ($vessel['data_status'] ?? 'NOT_IN_LATEST_FILE'); ?>
-                                    <span class="badge <?= h(vessel_master_status_badge($display_status)); ?>">
-                                        <?= h(vessel_master_status_label($display_status)); ?>
-                                    </span>
-                                    <?php if ((int) $vessel['manual_deactivated'] === 1) { ?>
-                                        <span class="d-block small text-muted"><?= h(t('vessel', 'manually_deactivated')); ?></span>
-                                    <?php } ?>
+                                    <?php
+                                    $status_licenses = $status_licenses_by_vessel[(int) $vessel['id']] ?? [];
+                                    include SHARED_PATH . '/vessel_status.php';
+                                    ?>
                                 </td>
 
                                 <td><?php echo h($vessel['last_seen_at']); ?></td>

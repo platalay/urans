@@ -91,6 +91,40 @@ $database->exec('CREATE TABLE vessel_licenses (id INTEGER PRIMARY KEY, vessel_id
 $database->exec("INSERT INTO vessel_licenses (id,vessel_id,license_no,expiry_date) VALUES (1,35,'RELATED-TEST','2026-12-31')");
 $database->exec("INSERT INTO vessel_licenses (id,vessel_id,license_no) VALUES (3,35,'RELATED-NEW'),(2,35,'Not available14'),(4,34,'CANONICAL-ONLY'),(5,35,'<b>LICENSE-TEXT</b>'),(446,937,'Not available14'),(447,937,'ON-102468'),(448,937,'ON-1024681')");
 $database->exec('UPDATE vessel_licenses SET is_active=0 WHERE id IN (3,4,446)');
+if (isset($_GET['test_status_case'])) {
+    $today = new DateTimeImmutable('today');
+    $future = $today->modify('+1 year')->format('Y-m-d');
+    $past = $today->modify('-1 day')->format('Y-m-d');
+    $statusCases = [
+        'valid' => [0, [[1, $future]]],
+        'expires_today' => [0, [[1, $today->format('Y-m-d')]]],
+        'expired' => [0, [[1, $past]]],
+        'none' => [0, []],
+        'inactive_license' => [0, [[0, $future]]],
+        'inactive_expired_license' => [0, [[0, $past]]],
+        'missing_expiry' => [0, [[1, null]]],
+        'manual_valid' => [1, [[1, $future]]],
+        'manual_expired' => [1, [[1, $past]]],
+        'manual_none' => [1, []],
+        'mixed_valid_expired' => [0, [[1, $past], [1, $future], [0, $past], [1, null]]],
+        'manual_mixed' => [1, [[1, $past], [1, $future]]],
+        'expired_missing' => [0, [[1, $past], [1, null]]],
+        'not_latest_valid' => [0, [[1, $future]]],
+        'retired_none' => [0, []],
+    ];
+    $case = (string) $_GET['test_status_case'];
+    if (!isset($statusCases[$case])) { throw new RuntimeException('Unknown synthetic status case.'); }
+    [$manual, $caseLicenses] = $statusCases[$case];
+    $database->exec('DELETE FROM vessel_licenses WHERE vessel_id=35');
+    $database->exec('UPDATE vessel_master SET manual_deactivated=' . $manual . ' WHERE id=35');
+    $caseLicenseInsert = $database->prepare('INSERT INTO vessel_licenses (id,vessel_id,license_no,is_active,expiry_date) VALUES (?,35,?,?,?)');
+    foreach ($caseLicenses as $index => [$active, $expiry]) {
+        $caseLicenseInsert->execute([1000 + $index, 'STATUS-HISTORY-' . $index, $active, $expiry]);
+    }
+    if ($case === 'not_latest_valid' || $case === 'retired_none') {
+        $database->prepare('UPDATE vessel_master SET data_status=? WHERE id=35')->execute([$case === 'not_latest_valid' ? 'NOT_IN_LATEST_FILE' : 'RETIRED']);
+    }
+}
 $database->exec('CREATE TABLE vessel_compliance_records (id INTEGER, vessel_master_id INTEGER, record_date TEXT, record_group TEXT, record_type_id INTEGER, title TEXT, source_agency TEXT, case_status TEXT, fine_amount NUMERIC, fine_currency TEXT, record_status TEXT, created_by INTEGER, created_at TEXT)');
 $database->exec('CREATE TABLE ref_compliance_record_types (id INTEGER, record_name_th TEXT, record_name_en TEXT, record_code TEXT)');
 $database->exec('CREATE TABLE users (id INTEGER, full_name TEXT, username TEXT)');
@@ -171,6 +205,11 @@ try {
     do { $ready = @stream_socket_client('tcp://'.$address, $errno, $error, 0.2); } while ($ready === false && microtime(true)<$deadline);
     vessel_ui_assert(is_resource($ready), 'UI sandbox server did not start.');
     fclose($ready);
+    if (in_array('--status-display-only', $argv, true)) {
+        require $root . '/tests/vessel_status_display_validation.php';
+        run_vessel_status_display_validation($address);
+        return;
+    }
     if (in_array('--attachment-preview-only', $argv, true)) {
         require $root . '/tests/vessel_attachment_preview_validation.php';
         run_vessel_attachment_preview_validation($address);
