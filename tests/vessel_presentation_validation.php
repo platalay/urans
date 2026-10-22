@@ -13,6 +13,21 @@ mkdir($sandbox . '/public/vessel', 0777, true);
 mkdir($sandbox . '/documents',0777,true);
 mkdir($sandbox . '/documents/attachments/vessels',0777,true);
 foreach (['vessel_master.php', 'view.php', 'edit.php', 'add.php', 'delete.php', 'manual_status.php', 'download_excel.php'] as $file) { copy($root . '/public/vessel/' . $file, $sandbox . '/public/vessel/' . $file); }
+mkdir($sandbox . '/public/vessel/import', 0777, true);
+mkdir($sandbox . '/public/vessel/batches', 0777, true);
+mkdir($sandbox . '/public/vessel/attachments', 0777, true);
+foreach (['download.php', 'upload.php', 'deactivate.php', 'reactivate.php'] as $file) {
+    copy($root . '/public/vessel/attachments/' . $file, $sandbox . '/public/vessel/attachments/' . $file);
+}
+$image = imagecreatetruecolor(240, 160);
+imagefill($image, 0, 0, imagecolorallocate($image, 20, 120, 190));
+imagepng($image, $sandbox . '/documents/attachments/vessels/' . str_repeat('e', 48) . '.png');
+imagejpeg($image, $sandbox . '/documents/attachments/vessels/' . str_repeat('f', 48) . '.jpg');
+imagedestroy($image);
+file_put_contents($sandbox . '/documents/attachments/vessels/' . str_repeat('a', 48) . '.pdf', "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+foreach (['import.php', 'upload_registry.php', 'download_import_template.php', 'batch_history.php', 'snapshot.php', 'warnings.php', 'errors.php', 'license_status.php', 'batches/index.php', 'batches/view.php', 'import/process.php'] as $file) {
+    copy($root . '/public/vessel/' . $file, $sandbox . '/public/vessel/' . $file);
+}
 mkdir($sandbox . '/documents/templates', 0777, true);
 copy($root . '/storage/templates/vessel_import_template.xlsx', $sandbox . '/documents/templates/vessel_import_template.xlsx');
 $bootstrap = <<<'PHP'
@@ -27,6 +42,9 @@ putenv('URANS_VESSEL_ATTACHMENTS_ENABLED=' . (isset($_GET['test_documents']) ? '
 putenv('URANS_VESSEL_ATTACHMENT_ROOT=' . dirname(__DIR__) . '/documents');
 session_name('URANS_PRESENTATION_TEST');
 session_start();
+if (isset($_GET['test_documents'])) { $_SESSION['test_documents'] = true; }
+if (isset($_GET['test_preview'])) { $_SESSION['test_preview'] = true; }
+putenv('URANS_VESSEL_ATTACHMENTS_ENABLED=' . (!empty($_SESSION['test_documents']) ? '1' : '0'));
 $_SESSION['lang'] = ($_GET['test_lang'] ?? 'th') === 'en' ? 'en' : 'th';
 require PRIVATE_PATH . '/helpers/functions.php';
 require PRIVATE_PATH . '/helpers/auth.php';
@@ -34,13 +52,14 @@ require PRIVATE_PATH . '/helpers/csrf.php';
 require PRIVATE_PATH . '/helpers/role_theme_helper.php';
 require PRIVATE_PATH . '/classes/CompliancePermissionService.php';
 require SOURCE_ROOT . '/private/classes/VesselLicenseStatusService.php';
+require_once SOURCE_ROOT . '/private/classes/VesselAttachmentService.php';
 function current_lang() { return $_SESSION['lang']; }
 function t($group, $key) { $strings = require PRIVATE_PATH . '/lang/' . $_SESSION['lang'] . '/' . $group . '.php'; return $strings[$key] ?? $key; }
 $session = new class {
     public $role;
     public $full_name = 'Synthetic UI user';
     public $username = 'synthetic_ui';
-    public function __construct() { $this->role = $_GET['test_role'] ?? 'liaison'; }
+    public function __construct() { $this->role = $_GET['test_role'] ?? ($_SESSION['test_role'] ?? 'liaison'); $_SESSION['test_role'] = $this->role; }
     public function is_logged_in() { return $this->role !== 'guest'; }
     public function get_user_id() { return 1; }
 };
@@ -75,10 +94,25 @@ $database->exec('UPDATE vessel_licenses SET is_active=0 WHERE id IN (3,4,446)');
 $database->exec('CREATE TABLE vessel_compliance_records (id INTEGER, vessel_master_id INTEGER, record_date TEXT, record_group TEXT, record_type_id INTEGER, title TEXT, source_agency TEXT, case_status TEXT, fine_amount NUMERIC, fine_currency TEXT, record_status TEXT, created_by INTEGER, created_at TEXT)');
 $database->exec('CREATE TABLE ref_compliance_record_types (id INTEGER, record_name_th TEXT, record_name_en TEXT, record_code TEXT)');
 $database->exec('CREATE TABLE users (id INTEGER, full_name TEXT, username TEXT)');
+$database->exec('CREATE TABLE etl_import_batches (id INTEGER PRIMARY KEY, source_system TEXT, data_type TEXT, source_year INTEGER, source_file_name TEXT, source_file_hash TEXT, status TEXT, imported_by INTEGER, imported_at TEXT, total_rows INTEGER, success_rows INTEGER, warning_rows INTEGER, error_rows INTEGER, summary_note TEXT, started_at TEXT, finished_at TEXT)');
+$database->exec("INSERT INTO etl_import_batches VALUES (1,'MYANMAR_REGISTRY','VESSEL_REGISTRY',2026,'permission-test.xlsx','test-hash','SUCCESS',NULL,'2026-10-22',1,1,0,0,'Permission fixture','2026-10-22','2026-10-22')");
+$database->exec('CREATE TABLE vessel_snapshot (id INTEGER, batch_id INTEGER, row_no INTEGER, vessel_id INTEGER, vessel_action TEXT, license_action TEXT, conflict_type TEXT, license_no TEXT, license_expiry_date TEXT, vessel_name TEXT, owner_name TEXT, vessel_type TEXT, flag_country TEXT, registry_id TEXT, length_m TEXT, width_m TEXT, gross_tonnage_gt TEXT, row_status TEXT, error_message TEXT, created_at TEXT)');
 $database->exec('CREATE TABLE vessel_attachments (id INTEGER,vessel_id INTEGER,license_id INTEGER,document_type TEXT,original_file_name TEXT,stored_file_name TEXT,mime_type TEXT,file_size INTEGER,sha256 TEXT,description TEXT,uploaded_by INTEGER,uploaded_ip TEXT,uploaded_at TEXT,is_active INTEGER)');
 $documentStatement=$database->prepare('INSERT INTO vessel_attachments VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
 $documentStatement->execute([1,35,null,'VESSEL_REGISTRATION','registration-test.pdf',str_repeat('a',48).'.pdf','application/pdf',100,str_repeat('b',64),'Synthetic document',1,'127.0.0.1','2026-10-20 12:00:00',1]);
 $documentStatement->execute([2,35,3,'FISHING_LICENSE','inactive-license-test.png',str_repeat('c',48).'.png','image/png',100,str_repeat('d',64),'Synthetic image',2,'127.0.0.1','2026-10-20 12:01:00',0]);
+if (!empty($_SESSION['test_preview'])) {
+    $database->exec('DELETE FROM vessel_attachments');
+    foreach ([
+        [1, null, 'VESSEL_REGISTRATION', 'registration.png', str_repeat('e', 48) . '.png', 'image/png', 1, 1],
+        [2, 3, 'FISHING_LICENSE', 'license.jpg', str_repeat('f', 48) . '.jpg', 'image/jpeg', 0, 1],
+        [3, null, 'VESSEL_REGISTRATION', 'registration.jpeg', str_repeat('f', 48) . '.jpg', 'image/jpeg', 1, 2],
+        [4, 1, 'FISHING_LICENSE', 'license.pdf', str_repeat('a', 48) . '.pdf', 'application/pdf', 1, 1],
+    ] as [$documentId, $licenseId, $type, $name, $stored, $mime, $active, $owner]) {
+        $path = STORAGE_PATH . '/attachments/vessels/' . $stored;
+        $documentStatement->execute([$documentId, 35, $licenseId, $type, $name, $stored, $mime, filesize($path), hash_file('sha256', $path), 'Synthetic preview', $owner, '127.0.0.1', '2026-10-22 10:00:00', $active]);
+    }
+}
 if (isset($_GET['test_license_count'])) {
     $scenarioCount = filter_var($_GET['test_license_count'],FILTER_VALIDATE_INT);
     if (in_array($scenarioCount,[0,1,3,50],true)) {
@@ -94,7 +128,11 @@ if (isset($_GET['test_license_count'])) {
     }
 }
 class Database { public static function connect() { global $database; return $database; } }
-register_shutdown_function(function () use ($database) { echo '<meta name="test-vessel-query-count" content="' . count($database->vesselQueries) . '">'; });
+register_shutdown_function(function () use ($database) {
+    if (in_array(basename($_SERVER['SCRIPT_NAME']), ['vessel_master.php', 'view.php', 'edit.php'], true)) {
+        echo '<meta name="test-vessel-query-count" content="' . count($database->vesselQueries) . '">';
+    }
+});
 PHP;
 file_put_contents($sandbox . '/private/initialize.php', "<?php define('SOURCE_ROOT', " . var_export($root, true) . "); ?>\n" . $bootstrap);
 file_put_contents($sandbox . '/public/vessel/permission_menu.php', '<?php require dirname(__DIR__, 2) . "/private/initialize.php"; include SHARED_PATH . "/sidebar.php";');
@@ -133,6 +171,16 @@ try {
     do { $ready = @stream_socket_client('tcp://'.$address, $errno, $error, 0.2); } while ($ready === false && microtime(true)<$deadline);
     vessel_ui_assert(is_resource($ready), 'UI sandbox server did not start.');
     fclose($ready);
+    if (in_array('--attachment-preview-only', $argv, true)) {
+        require $root . '/tests/vessel_attachment_preview_validation.php';
+        run_vessel_attachment_preview_validation($address);
+        return;
+    }
+    if (in_array('--import-license-permissions-only', $argv, true)) {
+        require $root . '/tests/vessel_import_license_permissions_validation.php';
+        run_vessel_import_license_permissions_validation($address);
+        return;
+    }
     if (in_array('--permissions-only', $argv, true)) {
         require $root . '/tests/vessel_master_permissions_validation.php';
         run_vessel_master_permissions_validation($address, $root);
@@ -192,7 +240,7 @@ try {
                     vessel_ui_assert($xpath->query('//*[@data-license-id]')->length === 4 && $xpath->query('//*[@data-license-status="1"]')->length === 3 && $xpath->query('//*[@data-license-status="0"]')->length === 1, 'License active/inactive rows missing.');
                     vessel_ui_assert(strpos($xpath->query('//*[@data-license-id="1"]')->item(0)->textContent, '2026-12-31') !== false, 'License expiry date is not displayed with its License.');
                     vessel_ui_assert(strpos($xpath->query('//*[@data-license-id="2"]')->item(0)->textContent, "\u{2014}") !== false, 'Missing License expiry must display a dash.');
-                    $canManageLicenses = in_array($role,['admin','superuser','liaison'],true);
+                    $canManageLicenses = $role === 'liaison';
                     vessel_ui_assert($xpath->query('//form[contains(@class,"js-license-status-form")]')->length === ($canManageLicenses ? 4 : 0), 'License control permission mismatch.');
                 } else {
                     vessel_ui_assert($xpath->query('//*[@id="vessel_licenses_display"][@aria-readonly="true"]')->length === 1 && $xpath->query('//form//*[@name="license_no"]')->length === 0, 'Edit licenses must not be submitted.');
@@ -218,21 +266,21 @@ try {
             $document=new DOMDocument();
             @$document->loadHTML('<?xml encoding="UTF-8">'.$body);
             $xpath=new DOMXPath($document);
-            $canRead=in_array($role,['admin','superuser','inspector','liaison'],true);
+            $canRead=in_array($role,['admin','superuser','inspector','liaison','neighboring'],true);
             vessel_ui_assert(($xpath->query('//*[@id="vessel-documents"]')->length===1)===$canRead,'Attachment section role mismatch.');
             if ($canRead) {
                 vessel_ui_assert($xpath->query('//*[@data-attachment-id]')->length===2 && $xpath->query('//*[@data-document-license="3"]//*[@data-attachment-id="2"]')->length===1,'Attachment/Inactive license group missing.');
-                vessel_ui_assert($xpath->query('//a[contains(@href,"download.php") and contains(@href,"mode=preview")][@target="_blank"][@rel="noopener noreferrer"][@referrerpolicy="no-referrer"]')->length===2 && $xpath->query('//a[@aria-label="'.($language==='en'?'Preview document':'ดูตัวอย่างเอกสาร').'"]//i[contains(@class,"fa-eye")]')->length===2,'Attachment preview controls/labels/security attributes missing.');
-                vessel_ui_assert(($xpath->query('//form[@data-attachment-upload]')->length>0)===($role!=='executive'),'Attachment upload controls mismatch.');
-                $expectedDeactivations=in_array($role,['admin','superuser','inspector','liaison'],true)?1:0;
+                vessel_ui_assert($xpath->query('//a[contains(@href,"download.php") and contains(@href,"mode=preview")][@target="_blank"][@rel="noopener noreferrer"][@referrerpolicy="no-referrer"]')->length===3 && $xpath->query('//a[@aria-label="'.($language==='en'?'Preview document':'ดูตัวอย่างเอกสาร').'"]//i[contains(@class,"fa-eye")]')->length===2,'Attachment preview controls/labels/security attributes missing.');
+                vessel_ui_assert(($xpath->query('//form[@data-attachment-upload]')->length>0)===($role==='liaison'),'Attachment upload controls mismatch.');
+                $expectedDeactivations=$role==='liaison'?1:0;
                 vessel_ui_assert($xpath->query('//form[contains(@class,"js-document-deactivate")]')->length===$expectedDeactivations,'Attachment owner controls mismatch.');
-                $expectedReactivations=in_array($role,['admin','superuser'],true)?1:0;
+                $expectedReactivations=0;
                 vessel_ui_assert($xpath->query('//form[contains(@class,"js-document-reactivate")][@method="post"]//input[@name="ui_test_token"]')->length===$expectedReactivations,'Attachment Reactivate permission/CSRF control mismatch.');
             }
         }
     }
     foreach ([0,1,3,50] as $licenseCount) {
-        foreach (['inspector','executive'] as $role) {
+        foreach (['liaison','executive'] as $role) {
             foreach (['th','en'] as $language) {
                 $context=stream_context_create(['http'=>['ignore_errors'=>true,'follow_location'=>0,'timeout'=>15]]);
                 $body=file_get_contents('http://'.$address.'/vessel/view.php?id=35&test_role='.$role.'&test_lang='.$language.'&test_documents=1&test_license_count='.$licenseCount,false,$context);
@@ -264,8 +312,8 @@ try {
                     vessel_ui_assert($xpath->query('//*[@data-document-license="'.$licenseId.'"]//*[@data-attachment-id="'.(20000+$licenseId-10000).'"]')->length===1,'Attachment was grouped under the wrong License ID '.$licenseId);
                 }
                 vessel_ui_assert($xpath->query('//*[@id="vessel-documents"]//*[@data-attachment-id]')->length===$licenseCount,'Attachment rows were lost for count '.$licenseCount);
-                vessel_ui_assert($xpath->query('//form[@data-attachment-upload]')->length===($role==='inspector'?$licenseCount+1:0),'Upload permission mismatch for license-count scenario '.$role);
-                vessel_ui_assert($xpath->query('//form[contains(@class,"js-document-deactivate")]')->length===($role==='inspector'?$licenseCount:0),'Deactivate permission mismatch for license-count scenario '.$role);
+                vessel_ui_assert($xpath->query('//form[@data-attachment-upload]')->length===($role==='liaison'?$licenseCount+1:0),'Upload permission mismatch for license-count scenario '.$role);
+                vessel_ui_assert($xpath->query('//form[contains(@class,"js-document-deactivate")]')->length===($role==='liaison'?$licenseCount:0),'Deactivate permission mismatch for license-count scenario '.$role);
             }
         }
     }

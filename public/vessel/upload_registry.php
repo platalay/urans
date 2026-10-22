@@ -3,7 +3,7 @@ define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_login();
-require_roles(['superuser', 'admin', 'liaison', 'neighboring']);
+require_roles(['liaison']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'merge_master') {
     http_response_code(410);

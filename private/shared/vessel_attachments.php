@@ -21,8 +21,26 @@ foreach ($licenses as $license) {
                     <?php $group_documents = array_filter($vessel_attachments, static function ($document) use ($group): bool { return $document['document_type'] === $group['document_type'] && ($document['license_id'] === null ? null : (int)$document['license_id']) === $group['license_id']; }); ?>
                     <?php if (!$group_documents) { ?><div class="small text-muted mb-2"><?= h(t('vessel','attachment_empty')); ?></div><?php } ?>
                     <?php foreach ($group_documents as $document) { ?>
+                        <?php
+                        $preview_url = url_for('/vessel/attachments/download.php?id=' . (int)$document['id'] . '&mode=preview');
+                        $is_image = in_array($document['mime_type'], ['image/jpeg', 'image/png'], true);
+                        ?>
                         <div class="d-flex flex-wrap align-items-start justify-content-between border-bottom py-2" id="attachment-<?= h((string)$document['id']); ?>" data-attachment-id="<?= h((string)$document['id']); ?>">
-                            <div class="text-break mr-2">
+                            <?php if ($is_image) { ?>
+                                <button type="button" class="vessel-document-thumbnail mr-3"
+                                        data-toggle="modal" data-target="#vessel-document-image-modal"
+                                        data-image-url="<?= h($preview_url); ?>" data-image-name="<?= h($document['original_file_name']); ?>"
+                                        title="<?= h(t('vessel','attachment_preview')); ?>" aria-label="<?= h(t('vessel','attachment_preview') . ': ' . $document['original_file_name']); ?>">
+                                    <img src="<?= h($preview_url); ?>" alt="<?= h($document['original_file_name']); ?>" loading="lazy" referrerpolicy="no-referrer">
+                                </button>
+                            <?php } elseif ($document['mime_type'] === 'application/pdf') { ?>
+                                <a class="vessel-document-pdf mr-3" href="<?= h($preview_url); ?>" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
+                                   title="<?= h(t('vessel','attachment_preview')); ?>" aria-label="<?= h(t('vessel','attachment_preview') . ': ' . $document['original_file_name']); ?>">
+                                    <i class="fas fa-file-pdf text-danger" aria-hidden="true"></i>
+                                    <span class="small">PDF</span>
+                                </a>
+                            <?php } ?>
+                            <div class="vessel-document-details text-break mr-2">
                                 <div><?= h($document['original_file_name']); ?> <span class="badge <?= (int)$document['is_active'] === 1 ? 'badge-success' : 'badge-secondary'; ?>"><?= h(t('vessel',(int)$document['is_active'] === 1 ? 'attachment_active' : 'attachment_inactive')); ?></span></div>
                                 <div class="small text-muted"><?= h((string)$document['uploaded_at']); ?> | <?= h((string)($document['uploader_name'] ?: $document['uploader_username'] ?: "\u{2014}")); ?> | <?= h(number_format((int)$document['file_size'] / 1024,1)); ?> KB</div>
                                 <?php if ($document['description']) { ?><div class="small"><?= h($document['description']); ?></div><?php } ?>
@@ -66,8 +84,45 @@ foreach ($licenses as $license) {
         <?php } ?>
     </div>
 </div>
+<div class="modal fade" id="vessel-document-image-modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="vessel-document-image-title">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-break" id="vessel-document-image-title"><?= h(t('vessel','attachment_preview')); ?></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="<?= h(t('vessel','attachment_close')); ?>"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body text-center">
+                <img class="vessel-document-full-image" alt="" referrerpolicy="no-referrer">
+                <div class="alert alert-warning d-none" role="alert" data-image-error><?= h(t('vessel','attachment_image_failed')); ?></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><?= h(t('vessel','attachment_close')); ?></button>
+            </div>
+        </div>
+    </div>
+</div>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const imageModal = document.getElementById('vessel-document-image-modal');
+    const fullImage = imageModal.querySelector('img');
+    const imageError = imageModal.querySelector('[data-image-error]');
+    fullImage.addEventListener('error', function () {
+        if (fullImage.hasAttribute('src')) {
+            fullImage.classList.add('d-none');
+            imageError.classList.remove('d-none');
+        }
+    });
+    $('#vessel-document-image-modal').on('show.bs.modal', function (event) {
+        const trigger = event.relatedTarget;
+        imageError.classList.add('d-none');
+        fullImage.classList.remove('d-none');
+        document.getElementById('vessel-document-image-title').textContent = trigger.dataset.imageName;
+        fullImage.alt = trigger.dataset.imageName;
+        fullImage.src = trigger.dataset.imageUrl;
+    }).on('hidden.bs.modal', function () {
+        fullImage.removeAttribute('src');
+        fullImage.alt = '';
+    });
     document.querySelectorAll('.js-document-deactivate').forEach(function (form) {
         form.addEventListener('submit', function (event) {
             event.preventDefault();

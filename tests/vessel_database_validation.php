@@ -281,6 +281,25 @@ PHP;
         $body = file_get_contents('http://' . $address . $path, false, $context);
         return ['headers' => implode("\n", $http_response_header), 'body' => $body];
     };
+    if (in_array('--vessel-attachments-only', $argv ?? [], true)) {
+        $attachmentStorage = $sandbox . '/documents/attachments/vessels';
+        mkdir($attachmentStorage, 0777, true);
+        vessel_db_seed($test, 'vessel_licenses', [
+            'vessel_id' => 1, 'license_no' => 'SYN-LIC', 'source_system' => 'MYANMAR_REGISTRY',
+            'is_active' => 1, 'expiry_date' => (new DateTimeImmutable('today'))->modify('+1 year')->format('Y-m-d'),
+        ]);
+        vessel_db_seed($test, 'vessel_master', [
+            'id' => 2, 'license_no' => 'OTHER-SYN-LIC', 'vessel_name' => 'Other synthetic vessel',
+            'registry_id' => 'OTHER-SYN-REG', 'flag_country' => 'MYANMAR', 'vessel_type' => 'Carrier',
+        ]);
+        vessel_db_seed($test, 'vessel_licenses', [
+            'vessel_id' => 2, 'license_no' => 'OTHER-SYN-LIC', 'source_system' => 'MYANMAR_REGISTRY',
+            'is_active' => 1, 'expiry_date' => (new DateTimeImmutable('today'))->modify('+1 year')->format('Y-m-d'),
+        ]);
+        require_once $root . '/tests/vessel_attachment_validation.php';
+        run_vessel_attachment_validation($test, $address, $attachmentStorage, $request);
+        return;
+    }
     if (in_array('--manual-status-only', $argv ?? [], true)) {
         require_once $root . '/tests/vessel_manual_status_validation.php';
         run_vessel_manual_status_validation($test, $request, $root);
@@ -288,7 +307,7 @@ PHP;
     }
     foreach (['superuser', 'admin', 'liaison', 'neighboring', 'inspector', 'guest'] as $role) {
         $download = $request('/vessel/download_import_template.php', $role);
-        $allowed = in_array($role, ['superuser', 'admin', 'liaison', 'neighboring'], true);
+        $allowed = $role === 'liaison';
         if ($allowed) {
             vessel_db_assert(
                 strpos($download['headers'], '200 OK') !== false
@@ -624,7 +643,7 @@ PHP;
     $otherLicenseId = (int) $test->lastInsertId();
     $before = $fingerprint();
     $statusPost = ['vessel_id'=>1,'license_id'=>$statusLicenseId,'is_active'=>'0'];
-    foreach (['guest','inspector','neighboring','executive','international'] as $role) {
+    foreach (['admin','superuser','guest','inspector','neighboring','executive','international'] as $role) {
         $response = $request('/vessel/license_status.php', $role, $statusPost);
         vessel_db_assert(strpos($response['headers'], '302 Found') !== false && $fingerprint() === $before, 'Unauthorized license state mutation: ' . $role);
     }
@@ -647,7 +666,7 @@ PHP;
     $siblingBefore = $test->query('SELECT * FROM vessel_licenses WHERE id=' . $siblingLicenseId)->fetch();
     $otherBefore = $test->query('SELECT * FROM vessel_licenses WHERE id=' . $otherLicenseId)->fetch();
     $notificationsBefore = $count('system_notifications');
-    foreach (['liaison'=>3,'admin'=>1,'superuser'=>2] as $role=>$actor) {
+    foreach (['liaison'=>3] as $role=>$actor) {
         foreach (['0','1'] as $targetStatus) {
             $oldCount = (int) $test->query('SELECT COUNT(*) FROM vessel_licenses WHERE is_active=1')->fetchColumn();
             $response = $request('/vessel/license_status.php', $role, array_replace($statusPost, ['is_active'=>$targetStatus]));
@@ -1014,7 +1033,9 @@ PHP;
     require_once $root . '/tests/data_correction_reply_attachment_validation.php';
     run_data_correction_reply_attachment_validation($test,$address,$sandbox . '/dcm_documents');
     require_once $root . '/tests/vessel_attachment_validation.php';
-    run_vessel_attachment_validation($test,$address,$sandbox . '/documents',$request);
+    $attachmentStorage = $sandbox . '/documents/attachments/vessels';
+    if (!is_dir($attachmentStorage)) { mkdir($attachmentStorage, 0777, true); }
+    run_vessel_attachment_validation($test,$address,$attachmentStorage,$request);
     echo "PASS: isolated database only; synthetic fixtures; no production Import/Update\n";
 } finally {
     if ($test instanceof PDO && $test->inTransaction()) { $test->rollBack(); }

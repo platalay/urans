@@ -10,10 +10,11 @@ require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring']);
 $page_title = t('vessel', 'menu_vessel_master');
 $show_top_search = false;
 $show_notifications = true;
+$extra_css = [url_for('/assets/css/vessel-documents.css')];
 
 $current_role = (string)($session->role ?? '');
 $current_user_id = (int)($session->get_user_id() ?? 0);
-$can_manage_licenses = in_array($current_role, ['superuser', 'admin', 'liaison'], true);
+$can_manage_licenses = $current_role === 'liaison';
 $can_manage_compliance = CompliancePermissionService::canManageAll($current_role);
 $can_add_compliance = CompliancePermissionService::canCreate($current_role);
 $compliance_status_options = $can_manage_compliance

@@ -114,6 +114,8 @@ return [
     'attachment_description' => 'Description',
     'attachment_upload' => 'Upload documents',
     'attachment_preview' => 'Preview document',
+    'attachment_close' => 'Close',
+    'attachment_image_failed' => 'Unable to load this image. Please try the document preview link or contact an administrator.',
     'attachment_download' => 'Download document',
     'attachment_deactivate' => 'Deactivate document',
     'attachment_reactivate' => 'Reactivate document',

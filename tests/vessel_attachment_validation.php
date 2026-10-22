@@ -28,7 +28,7 @@ function run_vessel_attachment_validation(PDO $database, string $address, string
         return hash('sha256',serialize($data));
     };
     $runConcurrentPair = static function (string $action, int $attachmentId, string $bytes='') use ($database,$address,$storage): array {
-        $testRoot=dirname($storage);
+        $testRoot=dirname($storage,3);
         $workerPath=$testRoot.'/attachment_concurrent_client.php';
         $worker= <<<'PHP'
 <?php
@@ -40,7 +40,7 @@ $body=''; foreach ($fields as $name=>$value) { $body.='--'.$boundary."\r\nConten
 if ($action==='upload') { $body.='--'.$boundary."\r\nContent-Disposition: form-data; name=\"documents[]\"; filename=\"concurrent.pdf\"\r\nContent-Type: application/pdf\r\n\r\n".$bytes."\r\n"; }
 $body.='--'.$boundary."--\r\n";
 $sessionId=bin2hex(random_bytes(12));
-$context=stream_context_create(['http'=>['method'=>'POST','header'=>"X-Test-Role: inspector\r\nCookie: URANS_VESSEL_ISOLATED_TEST=$sessionId\r\nContent-Type: multipart/form-data; boundary=$boundary",'content'=>$body,'ignore_errors'=>true,'follow_location'=>0,'timeout'=>20]]);
+$context=stream_context_create(['http'=>['method'=>'POST','header'=>"X-Test-Role: liaison\r\nCookie: URANS_VESSEL_ISOLATED_TEST=$sessionId\r\nContent-Type: multipart/form-data; boundary=$boundary",'content'=>$body,'ignore_errors'=>true,'follow_location'=>0,'timeout'=>20]]);
 file_get_contents($url,false,$context); preg_match('/\s(\d{3})\s/',$http_response_header[0] ?? '',$match); echo $match[1] ?? '000';
 PHP;
         file_put_contents($workerPath,$worker);
@@ -120,29 +120,29 @@ PHP;
     $parent = ['vessel_id'=>1,'license_id'=>'','document_type'=>'VESSEL_REGISTRATION','description'=>'Synthetic document'];
     $file = ['name'=>'synthetic.pdf','bytes'=>$pdf];
     $before = $state();
-    foreach (['guest','neighboring','international','executive'] as $role) {
+    foreach (['guest','admin','superuser','inspector','neighboring','international','executive'] as $role) {
         $result = $send('/vessel/attachments/upload.php',$role,$parent,[$file]);
         vessel_db_assert($result['status']===302 && $state()===$before,'Unauthorized attachment upload: '.$role);
     }
-    $result = $send('/vessel/attachments/upload.php','inspector',$parent,[$file],false);
+    $result = $send('/vessel/attachments/upload.php','liaison',$parent,[$file],false);
     vessel_db_assert($result['status']===403 && $state()===$before,'Attachment CSRF check failed.');
     foreach ([array_replace($parent,['license_id'=>999999,'document_type'=>'FISHING_LICENSE']),array_replace($parent,['vessel_id'=>999999]),array_replace($parent,['license_id'=>1])] as $invalidParent) {
-        $result = $send('/vessel/attachments/upload.php','inspector',$invalidParent,[$file]);
+        $result = $send('/vessel/attachments/upload.php','liaison',$invalidParent,[$file]);
         vessel_db_assert($result['status']===422 && $state()===$before,'Invalid attachment parent mutated state.');
     }
     foreach ([['name'=>'spoof.pdf','bytes'=>$png],['name'=>'spoof.png','bytes'=>$pdf],['name'=>'script.php','bytes'=>$pdf],['name'=>'empty.pdf','bytes'=>''],['name'=>'oversize.pdf','bytes'=>$pdf.str_repeat('x',10485761)]] as $invalidFile) {
-        $result = $send('/vessel/attachments/upload.php','inspector',$parent,[$invalidFile]);
+        $result = $send('/vessel/attachments/upload.php','liaison',$parent,[$invalidFile]);
         vessel_db_assert($result['status']===422 && $state()===$before,'Invalid MIME/size accepted: '.$invalidFile['name']);
     }
-    $result = $send('/vessel/attachments/upload.php','inspector',$parent,[$file,['name'=>'bad.php','bytes'=>'bad']]);
+    $result = $send('/vessel/attachments/upload.php','liaison',$parent,[$file,['name'=>'bad.php','bytes'=>'bad']]);
     vessel_db_assert($result['status']===422 && $state()===$before,'Mixed-file validation caused partial upload.');
-    $result = $send('/vessel/attachments/upload.php','inspector',$parent,[$file,$file,['name'=>'synthetic.png','bytes'=>$png],['name'=>'synthetic.jpg','bytes'=>$jpeg],['name'=>'synthetic.jpeg','bytes'=>$jpeg]]);
+    $result = $send('/vessel/attachments/upload.php','liaison',$parent,[$file,$file,['name'=>'synthetic.png','bytes'=>$png],['name'=>'synthetic.jpg','bytes'=>$jpeg],['name'=>'synthetic.jpeg','bytes'=>$jpeg]]);
     vessel_db_assert($result['status']===302 && $count()===3,'Multi-file duplicate content was not suppressed (HTTP '.$result['status'].', rows '.$count().'): '.$result['body']);
     $documents = $database->query('SELECT * FROM vessel_attachments ORDER BY id')->fetchAll();
     $documentId = (int)$documents[0]['id'];
     vessel_db_assert(count(array_unique(array_column($documents,'stored_file_name')))===3 && count(glob($storage.'/*'))===3,'File overwrite or orphan after successful upload.');
     foreach ($documents as $document) {
-        vessel_db_assert((int)$document['uploaded_by']===5 && $document['uploaded_ip']==='127.0.0.1' && hash_file('sha256',$storage.'/'.$document['stored_file_name'])===$document['sha256'],'Attachment metadata/hash mismatch.');
+        vessel_db_assert((int)$document['uploaded_by']===3 && $document['uploaded_ip']==='127.0.0.1' && hash_file('sha256',$storage.'/'.$document['stored_file_name'])===$document['sha256'],'Attachment metadata/hash mismatch.');
     }
     vessel_db_assert((int)$database->query("SELECT COUNT(*) FROM audit_logs WHERE action='VESSEL_ATTACHMENT_UPLOAD'")->fetchColumn()===3,'Attachment upload audit missing.');
     $concurrentBytes=$pdf."% concurrent upload content\n";
@@ -154,116 +154,128 @@ PHP;
     $concurrentQuery->execute(['VESSEL_REGISTRATION',$concurrentHash]);
     vessel_db_assert($concurrentUploadStatuses===['302','302'] && $count()===$beforeConcurrentUploadCount+1 && (int)$concurrentQuery->fetchColumn()===1 && (int)$database->query("SELECT COUNT(*) FROM audit_logs WHERE action='VESSEL_ATTACHMENT_UPLOAD'")->fetchColumn()===$beforeConcurrentUploadAudit+1,'Concurrent uploads did not serialize to one record/file/Audit.');
     $beforeActiveDuplicate=$state();
-    $activeDuplicate=$send('/vessel/attachments/upload.php','inspector',$parent,[$file]);
+    $activeDuplicate=$send('/vessel/attachments/upload.php','liaison',$parent,[$file]);
     vessel_db_assert($activeDuplicate['status']===302 && $state()===$beforeActiveDuplicate,'Active duplicate upload changed metadata or storage.');
     $imageParentFile=['name'=>'same-image.png','bytes'=>$png];
     $inactiveId=(int)$documents[1]['id'];
     $inactivePath=$storage.'/'.$documents[1]['stored_file_name'];
-    $result=$send('/vessel/attachments/deactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$inactiveId]);
+    $result=$send('/vessel/attachments/deactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$inactiveId]);
     vessel_db_assert($result['status']===302,'Could not prepare inactive duplicate fixture.');
     $inactiveRecord=$database->query('SELECT * FROM vessel_attachments WHERE id='.$inactiveId)->fetch();
     $duplicatePath=$storage.'/'.bin2hex(random_bytes(24)).'.png';
     vessel_db_assert(copy($inactivePath,$duplicatePath),'Could not create isolated duplicate file fixture.');
     $duplicateName=basename($duplicatePath);
     $insert=$database->prepare('INSERT INTO vessel_attachments (vessel_id,license_id,document_type,original_file_name,stored_file_name,mime_type,file_size,sha256,description,uploaded_by,uploaded_ip,uploaded_at,is_active,deactivated_by,deactivated_at) VALUES (?,NULL,?,?,?,?,?,?,?,?,?,?,0,?,?)');
-    $insert->execute([1,'VESSEL_REGISTRATION','duplicate-image.png',$duplicateName,'image/png',$inactiveRecord['file_size'],$inactiveRecord['sha256'],'Inactive duplicate fixture',5,'127.0.0.1',$inactiveRecord['uploaded_at'],5,$inactiveRecord['deactivated_at']]);
+    $insert->execute([1,'VESSEL_REGISTRATION','duplicate-image.png',$duplicateName,'image/png',$inactiveRecord['file_size'],$inactiveRecord['sha256'],'Inactive duplicate fixture',3,'127.0.0.1',$inactiveRecord['uploaded_at'],3,$inactiveRecord['deactivated_at']]);
     $selectedDuplicateId=(int)$database->lastInsertId();
     $beforeInactiveDuplicate=$state();
-    $inactiveDuplicate=$send('/vessel/attachments/upload.php','inspector',$parent,[$imageParentFile]);
+    $inactiveDuplicate=$send('/vessel/attachments/upload.php','liaison',$parent,[$imageParentFile]);
     vessel_db_assert($inactiveDuplicate['status']===302 && strpos($inactiveDuplicate['headers'],'Location: /vessel/view.php?id=1#attachment-'.$selectedDuplicateId)!==false && $state()===$beforeInactiveDuplicate,'Inactive duplicate did not select only the newest existing record.');
     $selectedRecord=$database->query('SELECT * FROM vessel_attachments WHERE id='.$selectedDuplicateId)->fetch();
     $selectedStored=$selectedRecord['stored_file_name'];
     $selectedDeactivatedAt=$selectedRecord['deactivated_at'];
-    $result=$send('/vessel/attachments/reactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
     $reactivatedRecord=$database->query('SELECT * FROM vessel_attachments WHERE id='.$selectedDuplicateId)->fetch();
     $reactivateAudit=$database->query("SELECT * FROM audit_logs WHERE action='VESSEL_ATTACHMENT_REACTIVATE' AND record_id=".$selectedDuplicateId.' ORDER BY id DESC LIMIT 1')->fetch();
     $reactivateDescription=json_decode($reactivateAudit['description'] ?? '',true);
-    vessel_db_assert($result['status']===302 && (int)$reactivatedRecord['is_active']===1 && $reactivatedRecord['stored_file_name']===$selectedStored && is_file($storage.'/'.$selectedStored) && $reactivatedRecord['deactivated_at']===$selectedDeactivatedAt && (int)$reactivateAudit['user_id']===5 && $reactivateDescription['attachment_id']===$selectedDuplicateId && $reactivateDescription['changes']['is_active']===['old'=>0,'new'=>1],'Reactivate did not retain the selected record/file/history or write actor/status Audit.');
+    vessel_db_assert($result['status']===302 && (int)$reactivatedRecord['is_active']===1 && $reactivatedRecord['stored_file_name']===$selectedStored && is_file($storage.'/'.$selectedStored) && $reactivatedRecord['deactivated_at']===$selectedDeactivatedAt && (int)$reactivateAudit['user_id']===3 && $reactivateDescription['attachment_id']===$selectedDuplicateId && $reactivateDescription['changes']['is_active']===['old'=>0,'new'=>1],'Reactivate did not retain the selected record/file/history or write actor/status Audit.');
     $afterReactivation=$state();
-    $result=$send('/vessel/attachments/reactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$inactiveId]);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$inactiveId]);
     vessel_db_assert($result['status']===409 && $state()===$afterReactivation,'Reactivate automatically created multiple Active copies.');
-    $result=$send('/vessel/attachments/deactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
+    $result=$send('/vessel/attachments/deactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
     vessel_db_assert($result['status']===302,'Could not prepare Reactivate denial fixtures.');
     $inactiveSelected=$database->query('SELECT deactivated_at FROM vessel_attachments WHERE id='.$selectedDuplicateId)->fetchColumn();
     $stateBeforeDenied=$state();
-    foreach (['guest','neighboring','international','executive'] as $role) {
+    foreach (['guest','admin','superuser','inspector','neighboring','international','executive'] as $role) {
         $result=$send('/vessel/attachments/reactivate.php',$role,['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
         vessel_db_assert($result['status']===302 && $state()===$stateBeforeDenied,'Unauthorized role reactivated a document: '.$role);
     }
-    $result=$send('/vessel/attachments/reactivate.php','inspector',['vessel_id'=>2,'attachment_id'=>$selectedDuplicateId]);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>2,'attachment_id'=>$selectedDuplicateId]);
     vessel_db_assert($result['status']===404 && $state()===$stateBeforeDenied,'Reactivate accepted an incorrect parent Vessel.');
+    $database->exec('UPDATE vessel_attachments SET uploaded_by=5 WHERE id='.$selectedDuplicateId);
+    $otherOwnerState=$state();
     $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
-    vessel_db_assert($result['status']===403 && $state()===$stateBeforeDenied,'Unauthorized uploader role reactivated another user document.');
-    $result=$send('/vessel/attachments/reactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId],[],false);
+    vessel_db_assert($result['status']===403 && $state()===$otherOwnerState,'Liaison reactivated another user document.');
+    $database->exec('UPDATE vessel_attachments SET uploaded_by=3 WHERE id='.$selectedDuplicateId);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId],[],false);
     vessel_db_assert($result['status']===403 && $state()===$stateBeforeDenied,'Reactivate CSRF validation failed.');
     rename($storage.'/'.$selectedStored,$storage.'/'.$selectedStored.'.missing');
-    $result=$send('/vessel/attachments/reactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
     rename($storage.'/'.$selectedStored.'.missing',$storage.'/'.$selectedStored);
     vessel_db_assert($result['status']===404 && $state()===$stateBeforeDenied,'Reactivate accepted a missing file.');
     $selectedBytes=file_get_contents($storage.'/'.$selectedStored);
     file_put_contents($storage.'/'.$selectedStored,$selectedBytes.'tampered');
-    $result=$send('/vessel/attachments/reactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
     file_put_contents($storage.'/'.$selectedStored,$selectedBytes);
     vessel_db_assert($result['status']===503 && $state()===$stateBeforeDenied,'Reactivate accepted a hash-mismatched file.');
     $database->exec("CREATE TRIGGER attachment_reactivate_audit_fail BEFORE INSERT ON audit_logs FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic Reactivate audit failure'");
-    $result=$send('/vessel/attachments/reactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
     vessel_db_assert($result['status']===503 && $state()===$stateBeforeDenied,'Reactivate Audit failure did not roll back.');
     $database->exec('DROP TRIGGER attachment_reactivate_audit_fail');
-    $result=$send('/vessel/attachments/reactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
     $reactivatedAgain=$database->query('SELECT * FROM vessel_attachments WHERE id='.$selectedDuplicateId)->fetch();
     vessel_db_assert($result['status']===302 && (int)$reactivatedAgain['is_active']===1 && $reactivatedAgain['deactivated_at']===$inactiveSelected,'Reactivate after rollback overwrote prior deactivation history.');
     $concurrentReactivateId=(int)$documents[0]['id'];
-    $database->exec('UPDATE vessel_attachments SET is_active=0,deactivated_by=5,deactivated_at=NOW() WHERE id='.$concurrentReactivateId);
+    $database->exec('UPDATE vessel_attachments SET is_active=0,deactivated_by=3,deactivated_at=NOW() WHERE id='.$concurrentReactivateId);
     $beforeConcurrentReactivateAudit=(int)$database->query("SELECT COUNT(*) FROM audit_logs WHERE action='VESSEL_ATTACHMENT_REACTIVATE' AND record_id=".$concurrentReactivateId)->fetchColumn();
     $concurrentReactivateStatuses=$runConcurrentPair('reactivate',$concurrentReactivateId);
     vessel_db_assert($concurrentReactivateStatuses===['302','302'] && (int)$database->query('SELECT is_active FROM vessel_attachments WHERE id='.$concurrentReactivateId)->fetchColumn()===1 && (int)$database->query("SELECT COUNT(*) FROM audit_logs WHERE action='VESSEL_ATTACHMENT_REACTIVATE' AND record_id=".$concurrentReactivateId)->fetchColumn()===$beforeConcurrentReactivateAudit+1,'Concurrent Reactivate did not update/audit the existing row exactly once.');
     $afterUpload = $state();
-    foreach (['admin','superuser','inspector','liaison','executive'] as $role) {
+    foreach (['admin','superuser','inspector','liaison','neighboring'] as $role) {
         $result = $read($documentId,$role);
         vessel_db_assert($result['status']===200 && $result['body']===$pdf && strpos($result['headers'],'Content-Disposition: attachment;')!==false && strpos($result['headers'],'X-Content-Type-Options: nosniff')!==false,'Guarded attachment download failed: '.$role);
         $preview = $read($documentId,$role,'preview');
         vessel_db_assert($preview['status']===200 && $preview['body']===$pdf && strpos($preview['headers'],'Content-Type: application/pdf')!==false && strpos($preview['headers'],'Content-Disposition: inline;')!==false && strpos($preview['headers'],"script-src 'none'")!==false && strpos($preview['headers'],"object-src 'none'")!==false && strpos($preview['headers'],"frame-ancestors 'none'")!==false && strpos($preview['headers'],'X-Frame-Options: DENY')!==false && strpos($preview['headers'],'Cross-Origin-Resource-Policy: same-origin')!==false && strpos($preview['headers'],'X-Content-Type-Options: nosniff')!==false,'Guarded inline PDF preview/CSP failed: '.$role);
     }
-    foreach (['guest','neighboring','international'] as $role) { vessel_db_assert($read($documentId,$role)['status']===302 && $read($documentId,$role,'preview')['status']===302,'Disallowed attachment preview/download role.'); }
+    foreach (['guest','executive','international'] as $role) { vessel_db_assert($read($documentId,$role)['status']===302 && $read($documentId,$role,'preview')['status']===302,'Disallowed attachment preview/download role.'); }
     vessel_db_assert($state()===$afterUpload,'Read/denied requests invented Audit/Notification events.');
     vessel_db_assert($read(999999,'inspector')['status']===404 && $read(999999,'inspector','preview')['status']===404,'Missing document preview/download accepted.');
     vessel_db_assert($read($documentId,'inspector','bad-mode')['status']===400,'Invalid attachment response mode accepted.');
     foreach ($documents as $document) {
         if ($document['mime_type'] === 'image/png' || $document['mime_type'] === 'image/jpeg') {
-            $preview = $read((int)$document['id'],'executive','preview');
+            $preview = $read((int)$document['id'],'neighboring','preview');
             vessel_db_assert($preview['status']===200 && strpos($preview['headers'],'Content-Type: '.$document['mime_type'])!==false && strpos($preview['headers'],'Content-Disposition: inline;')!==false,'Guarded image preview failed: '.$document['mime_type']);
         }
     }
     $deactivate = ['vessel_id'=>1,'attachment_id'=>$documentId];
+    $database->exec('UPDATE vessel_attachments SET uploaded_by=5 WHERE id='.$documentId);
+    $otherOwnerState=$state();
     $result = $send('/vessel/attachments/deactivate.php','liaison',$deactivate);
-    vessel_db_assert($result['status']===403 && $state()===$afterUpload,'Other uploader deactivated Inspector document.');
-    $result = $send('/vessel/attachments/deactivate.php','inspector',array_replace($deactivate,['vessel_id'=>2]));
+    vessel_db_assert($result['status']===403 && $state()===$otherOwnerState,'Liaison deactivated another uploader document.');
+    $database->exec('UPDATE vessel_attachments SET uploaded_by=3 WHERE id='.$documentId);
+    $result = $send('/vessel/attachments/deactivate.php','liaison',array_replace($deactivate,['vessel_id'=>2]));
     vessel_db_assert($result['status']===404 && $state()===$afterUpload,'Document IDOR on deactivation.');
-    $result = $send('/vessel/attachments/deactivate.php','inspector',$deactivate,[],false);
+    $result = $send('/vessel/attachments/deactivate.php','liaison',$deactivate,[],false);
     vessel_db_assert($result['status']===403 && $state()===$afterUpload,'Deactivation CSRF accepted.');
-    $result = $send('/vessel/attachments/deactivate.php','inspector',$deactivate);
+    $result = $send('/vessel/attachments/deactivate.php','liaison',$deactivate);
     vessel_db_assert($result['status']===302 && (int)$database->query('SELECT is_active FROM vessel_attachments WHERE id='.$documentId)->fetchColumn()===0 && is_file($storage.'/'.$documents[0]['stored_file_name']),'Soft document deactivation failed.');
-    vessel_db_assert($read($documentId,'executive')['status']===200,'Inactive document history became unreadable.');
+    vessel_db_assert($read($documentId,'neighboring')['status']===200,'Inactive document history became unreadable.');
     $afterDeactivate = $state();
-    $send('/vessel/attachments/deactivate.php','inspector',$deactivate);
+    $send('/vessel/attachments/deactivate.php','liaison',$deactivate);
     vessel_db_assert($state()===$afterDeactivate,'Deactivation retry changed history.');
-    $send('/vessel/attachments/deactivate.php','admin',['vessel_id'=>1,'attachment_id'=>$documents[2]['id']]);
-    vessel_db_assert((int)$database->query('SELECT is_active FROM vessel_attachments WHERE id='.(int)$documents[2]['id'])->fetchColumn()===0,'Admin cannot deactivate another uploader document.');
-    foreach (['admin','superuser','liaison'] as $role) {
+    foreach (['admin','superuser','inspector','neighboring','executive','international'] as $role) {
+        foreach (['deactivate','reactivate'] as $action) {
+            $result=$send('/vessel/attachments/'.$action.'.php',$role,['vessel_id'=>1,'attachment_id'=>$documents[2]['id']]);
+            vessel_db_assert($result['status']===302 && $state()===$afterDeactivate,'Read-only role changed document status: '.$role);
+        }
+    }
+    $send('/vessel/attachments/deactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$documents[2]['id']]);
+    vessel_db_assert((int)$database->query('SELECT is_active FROM vessel_attachments WHERE id='.(int)$documents[2]['id'])->fetchColumn()===0,'Owner cannot deactivate document.');
+    foreach (['liaison'] as $role) {
         $roleFile=['name'=>'synthetic-'.$role.'.pdf','bytes'=>$pdf."% role-specific ".$role."\n"];
         $result = $send('/vessel/attachments/upload.php',$role,$parent,[$roleFile]);
         vessel_db_assert($result['status']===302,'Allowed upload role failed: '.$role);
         $owned = (int)$database->query('SELECT MAX(id) FROM vessel_attachments')->fetchColumn();
         $result = $send('/vessel/attachments/deactivate.php',$role,['vessel_id'=>1,'attachment_id'=>$owned]);
-        vessel_db_assert($result['status']===302,'Owner/admin deactivation failed: '.$role);
+        vessel_db_assert($result['status']===302,'Owner deactivation failed: '.$role);
     }
     $privilegedFile=['name'=>'privileged-reactivate.pdf','bytes'=>$pdf."% privileged reactivation fixture\n"];
-    $result=$send('/vessel/attachments/upload.php','admin',$parent,[$privilegedFile]);
-    vessel_db_assert($result['status']===302,'Admin Reactivate fixture upload failed.');
+    $result=$send('/vessel/attachments/upload.php','liaison',$parent,[$privilegedFile]);
+    vessel_db_assert($result['status']===302,'Liaison Reactivate fixture upload failed.');
     $privilegedId=(int)$database->query('SELECT MAX(id) FROM vessel_attachments')->fetchColumn();
-    $send('/vessel/attachments/deactivate.php','admin',['vessel_id'=>1,'attachment_id'=>$privilegedId]);
-    $result=$send('/vessel/attachments/reactivate.php','superuser',['vessel_id'=>1,'attachment_id'=>$privilegedId]);
-    vessel_db_assert($result['status']===302 && (int)$database->query('SELECT is_active FROM vessel_attachments WHERE id='.$privilegedId)->fetchColumn()===1 && (int)$database->query("SELECT user_id FROM audit_logs WHERE action='VESSEL_ATTACHMENT_REACTIVATE' AND record_id=".$privilegedId.' ORDER BY id DESC LIMIT 1')->fetchColumn()===2,'Admin/superuser Reactivate permission failed.');
+    $send('/vessel/attachments/deactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$privilegedId]);
+    $result=$send('/vessel/attachments/reactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$privilegedId]);
+    vessel_db_assert($result['status']===302 && (int)$database->query('SELECT is_active FROM vessel_attachments WHERE id='.$privilegedId)->fetchColumn()===1 && (int)$database->query("SELECT user_id FROM audit_logs WHERE action='VESSEL_ATTACHMENT_REACTIVATE' AND record_id=".$privilegedId.' ORDER BY id DESC LIMIT 1')->fetchColumn()===3,'Liaison Reactivate permission failed.');
     $license = $database->query('SELECT id,vessel_id FROM vessel_licenses WHERE vessel_id=1 ORDER BY id LIMIT 1')->fetch();
     $licenseParent = array_replace($parent,['license_id'=>$license['id'],'document_type'=>'FISHING_LICENSE']);
     $result = $send('/vessel/attachments/upload.php','liaison',$licenseParent,[$file]);
@@ -281,9 +293,9 @@ PHP;
     $database->exec("CREATE TRIGGER attachment_audit_fail BEFORE INSERT ON audit_logs FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic attachment audit failure'");
     $auditFailureOne=['name'=>'audit-failure-one.pdf','bytes'=>$pdf."% audit failure one\n"];
     $auditFailureTwo=['name'=>'audit-failure-two.pdf','bytes'=>$pdf."% audit failure two\n"];
-    $result = $send('/vessel/attachments/upload.php','inspector',$parent,[$auditFailureOne,$auditFailureTwo]);
+    $result = $send('/vessel/attachments/upload.php','liaison',$parent,[$auditFailureOne,$auditFailureTwo]);
     vessel_db_assert($result['status']===503 && $state()===$beforeInvalid,'Audit failure left metadata or new files.');
-    $result = $send('/vessel/attachments/deactivate.php','inspector',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
+    $result = $send('/vessel/attachments/deactivate.php','liaison',['vessel_id'=>1,'attachment_id'=>$selectedDuplicateId]);
     vessel_db_assert($result['status']===503 && $state()===$beforeInvalid,'Deactivation audit failure was not atomic.');
     $database->exec('DROP TRIGGER attachment_audit_fail');
     $stored = $documents[2]['stored_file_name'];
@@ -303,7 +315,7 @@ PHP;
     $database->prepare('UPDATE vessel_attachments SET mime_type=? WHERE id=?')->execute(['text/html',$documents[2]['id']]);
     vessel_db_assert($read((int)$documents[2]['id'],'inspector','preview')['status']===503,'Stored MIME spoof was served as inline content.');
     $database->prepare('UPDATE vessel_attachments SET mime_type=? WHERE id=?')->execute([$documents[2]['mime_type'],$documents[2]['id']]);
-    $result = $send('/vessel/attachments/upload.php','inspector',$parent,[['name'=>'../../same.pdf','bytes'=>$pdf."% safe path normalization\n"]]);
+    $result = $send('/vessel/attachments/upload.php','liaison',$parent,[['name'=>'../../same.pdf','bytes'=>$pdf."% safe path normalization\n"]]);
     vessel_db_assert($result['status']===302,'Safe basename normalization failed.');
     $last = $database->query('SELECT * FROM vessel_attachments ORDER BY id DESC LIMIT 1')->fetch();
     vessel_db_assert($last['original_file_name']==='same.pdf' && preg_match('/^[a-f0-9]{48}\.pdf$/D',$last['stored_file_name'])===1,'Original path controls stored file name.');
@@ -313,10 +325,10 @@ PHP;
         $document = new DOMDocument();
         @$document->loadHTML('<?xml encoding="UTF-8">'.$result['body']);
         $xpath = new DOMXPath($document);
-        $allowed = !in_array($role,['neighboring','international'],true);
+        $allowed = !in_array($role,['executive','international'],true);
         vessel_db_assert(($xpath->query('//*[@id="vessel-documents"]')->length===1)===$allowed,'Document View role matrix failed.');
         if ($allowed) {
-            vessel_db_assert(($xpath->query('//form[@data-attachment-upload]')->length>0)===($role!=='executive'),'Document upload UI permissions failed.');
+            vessel_db_assert(($xpath->query('//form[@data-attachment-upload]')->length>0)===($role==='liaison'),'Document upload UI permissions failed.');
             vessel_db_assert($xpath->query('//*[@data-document-license="'.(int)$license['id'].'"]//*[@data-attachment-id="'.$licenseDocument.'"]')->length===1,'Inactive License document group missing.');
         }
     }

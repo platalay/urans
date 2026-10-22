@@ -114,6 +114,8 @@ return [
     'attachment_description' => 'รายละเอียด',
     'attachment_upload' => 'แนบเอกสาร',
     'attachment_preview' => 'ดูตัวอย่างเอกสาร',
+    'attachment_close' => 'ปิด',
+    'attachment_image_failed' => 'ไม่สามารถโหลดรูปภาพได้ กรุณาลองใช้ลิงก์ดูตัวอย่างเอกสารหรือติดต่อผู้ดูแลระบบ',
     'attachment_download' => 'ดาวน์โหลดเอกสาร',
     'attachment_deactivate' => 'ปิดใช้งานเอกสาร',
     'attachment_reactivate' => 'เปิดใช้งานเอกสารอีกครั้ง',

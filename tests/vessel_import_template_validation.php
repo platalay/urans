@@ -71,7 +71,7 @@ echo "PASS: approved English import instruction in both existing language resour
 
 $page = file_get_contents($root . '/public/vessel/import.php');
 $download = file_get_contents($root . '/public/vessel/download_import_template.php');
-$guard = "require_roles(['superuser', 'admin', 'liaison', 'neighboring']);";
+$guard = "require_roles(['liaison']);";
 vessel_template_assert(strpos($page, $guard) !== false && strpos($download, $guard) !== false, 'Download roles differ from import roles.');
 vessel_template_assert(strpos($download, 'require_login();') !== false, 'Download login guard missing.');
 vessel_template_assert(strpos($download, '$_GET') === false && strpos($download, '$_POST') === false, 'Download must use a fixed asset path.');
@@ -105,7 +105,7 @@ if (isset($argv[1])) {
         ]]);
         $body = file_get_contents($base . '/vessel/download_import_template.php', false, $context);
         $responseHeaders = implode("\n", $http_response_header);
-        if (in_array($role, ['inspector', 'guest'], true)) {
+        if ($role !== 'liaison') {
             vessel_template_assert(strpos($responseHeaders, '302 Found') !== false, 'Unauthorized request was not redirected.');
             $target = $role === 'guest' ? '/login.php' : '/index.php';
             vessel_template_assert(strpos($responseHeaders, 'Location: ' . $target) !== false, 'Unexpected authorization redirect.');

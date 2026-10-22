@@ -63,7 +63,7 @@ function run_vessel_master_permissions_validation(string $address, string $root)
                     vessel_ui_assert(($xpath->query('//tbody//form[contains(@action,"manual_status.php")]')->length > 0) === $canManage, 'Single status UI mismatch: ' . $role);
                     vessel_ui_assert($xpath->query('//form[contains(@action,"delete.php")]')->length === 0, 'Delete must not be available.');
                 } else {
-                    $expectedLicenseAccess = in_array($role, ['superuser', 'admin', 'liaison'], true);
+                    $expectedLicenseAccess = $role === 'liaison';
                     vessel_ui_assert((strpos($response['body'], 'js-license-status-form') !== false) === $expectedLicenseAccess, 'Separate License permission changed: ' . $role);
                 }
             }
@@ -106,8 +106,8 @@ function run_vessel_master_permissions_validation(string $address, string $root)
         }
     }
     foreach ([
-        'public/vessel/import.php' => "require_roles(['superuser', 'admin', 'liaison', 'neighboring']);",
-        'public/vessel/license_status.php' => "require_roles(['superuser', 'admin', 'liaison']);",
+        'public/vessel/import.php' => "require_roles(['liaison']);",
+        'public/vessel/license_status.php' => "require_roles(['liaison']);",
     ] as $file => $guard) {
         vessel_ui_assert(strpos(file_get_contents($root . '/' . $file), $guard) !== false, 'Separate module role guard changed: ' . $file);
     }

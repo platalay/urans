@@ -164,11 +164,6 @@
             <?= h(t('vessel', 'menu_registry')); ?>
           </h6>
 
-          <a class="collapse-item <?php echo is_active(['/vessel/import.php', '/vessel/upload_registry.php']); ?>"
-         href="<?php echo url_for('/vessel/import.php'); ?>">
-            <?= h(t('vessel', 'menu_import_registry')); ?>
-          </a>
-
           <a class="collapse-item <?php echo is_active(['/vessel/batches', '/vessel/batch_history.php']); ?>"
              href="<?php echo url_for('/vessel/batches/index.php'); ?>">
             <?= h(t('vessel', 'menu_batch_history')); ?>

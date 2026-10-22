@@ -6,7 +6,7 @@ require_once PRIVATE_PATH . '/helpers/vessel_data.php';
 use Shuchkin\SimpleXLSX;
 
 require_login();
-require_roles(['superuser', 'admin', 'liaison', 'neighboring']);
+require_roles(['liaison']);
 
 function vessel_normalize_header($value): string
 {

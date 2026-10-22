@@ -37,13 +37,13 @@ class VesselAttachmentService
         return $path === $directory || strpos($path, $directory . '/') === 0;
     }
 
-    public static function readRoles(): array { return ['admin','superuser','inspector','liaison','executive']; }
-    public static function uploadRoles(): array { return ['admin','superuser','inspector','liaison']; }
+    public static function readRoles(): array { return ['admin','superuser','inspector','liaison','neighboring']; }
+    public static function uploadRoles(): array { return ['liaison']; }
     public static function canRead(string $role): bool { return in_array($role, self::readRoles(), true); }
     public static function canUpload(string $role): bool { return in_array($role, self::uploadRoles(), true); }
     public static function canDeactivate(string $role, int $actorId, array $record): bool
     {
-        return in_array($role, ['admin','superuser'], true) || (in_array($role, ['inspector','liaison'], true) && $actorId > 0 && (int) $record['uploaded_by'] === $actorId);
+        return $role === 'liaison' && $actorId > 0 && (int) $record['uploaded_by'] === $actorId;
     }
 
     private function parent(int $vesselId, ?int $licenseId, string $type, bool $lock = false): void

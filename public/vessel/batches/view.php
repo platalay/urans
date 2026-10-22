@@ -3,7 +3,7 @@ define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_login();
-require_roles(['superuser', 'admin', 'liaison', 'neighboring']);
+require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring']);
 
 $page_title = t('vessel', 'batch_detail');
 $show_top_search = false;
@@ -176,10 +176,12 @@ include(SHARED_PATH . '/topbar.php');
                 <?= h(t('common', 'back')); ?>
             </a>
 
+            <?php if ((string) ($session->role ?? '') === 'liaison') { ?>
             <a href="<?= url_for('/vessel/import.php'); ?>" class="btn btn-success btn-sm shadow-sm">
                 <i class="fas fa-file-upload fa-sm mr-1"></i>
                 <?= h(t('vessel', 'menu_import_registry')); ?>
             </a>
+            <?php } ?>
         </div>
     </div>
 

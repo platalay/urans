@@ -1,0 +1,39 @@
+#vessel-documents .vessel-document-thumbnail,
+#vessel-documents .vessel-document-pdf {
+    display: inline-flex;
+    flex: 0 0 96px;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 80px;
+    padding: 4px;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    background: transparent;
+}
+
+#vessel-documents .vessel-document-thumbnail img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+#vessel-documents .vessel-document-pdf {
+    flex-direction: column;
+    text-decoration: none;
+}
+
+#vessel-documents .vessel-document-pdf i {
+    font-size: 32px;
+}
+
+#vessel-documents .vessel-document-details {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+
+#vessel-document-image-modal .vessel-document-full-image {
+    max-width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+}

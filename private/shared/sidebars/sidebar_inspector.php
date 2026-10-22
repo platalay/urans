@@ -143,6 +143,13 @@
   </li>
 
   <!-- Vessel Master Reference -->
+  <li class="nav-item <?php echo is_active(['/vessel/batches', '/vessel/batch_history.php', '/vessel/snapshot.php', '/vessel/warnings.php', '/vessel/errors.php']); ?>">
+  <a class="nav-link" href="<?php echo url_for('/vessel/batches/index.php'); ?>">
+  <i class="fas fa-fw fa-history"></i>
+  <span><?= h(t('vessel', 'menu_batch_history')); ?></span>
+  </a>
+  </li>
+
   <li class="nav-item <?php echo is_active(['/vessel/vessel_master.php', '/vessel/view.php', '/vessel/edit.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
       <i class="fas fa-fw fa-ship"></i>
