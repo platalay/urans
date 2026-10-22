@@ -1,0 +1,1128 @@
+{
+    "th": {
+        "admin": {
+            "links": [
+                [
+                    "#",
+                    "การเรียนรู้ของเครื่อง"
+                ],
+                [
+                    "#",
+                    "ข้อมูล PPS"
+                ],
+                [
+                    "#",
+                    "ข้อมูลทะเบียนเรือ"
+                ],
+                [
+                    "#",
+                    "ประวัติการปฏิบัติตามกฎหมาย"
+                ],
+                [
+                    "/urans_test/admin/index.php",
+                    "หน้าภาพรวม"
+                ],
+                [
+                    "/urans_test/admin/models/definitions.php",
+                    "จัดการนิยามฉลาก"
+                ],
+                [
+                    "/urans_test/admin/models/index.php",
+                    "จัดการแบบจำลอง"
+                ],
+                [
+                    "/urans_test/admin/models/train.php",
+                    "ฝึกแบบจำลอง"
+                ],
+                [
+                    "/urans_test/admin/users/index.php",
+                    "จัดการผู้ใช้งาน"
+                ],
+                [
+                    "/urans_test/audit_logs/index.php",
+                    "บันทึกการใช้งาน"
+                ],
+                [
+                    "/urans_test/compliance_record_types/index.php",
+                    "ประเภทประวัติการปฏิบัติตามกฎหมาย"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "รายการทั้งหมด"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "ข้อความขอแก้ไขข้อมูล"
+                ],
+                [
+                    "/urans_test/pps/batches/index.php",
+                    "ประวัติการนำเข้า"
+                ],
+                [
+                    "/urans_test/pps/data/catch_items.php",
+                    "รายการสัตว์น้ำ"
+                ],
+                [
+                    "/urans_test/pps/data/port_calls.php",
+                    "รายการแจ้งเข้าเทียบท่า"
+                ],
+                [
+                    "/urans_test/pps/import.php",
+                    "นำเข้าข้อมูล PPS"
+                ],
+                [
+                    "/urans_test/pps/statistics/index.php",
+                    "สถิติข้อมูล PPS"
+                ],
+                [
+                    "/urans_test/pps_vessel_mapping/index.php",
+                    "จับคู่ข้อมูลเรือ PPS"
+                ],
+                [
+                    "/urans_test/ref_person/index.php",
+                    "บุคคลและผู้ประกอบการ"
+                ],
+                [
+                    "/urans_test/ref_port/index.php",
+                    "ข้อมูลท่าเรือ"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "สถิติ"
+                ],
+                [
+                    "/urans_test/transhipment_controls/index.php",
+                    "ควบคุมการขนถ่ายสัตว์น้ำ"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "ประวัติการนำเข้า"
+                ],
+                [
+                    "/urans_test/vessel/statistics/index.php",
+                    "สถิติ / คุณภาพข้อมูล"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "ข้อมูลเรือหลัก"
+                ]
+            ],
+            "item_count": 12,
+            "routes": [
+                "/__idle__",
+                "/admin/index.php",
+                "/admin/models/definitions.php",
+                "/admin/models/index.php",
+                "/admin/models/train.php",
+                "/admin/users/index.php",
+                "/audit_logs/index.php",
+                "/compliance_record_types/index.php",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/pps/batches/index.php",
+                "/pps/data/catch_items.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/pps/data/port_calls.php",
+                "/pps/import.php",
+                "/pps/statistics/index.php",
+                "/pps_vessel_mapping/index.php",
+                "/ref_person/index.php",
+                "/ref_port/index.php",
+                "/statistics/index.php",
+                "/transhipment_controls/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/statistics/index.php",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "37b02720023b51ac542e7d5d4918b30df6e108ae98db925747b9dedeaed7536f"
+        },
+        "superuser": {
+            "links": [
+                [
+                    "#",
+                    "การเรียนรู้ของเครื่อง"
+                ],
+                [
+                    "#",
+                    "ข้อมูล PPS"
+                ],
+                [
+                    "#",
+                    "ข้อมูลทะเบียนเรือ"
+                ],
+                [
+                    "#",
+                    "ประวัติการปฏิบัติตามกฎหมาย"
+                ],
+                [
+                    "/urans_test/admin/models/definitions.php",
+                    "จัดการนิยามฉลาก"
+                ],
+                [
+                    "/urans_test/admin/models/index.php",
+                    "จัดการแบบจำลอง"
+                ],
+                [
+                    "/urans_test/admin/models/train.php",
+                    "ฝึกแบบจำลอง"
+                ],
+                [
+                    "/urans_test/audit_logs/index.php",
+                    "บันทึกการใช้งาน"
+                ],
+                [
+                    "/urans_test/compliance_record_types/index.php",
+                    "ประเภทประวัติการปฏิบัติตามกฎหมาย"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "รายการทั้งหมด"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "ข้อความขอแก้ไขข้อมูล"
+                ],
+                [
+                    "/urans_test/pps/batches/index.php",
+                    "ประวัติการนำเข้า"
+                ],
+                [
+                    "/urans_test/pps/data/catch_items.php",
+                    "รายการสัตว์น้ำ"
+                ],
+                [
+                    "/urans_test/pps/data/port_calls.php",
+                    "รายการแจ้งเข้าเทียบท่า"
+                ],
+                [
+                    "/urans_test/pps/import.php",
+                    "นำเข้าข้อมูล PPS"
+                ],
+                [
+                    "/urans_test/pps/statistics/index.php",
+                    "สถิติข้อมูล PPS"
+                ],
+                [
+                    "/urans_test/pps_vessel_mapping/index.php",
+                    "จับคู่ข้อมูลเรือ PPS"
+                ],
+                [
+                    "/urans_test/ref_person/index.php",
+                    "บุคคลและผู้ประกอบการ"
+                ],
+                [
+                    "/urans_test/ref_port/index.php",
+                    "ข้อมูลท่าเรือ"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "สถิติ"
+                ],
+                [
+                    "/urans_test/superuser/index.php",
+                    "หน้าภาพรวม"
+                ],
+                [
+                    "/urans_test/transhipment_controls/index.php",
+                    "ควบคุมการขนถ่ายสัตว์น้ำ"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "ประวัติการนำเข้า"
+                ],
+                [
+                    "/urans_test/vessel/statistics/index.php",
+                    "สถิติ / คุณภาพข้อมูล"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "ข้อมูลเรือหลัก"
+                ]
+            ],
+            "item_count": 11,
+            "routes": [
+                "/__idle__",
+                "/admin/models/definitions.php",
+                "/admin/models/index.php",
+                "/admin/models/train.php",
+                "/audit_logs/index.php",
+                "/compliance_record_types/index.php",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/pps/batches/index.php",
+                "/pps/data/catch_items.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/pps/data/port_calls.php",
+                "/pps/import.php",
+                "/pps/statistics/index.php",
+                "/pps_vessel_mapping/index.php",
+                "/ref_person/index.php",
+                "/ref_port/index.php",
+                "/statistics/index.php",
+                "/superuser/index.php",
+                "/transhipment_controls/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/statistics/index.php",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "e03be699821250523318cfe90481bb7b2bb77a7f8f6e0ed062f5361731ca2c1c"
+        },
+        "inspector": {
+            "links": [
+                [
+                    "#",
+                    "ประวัติการปฏิบัติตามกฎหมาย"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "รายการทั้งหมด"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "ข้อความขอแก้ไขข้อมูล"
+                ],
+                [
+                    "/urans_test/inspector/index.php",
+                    "หน้าภาพรวม"
+                ],
+                [
+                    "/urans_test/inspector/notification/index.php",
+                    "ใบแจ้งเข้าเทียบท่า"
+                ],
+                [
+                    "/urans_test/inspector/notification/risk_result.php",
+                    "การประเมินความเสี่ยง"
+                ],
+                [
+                    "/urans_test/inspector/notification_port/index.php",
+                    "ท่าขึ้นสัตว์น้ำหลังตรวจ"
+                ],
+                [
+                    "/urans_test/inspector/preliminary_weight/index.php",
+                    "น้ำหนักเบื้องต้น"
+                ],
+                [
+                    "/urans_test/port/index.php",
+                    "ท่าเรือ"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "สถิติ"
+                ],
+                [
+                    "/urans_test/transhipment_controls/index.php",
+                    "ควบคุมการขนถ่ายสัตว์น้ำ"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "ประวัติการนำเข้า"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "ข้อมูลเรือหลัก"
+                ]
+            ],
+            "item_count": 12,
+            "routes": [
+                "/__idle__",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/index.php",
+                "/inspector/notification/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/inspector/notification_port/index.php",
+                "/inspector/preliminary_weight/index.php",
+                "/port/index.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/statistics/index.php",
+                "/transhipment_controls/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "f968eac6a8db5e0839efcd80194394969e4c01affd8252a3d0979601ab64fa1d"
+        },
+        "liaison": {
+            "links": [
+                [
+                    "#",
+                    "ข้อมูล PPS"
+                ],
+                [
+                    "#",
+                    "ข้อมูลทะเบียนเรือ"
+                ],
+                [
+                    "#",
+                    "ประวัติการปฏิบัติตามกฎหมาย"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "รายการทั้งหมด"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "ข้อความขอแก้ไขข้อมูล"
+                ],
+                [
+                    "/urans_test/liaison/index.php",
+                    "หน้าภาพรวม"
+                ],
+                [
+                    "/urans_test/port/index.php",
+                    "ท่าเรือ"
+                ],
+                [
+                    "/urans_test/pps_vessel_mapping/index.php",
+                    "PPS Vessel Mapping"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "สถิติ"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "ประวัติการนำเข้า"
+                ],
+                [
+                    "/urans_test/vessel/import.php",
+                    "นำเข้าข้อมูลเรือ"
+                ],
+                [
+                    "/urans_test/vessel/statistics/index.php",
+                    "สถิติ / คุณภาพข้อมูล"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "ข้อมูลเรือหลัก"
+                ]
+            ],
+            "item_count": 7,
+            "routes": [
+                "/__idle__",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/liaison/index.php",
+                "/port/index.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/pps_vessel_mapping/index.php",
+                "/statistics/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/import.php",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/statistics/index.php",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "22eafcfb09031283b7febd365df3e3b2718788556b6a4b065c501075feba2dde"
+        },
+        "neighboring": {
+            "links": [
+                [
+                    "#",
+                    "ข้อมูลทะเบียนเรือ"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "ข้อความขอแก้ไขข้อมูล"
+                ],
+                [
+                    "/urans_test/neighboring/index.php",
+                    "หน้าภาพรวม"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "สถิติ"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "ประวัติการนำเข้า"
+                ],
+                [
+                    "/urans_test/vessel/statistics/index.php",
+                    "สถิติ / คุณภาพข้อมูล"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "ข้อมูลเรือหลัก"
+                ]
+            ],
+            "item_count": 4,
+            "routes": [
+                "/__idle__",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/neighboring/index.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/statistics/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/statistics/index.php",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "145601c4c4a17a14b56baffbf3573441ebe74a01d3cb0435e3a64f14d0edf792"
+        },
+        "executive": {
+            "links": [
+                [
+                    "#",
+                    "ประวัติการปฏิบัติตามกฎหมาย"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "รายการทั้งหมด"
+                ],
+                [
+                    "/urans_test/executive/index.php",
+                    "หน้าภาพรวม"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "สถิติ"
+                ]
+            ],
+            "item_count": 3,
+            "routes": [
+                "/__idle__",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/executive/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/pps/data/port_call_view.php?id=1",
+                "/statistics/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "75c038fee6f4b4f5957b7d522a8d6501cca74d1f77c249b74fa123cbd9a7b3f5"
+        },
+        "international": {
+            "links": [
+                [
+                    "#",
+                    "ประวัติการปฏิบัติตามกฎหมาย"
+                ],
+                [
+                    "/urans_test/audit_logs/index.php",
+                    "บันทึกการใช้งาน"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "รายการทั้งหมด"
+                ],
+                [
+                    "/urans_test/international/index.php",
+                    "หน้าภาพรวม"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "สถิติ"
+                ]
+            ],
+            "item_count": 4,
+            "routes": [
+                "/__idle__",
+                "/audit_logs/index.php",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/international/index.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/statistics/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "9e0008dff51f294ccfd7c4e4b01e9051a5bd524ac26f44c4449616439afed6e7"
+        }
+    },
+    "en": {
+        "admin": {
+            "links": [
+                [
+                    "#",
+                    "Compliance Records"
+                ],
+                [
+                    "#",
+                    "Machine Learning"
+                ],
+                [
+                    "#",
+                    "PPS Data"
+                ],
+                [
+                    "#",
+                    "Vessel Registry"
+                ],
+                [
+                    "/urans_test/admin/index.php",
+                    "Dashboard"
+                ],
+                [
+                    "/urans_test/admin/models/definitions.php",
+                    "Definition Management"
+                ],
+                [
+                    "/urans_test/admin/models/index.php",
+                    "Model Management"
+                ],
+                [
+                    "/urans_test/admin/models/train.php",
+                    "Train Model"
+                ],
+                [
+                    "/urans_test/admin/users/index.php",
+                    "User Management"
+                ],
+                [
+                    "/urans_test/audit_logs/index.php",
+                    "Audit Logs"
+                ],
+                [
+                    "/urans_test/compliance_record_types/index.php",
+                    "Record Type Management"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "All Records"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "Data Correction Requests"
+                ],
+                [
+                    "/urans_test/pps/batches/index.php",
+                    "Import History"
+                ],
+                [
+                    "/urans_test/pps/data/catch_items.php",
+                    "Catch Items"
+                ],
+                [
+                    "/urans_test/pps/data/port_calls.php",
+                    "Port Calls"
+                ],
+                [
+                    "/urans_test/pps/import.php",
+                    "Import PPS Data"
+                ],
+                [
+                    "/urans_test/pps/statistics/index.php",
+                    "PPS Statistics"
+                ],
+                [
+                    "/urans_test/pps_vessel_mapping/index.php",
+                    "PPS Vessel Mapping"
+                ],
+                [
+                    "/urans_test/ref_person/index.php",
+                    "Person Master"
+                ],
+                [
+                    "/urans_test/ref_port/index.php",
+                    "Port Master"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "Statistics"
+                ],
+                [
+                    "/urans_test/transhipment_controls/index.php",
+                    "Transhipment Controls"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "Batch History"
+                ],
+                [
+                    "/urans_test/vessel/statistics/index.php",
+                    "Statistics / Data Quality"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "Vessel Master"
+                ]
+            ],
+            "item_count": 12,
+            "routes": [
+                "/__idle__",
+                "/admin/index.php",
+                "/admin/models/definitions.php",
+                "/admin/models/index.php",
+                "/admin/models/train.php",
+                "/admin/users/index.php",
+                "/audit_logs/index.php",
+                "/compliance_record_types/index.php",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/pps/batches/index.php",
+                "/pps/data/catch_items.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/pps/data/port_calls.php",
+                "/pps/import.php",
+                "/pps/statistics/index.php",
+                "/pps_vessel_mapping/index.php",
+                "/ref_person/index.php",
+                "/ref_port/index.php",
+                "/statistics/index.php",
+                "/transhipment_controls/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/statistics/index.php",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "ee3face4f964d7e927815f27c05171e51b0c6d778dc487f30974d5c0d591c811"
+        },
+        "superuser": {
+            "links": [
+                [
+                    "#",
+                    "Compliance Records"
+                ],
+                [
+                    "#",
+                    "Machine Learning"
+                ],
+                [
+                    "#",
+                    "PPS Data"
+                ],
+                [
+                    "#",
+                    "Vessel Registry"
+                ],
+                [
+                    "/urans_test/admin/models/definitions.php",
+                    "Definition Management"
+                ],
+                [
+                    "/urans_test/admin/models/index.php",
+                    "Model Management"
+                ],
+                [
+                    "/urans_test/admin/models/train.php",
+                    "Train Model"
+                ],
+                [
+                    "/urans_test/audit_logs/index.php",
+                    "Audit Logs"
+                ],
+                [
+                    "/urans_test/compliance_record_types/index.php",
+                    "Record Type Management"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "All Records"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "Data Correction Requests"
+                ],
+                [
+                    "/urans_test/pps/batches/index.php",
+                    "Import History"
+                ],
+                [
+                    "/urans_test/pps/data/catch_items.php",
+                    "Catch Items"
+                ],
+                [
+                    "/urans_test/pps/data/port_calls.php",
+                    "Port Calls"
+                ],
+                [
+                    "/urans_test/pps/import.php",
+                    "Import PPS Data"
+                ],
+                [
+                    "/urans_test/pps/statistics/index.php",
+                    "PPS Statistics"
+                ],
+                [
+                    "/urans_test/pps_vessel_mapping/index.php",
+                    "PPS Vessel Mapping"
+                ],
+                [
+                    "/urans_test/ref_person/index.php",
+                    "Person Master"
+                ],
+                [
+                    "/urans_test/ref_port/index.php",
+                    "Port Master"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "Statistics"
+                ],
+                [
+                    "/urans_test/superuser/index.php",
+                    "Dashboard"
+                ],
+                [
+                    "/urans_test/transhipment_controls/index.php",
+                    "Transhipment Controls"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "Batch History"
+                ],
+                [
+                    "/urans_test/vessel/statistics/index.php",
+                    "Statistics / Data Quality"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "Vessel Master"
+                ]
+            ],
+            "item_count": 11,
+            "routes": [
+                "/__idle__",
+                "/admin/models/definitions.php",
+                "/admin/models/index.php",
+                "/admin/models/train.php",
+                "/audit_logs/index.php",
+                "/compliance_record_types/index.php",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/pps/batches/index.php",
+                "/pps/data/catch_items.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/pps/data/port_calls.php",
+                "/pps/import.php",
+                "/pps/statistics/index.php",
+                "/pps_vessel_mapping/index.php",
+                "/ref_person/index.php",
+                "/ref_port/index.php",
+                "/statistics/index.php",
+                "/superuser/index.php",
+                "/transhipment_controls/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/statistics/index.php",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "4402f4b7685a3b1deee5c034961a7dbc19c21dfd027f403587af2758e0dac19f"
+        },
+        "inspector": {
+            "links": [
+                [
+                    "#",
+                    "Compliance Records"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "All Records"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "Data Correction Requests"
+                ],
+                [
+                    "/urans_test/inspector/index.php",
+                    "Dashboard"
+                ],
+                [
+                    "/urans_test/inspector/notification/index.php",
+                    "Port Entry Notification"
+                ],
+                [
+                    "/urans_test/inspector/notification/risk_result.php",
+                    "Risk Assessment"
+                ],
+                [
+                    "/urans_test/inspector/notification_port/index.php",
+                    "Landing Port"
+                ],
+                [
+                    "/urans_test/inspector/preliminary_weight/index.php",
+                    "Preliminary Weight"
+                ],
+                [
+                    "/urans_test/port/index.php",
+                    "Ports"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "Statistics"
+                ],
+                [
+                    "/urans_test/transhipment_controls/index.php",
+                    "Transhipment Controls"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "Batch History"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "Vessel Master"
+                ]
+            ],
+            "item_count": 12,
+            "routes": [
+                "/__idle__",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/index.php",
+                "/inspector/notification/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/inspector/notification_port/index.php",
+                "/inspector/preliminary_weight/index.php",
+                "/port/index.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/statistics/index.php",
+                "/transhipment_controls/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "a0fdddf2e460418d86c7d47ad2959b49f76f7ada0d8ea8773cf93370fcdd15c6"
+        },
+        "liaison": {
+            "links": [
+                [
+                    "#",
+                    "Compliance Records"
+                ],
+                [
+                    "#",
+                    "PPS Data"
+                ],
+                [
+                    "#",
+                    "Vessel Registry"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "All Records"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "Data Correction Requests"
+                ],
+                [
+                    "/urans_test/liaison/index.php",
+                    "Dashboard"
+                ],
+                [
+                    "/urans_test/port/index.php",
+                    "Ports"
+                ],
+                [
+                    "/urans_test/pps_vessel_mapping/index.php",
+                    "PPS Vessel Mapping"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "Statistics"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "Batch History"
+                ],
+                [
+                    "/urans_test/vessel/import.php",
+                    "Import Vessel Data"
+                ],
+                [
+                    "/urans_test/vessel/statistics/index.php",
+                    "Statistics / Data Quality"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "Vessel Master"
+                ]
+            ],
+            "item_count": 7,
+            "routes": [
+                "/__idle__",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/liaison/index.php",
+                "/port/index.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/pps_vessel_mapping/index.php",
+                "/statistics/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/import.php",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/statistics/index.php",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "b91461d1a171fa70080e0ec6d844b3c4526671a95c30be5ce5aef8a1b8a52c00"
+        },
+        "neighboring": {
+            "links": [
+                [
+                    "#",
+                    "Vessel Registry"
+                ],
+                [
+                    "/urans_test/data_correction_message/index.php",
+                    "Data Correction Requests"
+                ],
+                [
+                    "/urans_test/neighboring/index.php",
+                    "Dashboard"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "Statistics"
+                ],
+                [
+                    "/urans_test/vessel/batches/index.php",
+                    "Batch History"
+                ],
+                [
+                    "/urans_test/vessel/statistics/index.php",
+                    "Statistics / Data Quality"
+                ],
+                [
+                    "/urans_test/vessel/vessel_master.php",
+                    "Vessel Master"
+                ]
+            ],
+            "item_count": 4,
+            "routes": [
+                "/__idle__",
+                "/compliance_records/view.php?id=1",
+                "/data_correction_message/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/neighboring/index.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/statistics/index.php",
+                "/vessel/batches/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/statistics/index.php",
+                "/vessel/vessel_master.php",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "201222ee342e1a8fd10e5e90d4c72bc31814b7c4438ea9435c78bfde15bf640f"
+        },
+        "executive": {
+            "links": [
+                [
+                    "#",
+                    "Compliance Records"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "All Records"
+                ],
+                [
+                    "/urans_test/executive/index.php",
+                    "Dashboard"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "Statistics"
+                ]
+            ],
+            "item_count": 3,
+            "routes": [
+                "/__idle__",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/executive/index.php",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/pps/data/port_call_view.php?id=1",
+                "/statistics/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "aabfad92826831cea90ea56cd13ffc742d67f100796b6ae40e2afef5b15b68e0"
+        },
+        "international": {
+            "links": [
+                [
+                    "#",
+                    "Compliance Records"
+                ],
+                [
+                    "/urans_test/audit_logs/index.php",
+                    "Audit Logs"
+                ],
+                [
+                    "/urans_test/compliance_records/index.php",
+                    "All Records"
+                ],
+                [
+                    "/urans_test/international/index.php",
+                    "Dashboard"
+                ],
+                [
+                    "/urans_test/statistics/index.php",
+                    "Statistics"
+                ]
+            ],
+            "item_count": 4,
+            "routes": [
+                "/__idle__",
+                "/audit_logs/index.php",
+                "/compliance_records/index.php",
+                "/compliance_records/view.php?id=1",
+                "/inspector/notification/risk_result.php",
+                "/inspector/notification/view.php?id=1",
+                "/international/index.php",
+                "/pps/data/port_call_view.php?id=1",
+                "/statistics/index.php",
+                "/vessel/edit.php?id=35",
+                "/vessel/snapshot.php?batch_id=1",
+                "/vessel/view.php?id=35"
+            ],
+            "state_hash": "dc75dd326c34eb59ec52be5e1d9f0ab2b454ba3455c1158dffd4cc1e836c6fab"
+        }
+    }
+}

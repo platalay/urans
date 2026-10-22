@@ -23,6 +23,7 @@
   <!-- SB Admin 2 -->
   <link href="<?php echo url_for('/assets/css/sb-admin-2.min.css'); ?>" rel="stylesheet">
   <link href="<?php echo url_for('/assets/css/theme.css'); ?>" rel="stylesheet">
+  <link href="<?php echo url_for('/assets/css/sidebar-navigation.css'); ?>" rel="stylesheet">
 
   <?php if(!empty($extra_css)) { ?>
     <?php foreach($extra_css as $css) { ?>

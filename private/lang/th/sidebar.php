@@ -35,6 +35,10 @@ return [
   'section_risk_management' => 'การบริหารความเสี่ยง',
   'section_communication' => 'การสื่อสาร',
   'section_reference' => 'ข้อมูลอ้างอิง',
-  'section_master_data' => 'ข้อมูลอ้างอิง',
+  'section_master_data' => 'ข้อมูลหลัก',
+  'section_analytics_risk' => 'การวิเคราะห์และความเสี่ยง',
+  'section_vessel_management' => 'การจัดการเรือ',
+  'section_people_access' => 'ผู้ใช้และสิทธิ์การเข้าถึง',
+  'section_system' => 'ระบบ',
 
 ];

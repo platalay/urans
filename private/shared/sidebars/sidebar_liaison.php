@@ -32,7 +32,6 @@
   <!-- Divider -->
   <hr class="sidebar-divider my-0">
 
-  <!-- Dashboard -->
   <li class="nav-item <?php echo is_active(['/liaison/index.php']); ?>">
 
     <a class="nav-link"
@@ -45,6 +44,12 @@
     </a>
 
   </li>
+
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="analytics_risk">
+    <i class="fas fa-fw fa-chart-line" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_analytics_risk')); ?></span>
+  </div>
 
   <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
 
@@ -59,8 +64,35 @@
 
   </li>
 
-  <!-- Vessel Registry -->
-    <li class="nav-item <?php echo is_active([
+  <li class="nav-item <?php echo is_active(['/compliance_records']); ?>">
+    <a class="nav-link <?php echo is_menu_expanded(['/compliance_records']) ? '' : 'collapsed'; ?>"
+       href="#"
+       data-toggle="collapse"
+       data-target="#collapseComplianceRecords"
+      aria-expanded="<?php echo is_menu_expanded(['/compliance_records']) ? 'true' : 'false'; ?>"
+       aria-controls="collapseComplianceRecords">
+      <i class="fas fa-fw fa-balance-scale"></i>
+      <span><?php echo t('sidebar', 'menu_compliance_records'); ?></span>
+    </a>
+
+    <div id="collapseComplianceRecords"
+         class="collapse <?php echo is_active(['/compliance_records'], true); ?>">
+      <div class="bg-white py-2 collapse-inner rounded">
+        <h6 class="collapse-header"><?php echo h(t('sidebar', 'menu_compliance_records')); ?></h6>
+        <a class="collapse-item <?php echo is_active(['/compliance_records']); ?>" href="<?php echo url_for('/compliance_records/index.php'); ?>">
+          <?= h(t('compliance', 'all_records')); ?>
+        </a>
+      </div>
+    </div>
+  </li>
+
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="vessel_management">
+    <i class="fas fa-fw fa-ship" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_vessel_management')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active([
       '/vessel/import.php',
         '/vessel/upload_registry.php',
         '/vessel/batch_history.php',
@@ -128,7 +160,38 @@
 
     </li>
 
-  <!-- PPS -->
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="communication">
+    <i class="fas fa-fw fa-comment-dots" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_communication')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
+
+    <a class="nav-link"
+       href="<?php echo url_for('/data_correction_message/index.php'); ?>">
+
+      <i class="fas fa-fw fa-comment-dots"></i>
+
+      <span><?php echo t('sidebar', 'menu_data_correction_message'); ?></span>
+
+    </a>
+
+  </li>
+
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="master_data">
+    <i class="fas fa-fw fa-database" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_master_data')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/port']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/port/index.php'); ?>">
+      <i class="fas fa-fw fa-anchor"></i>
+      <span><?php echo t('sidebar', 'menu_ports'); ?></span>
+    </a>
+  </li>
+
   <li class="nav-item <?php echo is_active([
       '/pps_vessel_mapping/index.php',
       '/pps_vessel_mapping/edit.php'
@@ -165,76 +228,7 @@
 
   </li>
 
-  <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_risk_management')); ?>
-  </div>
-
-  <li class="nav-item <?php echo is_active(['/compliance_records']); ?>">
-    <a class="nav-link <?php echo is_menu_expanded(['/compliance_records']) ? '' : 'collapsed'; ?>"
-       href="#"
-       data-toggle="collapse"
-       data-target="#collapseComplianceRecords"
-      aria-expanded="<?php echo is_menu_expanded(['/compliance_records']) ? 'true' : 'false'; ?>"
-       aria-controls="collapseComplianceRecords">
-      <i class="fas fa-fw fa-balance-scale"></i>
-      <span><?php echo t('sidebar', 'menu_compliance_records'); ?></span>
-    </a>
-
-    <div id="collapseComplianceRecords"
-         class="collapse <?php echo is_active(['/compliance_records'], true); ?>">
-      <div class="bg-white py-2 collapse-inner rounded">
-        <h6 class="collapse-header"><?php echo h(t('sidebar', 'menu_compliance_records')); ?></h6>
-        <a class="collapse-item <?php echo is_active(['/compliance_records']); ?>" href="<?php echo url_for('/compliance_records/index.php'); ?>">
-          <?= h(t('compliance', 'all_records')); ?>
-        </a>
-      </div>
-    </div>
-  </li>
- 
-  <!-- Divider -->
-  <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_communication')); ?>
-  </div>
-
-  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
-
-    <a class="nav-link"
-       href="<?php echo url_for('/data_correction_message/index.php'); ?>">
-
-      <i class="fas fa-fw fa-comment-dots"></i>
-
-      <span><?php echo t('sidebar', 'menu_data_correction_message'); ?></span>
-
-    </a>
-
-  </li>
-
-  <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_reference')); ?>
-  </div>
-
-  <li class="nav-item <?php echo is_active(['/port']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/port/index.php'); ?>">
-      <i class="fas fa-fw fa-anchor"></i>
-      <span><?php echo t('sidebar', 'menu_ports'); ?></span>
-    </a>
-  </li>
-
-  <li class="nav-item <?php echo is_active(['/vessel/vessel_master.php', '/vessel/view.php', '/vessel/edit.php']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
-      <i class="fas fa-fw fa-ship"></i>
-      <span><?= h(t('vessel', 'menu_vessel_master')); ?></span>
-    </a>
-  </li>
-
-  <!-- Divider -->
-  <hr class="sidebar-divider">
+  <hr class="sidebar-divider d-none d-md-block">
 
   <!-- Sidebar Toggler -->
   <div class="text-center d-none d-md-inline">

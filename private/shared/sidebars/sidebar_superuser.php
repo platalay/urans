@@ -32,7 +32,6 @@
   <!-- Divider -->
   <hr class="sidebar-divider my-0">
 
-  <!-- Dashboard -->
   <li class="nav-item <?php echo is_active(['/superuser/index.php']); ?>">
 
     <a class="nav-link"
@@ -46,73 +45,84 @@
 
   </li>
 
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="analytics_risk">
+    <i class="fas fa-fw fa-chart-line" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_analytics_risk')); ?></span>
+  </div>
+
   <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/statistics/index.php'); ?>">
       <i class="fas fa-fw fa-chart-bar"></i>
       <span><?php echo t('sidebar', 'menu_statistics_page'); ?></span>
     </a>
   </li>
-  
-    <!-- Audit Logs -->
-    <li class="nav-item <?php echo is_active(['/audit_logs']); ?>">
-      <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
-        <i class="fas fa-clipboard-list"></i>
-        <span><?= h(t('sidebar', 'menu_audit_logs')); ?></span>
-      </a>
-    </li>
 
-    <!-- PPS -->
-    <li class="nav-item <?php echo is_active(['/pps', '/pps_vessel_mapping']); ?>">
-
-      <a class="nav-link <?php echo is_menu_expanded(['/pps', '/pps_vessel_mapping']) ? '' : 'collapsed'; ?>"
+  <li class="nav-item <?php echo is_active(['/admin/models']); ?>">
+      <a class="nav-link <?php echo is_menu_expanded(['/admin/models']) ? '' : 'collapsed'; ?>"
          href="#"
          data-toggle="collapse"
-         data-target="#collapsePPS"
-         aria-expanded="<?php echo is_menu_expanded(['/pps', '/pps_vessel_mapping']) ? 'true' : 'false'; ?>"
-         aria-controls="collapsePPS">
-
-        <i class="fas fa-fw fa-file-excel"></i>
-        <span><?= h(t('sidebar', 'menu_pps_data')); ?></span>
-
+         data-target="#collapseMachineLearning"
+         aria-expanded="<?php echo is_menu_expanded(['/admin/models']) ? 'true' : 'false'; ?>"
+         aria-controls="collapseMachineLearning">
+        <i class="fas fa-fw fa-brain"></i>
+        <span><?= h(t('sidebar', 'menu_machine_learning')); ?></span>
       </a>
 
-      <div id="collapsePPS"
-             class="collapse <?php echo is_active(['/pps', '/pps_vessel_mapping'], true); ?>">
+      <div id="collapseMachineLearning"
+           class="collapse <?php echo is_active(['/admin/models'], true); ?>">
 
         <div class="bg-white py-2 collapse-inner rounded">
 
-          <h6 class="collapse-header">
-            <?= h(t('sidebar', 'menu_pps_data')); ?>
-          </h6>
+          <h6 class="collapse-header"><?= h(t('sidebar', 'menu_machine_learning')); ?></h6>
 
-          <a class="collapse-item <?php echo is_active(['/pps/import.php']); ?>"
-             href="<?php echo url_for('/pps/import.php'); ?>">
-            <?= h(t('pps', 'import_title')); ?>
+          <a class="collapse-item <?php echo is_active(['/admin/models/index.php']); ?>"
+             href="<?php echo url_for('/admin/models/index.php'); ?>">
+            <?= h(t('sidebar', 'menu_models')); ?>
           </a>
 
-          <a class="collapse-item <?php echo is_active(['/pps/batches']); ?>"
-             href="<?php echo url_for('/pps/batches/index.php'); ?>">
-            <?= h(t('pps', 'batch_history')); ?>
+          <a class="collapse-item <?php echo is_active(['/admin/models/train.php']); ?>"
+             href="<?php echo url_for('/admin/models/train.php'); ?>">
+            <?= h(t('sidebar', 'menu_ml_train')); ?>
           </a>
 
-          <a class="collapse-item <?php echo is_active(['/pps/statistics']); ?>"
-             href="<?php echo url_for('/pps/statistics/index.php'); ?>">
-            <?= h(t('pps', 'statistics_title')); ?>
+        <a class="collapse-item <?php echo is_active(['/admin/models/definitions.php']); ?>"
+           href="<?php echo url_for('/admin/models/definitions.php'); ?>">
+          <?= h(t('sidebar', 'menu_ml_definitions')); ?>
+        </a>
+        </div>
+      </div>
+    </li>
+
+  <li class="nav-item <?php echo is_active(['/compliance_records', '/compliance_record_types']); ?>">
+
+      <a class="nav-link <?php echo is_menu_expanded(['/compliance_records', '/compliance_record_types']) ? '' : 'collapsed'; ?>"
+         href="#"
+         data-toggle="collapse"
+         data-target="#collapseComplianceRecords"
+         aria-expanded="<?php echo is_menu_expanded(['/compliance_records', '/compliance_record_types']) ? 'true' : 'false'; ?>"
+         aria-controls="collapseComplianceRecords">
+
+        <i class="fas fa-fw fa-balance-scale"></i>
+        <span><?= h(t('sidebar', 'menu_compliance_records')); ?></span>
+
+      </a>
+
+       <div id="collapseComplianceRecords"
+         class="collapse <?php echo is_active(['/compliance_records', '/compliance_record_types'], true); ?>">
+
+        <div class="bg-white py-2 collapse-inner rounded">
+
+          <h6 class="collapse-header"><?= h(t('sidebar', 'menu_compliance_records')); ?></h6>
+
+          <a class="collapse-item <?php echo is_active(['/compliance_records']); ?>"
+             href="<?php echo url_for('/compliance_records/index.php'); ?>">
+            <?= h(t('compliance', 'all_records')); ?>
           </a>
 
-           <a class="collapse-item <?php echo is_active(['/pps/data/port_calls.php', '/pps/data/port_call_view.php']); ?>"
-             href="<?php echo url_for('/pps/data/port_calls.php'); ?>">
-            <?= h(t('pps', 'pps_port_calls')); ?>
-           </a>
-
-           <a class="collapse-item <?php echo is_active(['/pps/data/catch_items.php']); ?>"
-             href="<?php echo url_for('/pps/data/catch_items.php'); ?>">
-            <?= h(t('pps', 'pps_catch_items')); ?>
-           </a>
-
-          <a class="collapse-item <?php echo is_active(['/pps_vessel_mapping']); ?>"
-             href="<?php echo url_for('/pps_vessel_mapping/index.php'); ?>">
-            <?= h(t('pps', 'pps_vessel_mapping')); ?>
+          <a class="collapse-item <?php echo is_active(['/compliance_record_types']); ?>"
+             href="<?php echo url_for('/compliance_record_types/index.php'); ?>">
+            <?= h(t('compliance', 'record_type_management')); ?>
           </a>
 
         </div>
@@ -120,8 +130,20 @@
 
     </li>
 
-    <!-- Vessel Registry -->
-    <li class="nav-item <?php echo is_active([
+  <li class="nav-item <?php echo is_active(['/transhipment_controls']); ?>">
+      <a class="nav-link" href="<?php echo url_for('/transhipment_controls/index.php'); ?>">
+        <i class="fas fa-fw fa-exchange-alt"></i>
+        <span><?php echo t('sidebar', 'menu_transhipment_controls'); ?></span>
+      </a>
+    </li>
+
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="vessel_management">
+    <i class="fas fa-fw fa-ship" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_vessel_management')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active([
       '/vessel/import.php',
         '/vessel/upload_registry.php',
         '/vessel/batch_history.php',
@@ -184,119 +206,111 @@
 
     </li>
 
-    <hr class="sidebar-divider">
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="communication">
+    <i class="fas fa-fw fa-comment-dots" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_communication')); ?></span>
+  </div>
 
-    <div class="sidebar-heading"><?= h(t('sidebar', 'section_risk_management')); ?></div>
-
-    <li class="nav-item <?php echo is_active(['/admin/models']); ?>">
-      <a class="nav-link <?php echo is_menu_expanded(['/admin/models']) ? '' : 'collapsed'; ?>"
-         href="#"
-         data-toggle="collapse"
-         data-target="#collapseMachineLearning"
-         aria-expanded="<?php echo is_menu_expanded(['/admin/models']) ? 'true' : 'false'; ?>"
-         aria-controls="collapseMachineLearning">
-        <i class="fas fa-fw fa-brain"></i>
-        <span><?= h(t('sidebar', 'menu_machine_learning')); ?></span>
-      </a>
-
-      <div id="collapseMachineLearning"
-           class="collapse <?php echo is_active(['/admin/models'], true); ?>">
-
-        <div class="bg-white py-2 collapse-inner rounded">
-
-          <h6 class="collapse-header"><?= h(t('sidebar', 'menu_machine_learning')); ?></h6>
-
-          <a class="collapse-item <?php echo is_active(['/admin/models/index.php']); ?>"
-             href="<?php echo url_for('/admin/models/index.php'); ?>">
-            <?= h(t('sidebar', 'menu_models')); ?>
-          </a>
-
-          <a class="collapse-item <?php echo is_active(['/admin/models/train.php']); ?>"
-             href="<?php echo url_for('/admin/models/train.php'); ?>">
-            <?= h(t('sidebar', 'menu_ml_train')); ?>
-          </a>
-
-        <a class="collapse-item <?php echo is_active(['/admin/models/definitions.php']); ?>"
-           href="<?php echo url_for('/admin/models/definitions.php'); ?>">
-          <?= h(t('sidebar', 'menu_ml_definitions')); ?>
-        </a>
-        </div>
-      </div>
-    </li>
-
-    <li class="nav-item <?php echo is_active(['/compliance_records', '/compliance_record_types']); ?>">
-
-      <a class="nav-link <?php echo is_menu_expanded(['/compliance_records', '/compliance_record_types']) ? '' : 'collapsed'; ?>"
-         href="#"
-         data-toggle="collapse"
-         data-target="#collapseComplianceRecords"
-         aria-expanded="<?php echo is_menu_expanded(['/compliance_records', '/compliance_record_types']) ? 'true' : 'false'; ?>"
-         aria-controls="collapseComplianceRecords">
-
-        <i class="fas fa-fw fa-balance-scale"></i>
-        <span><?= h(t('sidebar', 'menu_compliance_records')); ?></span>
-
-      </a>
-
-       <div id="collapseComplianceRecords"
-         class="collapse <?php echo is_active(['/compliance_records', '/compliance_record_types'], true); ?>">
-
-        <div class="bg-white py-2 collapse-inner rounded">
-
-          <h6 class="collapse-header"><?= h(t('sidebar', 'menu_compliance_records')); ?></h6>
-
-          <a class="collapse-item <?php echo is_active(['/compliance_records']); ?>"
-             href="<?php echo url_for('/compliance_records/index.php'); ?>">
-            <?= h(t('compliance', 'all_records')); ?>
-          </a>
-
-          <a class="collapse-item <?php echo is_active(['/compliance_record_types']); ?>"
-             href="<?php echo url_for('/compliance_record_types/index.php'); ?>">
-            <?= h(t('compliance', 'record_type_management')); ?>
-          </a>
-
-        </div>
-      </div>
-
-    </li>
-
-    <hr class="sidebar-divider">
-
-    <div class="sidebar-heading"><?= h(t('sidebar', 'section_communication')); ?></div>
-
-    <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
+  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
       <a class="nav-link" href="<?php echo url_for('/data_correction_message/index.php'); ?>">
         <i class="fas fa-fw fa-comment-dots"></i>
         <span><?php echo t('sidebar', 'menu_data_correction_message'); ?></span>
       </a>
     </li>
 
-    <li class="nav-item <?php echo is_active(['/transhipment_controls']); ?>">
-      <a class="nav-link" href="<?php echo url_for('/transhipment_controls/index.php'); ?>">
-        <i class="fas fa-fw fa-exchange-alt"></i>
-        <span><?php echo t('sidebar', 'menu_transhipment_controls'); ?></span>
-      </a>
-    </li>
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="master_data">
+    <i class="fas fa-fw fa-database" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_master_data')); ?></span>
+  </div>
 
-    <hr class="sidebar-divider">
-
-    <div class="sidebar-heading"><?= h(t('sidebar', 'section_master_data')); ?></div>
-
-    <li class="nav-item <?php echo is_active(['/ref_person']); ?>">
+  <li class="nav-item <?php echo is_active(['/ref_person']); ?>">
       <a class="nav-link" href="<?php echo url_for('/ref_person/index.php'); ?>">
         <i class="fas fa-fw fa-id-card"></i>
         <span><?php echo t('sidebar', 'menu_ref_person'); ?></span>
       </a>
     </li>
 
-    <li class="nav-item <?php echo is_active(['/ref_port']); ?>">
+  <li class="nav-item <?php echo is_active(['/ref_port']); ?>">
       <a class="nav-link" href="<?php echo url_for('/ref_port/index.php'); ?>">
         <i class="fas fa-fw fa-anchor"></i>
         <span><?php echo t('sidebar', 'menu_ref_port'); ?></span>
       </a>
     </li>
 
-  <!-- User Management --><!-- 
+  <li class="nav-item <?php echo is_active(['/pps', '/pps_vessel_mapping']); ?>">
+
+      <a class="nav-link <?php echo is_menu_expanded(['/pps', '/pps_vessel_mapping']) ? '' : 'collapsed'; ?>"
+         href="#"
+         data-toggle="collapse"
+         data-target="#collapsePPS"
+         aria-expanded="<?php echo is_menu_expanded(['/pps', '/pps_vessel_mapping']) ? 'true' : 'false'; ?>"
+         aria-controls="collapsePPS">
+
+        <i class="fas fa-fw fa-file-excel"></i>
+        <span><?= h(t('sidebar', 'menu_pps_data')); ?></span>
+
+      </a>
+
+      <div id="collapsePPS"
+             class="collapse <?php echo is_active(['/pps', '/pps_vessel_mapping'], true); ?>">
+
+        <div class="bg-white py-2 collapse-inner rounded">
+
+          <h6 class="collapse-header">
+            <?= h(t('sidebar', 'menu_pps_data')); ?>
+          </h6>
+
+          <a class="collapse-item <?php echo is_active(['/pps/import.php']); ?>"
+             href="<?php echo url_for('/pps/import.php'); ?>">
+            <?= h(t('pps', 'import_title')); ?>
+          </a>
+
+          <a class="collapse-item <?php echo is_active(['/pps/batches']); ?>"
+             href="<?php echo url_for('/pps/batches/index.php'); ?>">
+            <?= h(t('pps', 'batch_history')); ?>
+          </a>
+
+          <a class="collapse-item <?php echo is_active(['/pps/statistics']); ?>"
+             href="<?php echo url_for('/pps/statistics/index.php'); ?>">
+            <?= h(t('pps', 'statistics_title')); ?>
+          </a>
+
+           <a class="collapse-item <?php echo is_active(['/pps/data/port_calls.php', '/pps/data/port_call_view.php']); ?>"
+             href="<?php echo url_for('/pps/data/port_calls.php'); ?>">
+            <?= h(t('pps', 'pps_port_calls')); ?>
+           </a>
+
+           <a class="collapse-item <?php echo is_active(['/pps/data/catch_items.php']); ?>"
+             href="<?php echo url_for('/pps/data/catch_items.php'); ?>">
+            <?= h(t('pps', 'pps_catch_items')); ?>
+           </a>
+
+          <a class="collapse-item <?php echo is_active(['/pps_vessel_mapping']); ?>"
+             href="<?php echo url_for('/pps_vessel_mapping/index.php'); ?>">
+            <?= h(t('pps', 'pps_vessel_mapping')); ?>
+          </a>
+
+        </div>
+      </div>
+
+    </li>
+
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="system">
+    <i class="fas fa-fw fa-cogs" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_system')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/audit_logs']); ?>">
+      <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
+        <i class="fas fa-clipboard-list"></i>
+        <span><?= h(t('sidebar', 'menu_audit_logs')); ?></span>
+      </a>
+    </li>
+
+<!--
   <li class="nav-item <?php echo is_active(['/superuser/users']); ?>">
 
     <a class="nav-link"
@@ -310,7 +324,7 @@
 
   </li>-->
 
-  <!-- Countries --><!-- 
+<!--
   <li class="nav-item <?php echo is_active(['/superuser/countries']); ?>">
 
     <a class="nav-link"
@@ -324,7 +338,7 @@
 
   </li>-->
 
-  <!-- Models --><!-- 
+<!--
   <li class="nav-item <?php echo is_active(['/superuser/models']); ?>">
 
     <a class="nav-link"
@@ -338,8 +352,8 @@
 
   </li>
   -->
-  <!-- Divider -->
-  <hr class="sidebar-divider">
+
+  <hr class="sidebar-divider d-none d-md-block">
 
   <!-- Sidebar Toggler -->
   <div class="text-center d-none d-md-inline">

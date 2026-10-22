@@ -31,6 +31,12 @@
     </a>
   </li>
 
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="analytics_risk">
+    <i class="fas fa-fw fa-chart-line" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_analytics_risk')); ?></span>
+  </div>
+
   <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/statistics/index.php'); ?>">
       <i class="fas fa-fw fa-chart-bar"></i>
@@ -38,8 +44,13 @@
     </a>
   </li>
 
-  <!-- Vessel Registry -->
-    <li class="nav-item <?php echo is_active([
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="vessel_management">
+    <i class="fas fa-fw fa-ship" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_vessel_management')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active([
       '/vessel/import.php',
         '/vessel/upload_registry.php',
         '/vessel/batch_history.php',
@@ -103,9 +114,9 @@
     </li>
 
   <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_communication')); ?>
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="communication">
+    <i class="fas fa-fw fa-comment-dots" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_communication')); ?></span>
   </div>
 
   <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">

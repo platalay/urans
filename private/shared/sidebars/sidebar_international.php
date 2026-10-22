@@ -32,7 +32,6 @@
   <!-- Divider -->
   <hr class="sidebar-divider my-0">
 
-  <!-- Dashboard -->
   <li class="nav-item <?php echo is_active(['/international/index.php']); ?>">
 
     <a class="nav-link"
@@ -46,6 +45,12 @@
 
   </li>
 
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="analytics_risk">
+    <i class="fas fa-fw fa-chart-line" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_analytics_risk')); ?></span>
+  </div>
+
   <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
 
     <a class="nav-link"
@@ -58,12 +63,6 @@
     </a>
 
   </li>
-
-  <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_risk_management')); ?>
-  </div>
 
   <li class="nav-item <?php echo is_active(['/compliance_records']); ?>">
     <a class="nav-link <?php echo is_menu_expanded(['/compliance_records']) ? '' : 'collapsed'; ?>"
@@ -87,16 +86,20 @@
     </div>
   </li>
 
-  <!-- Audit Logs -->
-    <li class="nav-item <?php echo is_active(['/audit_logs']); ?>">
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="system">
+    <i class="fas fa-fw fa-cogs" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_system')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/audit_logs']); ?>">
       <a class="nav-link" href="<?= url_for('/audit_logs/index.php'); ?>">
         <i class="fas fa-clipboard-list"></i>
         <span><?= h(t('sidebar', 'menu_audit_logs')); ?></span>
       </a>
     </li>
 
-  
-  <!-- User Management --><!-- 
+<!--
   <li class="nav-item <?php echo is_active(['/international/users']); ?>">
 
     <a class="nav-link"
@@ -110,7 +113,7 @@
 
   </li>-->
 
-  <!-- Countries --><!-- 
+<!--
   <li class="nav-item <?php echo is_active(['/international/countries']); ?>">
 
     <a class="nav-link"
@@ -124,7 +127,7 @@
 
   </li>-->
 
-  <!-- Models --><!-- 
+<!--
   <li class="nav-item <?php echo is_active(['/international/models']); ?>">
 
     <a class="nav-link"
@@ -138,8 +141,8 @@
 
   </li>
   -->
-  <!-- Divider -->
-  <hr class="sidebar-divider">
+
+  <hr class="sidebar-divider d-none d-md-block">
 
   <!-- Sidebar Toggler -->
   <div class="text-center d-none d-md-inline">

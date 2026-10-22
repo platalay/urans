@@ -36,5 +36,9 @@ return [
   'section_communication' => 'Communication',
   'section_reference' => 'Reference',
   'section_master_data' => 'Master Data',
+  'section_analytics_risk' => 'Analytics & Risk',
+  'section_vessel_management' => 'Vessel Management',
+  'section_people_access' => 'People & Access',
+  'section_system' => 'System',
 
 ];

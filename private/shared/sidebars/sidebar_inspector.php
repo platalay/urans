@@ -26,7 +26,6 @@
 
   <hr class="sidebar-divider my-0">
 
-  <!-- Dashboard -->
   <li class="nav-item <?php echo is_active(['/inspector/index.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/inspector/index.php'); ?>">
       <i class="fas fa-fw fa-tachometer-alt"></i>
@@ -34,62 +33,16 @@
     </a>
   </li>
 
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="analytics_risk">
+    <i class="fas fa-fw fa-chart-line" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_analytics_risk')); ?></span>
+  </div>
+
   <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/statistics/index.php'); ?>">
       <i class="fas fa-fw fa-chart-bar"></i>
       <span><?= h(t('sidebar', 'menu_statistics_page')); ?></span>
-    </a>
-  </li>
-
-  <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_inspection_workflow')); ?>
-  </div>
-
-  <!-- Inspector Menu 1 -->
-  <li class="nav-item <?php echo is_active([
-      '/inspector/notification/index.php',
-      '/inspector/notification/add.php',
-      '/inspector/notification/edit.php',
-      '/inspector/notification/view.php',
-      '/inspector/notification'
-  ], false, true); ?>">
-    <a class="nav-link" href="<?php echo url_for('/inspector/notification/index.php'); ?>">
-      <i class="fas fa-fw fa-ship"></i>
-      <span><?= h(t('sidebar', 'menu_notifications')); ?></span>
-    </a>
-  </li>
-
-  <!-- Inspector Menu 2 -->
-  <li class="nav-item <?php echo is_active(['/inspector/preliminary_weight']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/inspector/preliminary_weight/index.php'); ?>">
-      <i class="fas fa-fw fa-weight-hanging"></i>
-      <span><?= h(t('sidebar', 'menu_preliminary_weight')); ?></span>
-    </a>
-  </li>
-
-  <!-- Inspector Menu 3 -->
-  <li class="nav-item <?php echo is_active(['/inspector/notification_port']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/inspector/notification_port/index.php'); ?>">
-      <i class="fas fa-fw fa-warehouse"></i>
-      <span><?= h(t('sidebar', 'menu_notification_ports')); ?></span>
-    </a>
-  </li>
-
-  <!-- Inspector Menu 4 -->
-  <li class="nav-item <?php echo is_active(['/transhipment_controls']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/transhipment_controls/index.php'); ?>">
-      <i class="fas fa-fw fa-exchange-alt"></i>
-      <span><?= h(t('sidebar', 'menu_transhipment_controls')); ?></span>
-    </a>
-  </li>
-
-  <!-- Risk Result -->
-  <li class="nav-item <?php echo is_active(['/inspector/notification/risk_result.php'], false, true); ?>">
-    <a class="nav-link" href="<?php echo url_for('/inspector/notification/risk_result.php'); ?>">
-      <i class="fas fa-fw fa-chart-line"></i>
-      <span><?= h(t('sidebar', 'menu_risk_assessment')); ?></span>
     </a>
   </li>
 
@@ -115,34 +68,53 @@
     </div>
   </li>
 
-  <hr class="sidebar-divider">
+  <li class="nav-item <?php echo is_active(['/transhipment_controls']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/transhipment_controls/index.php'); ?>">
+      <i class="fas fa-fw fa-exchange-alt"></i>
+      <span><?= h(t('sidebar', 'menu_transhipment_controls')); ?></span>
+    </a>
+  </li>
 
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_communication')); ?>
-  </div>
+  <li class="nav-item <?php echo is_active(['/inspector/notification/risk_result.php'], false, true); ?>">
+    <a class="nav-link" href="<?php echo url_for('/inspector/notification/risk_result.php'); ?>">
+      <i class="fas fa-fw fa-chart-line"></i>
+      <span><?= h(t('sidebar', 'menu_risk_assessment')); ?></span>
+    </a>
+  </li>
 
-  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/data_correction_message/index.php'); ?>">
-      <i class="fas fa-fw fa-comment-dots"></i>
-      <span><?= h(t('sidebar', 'menu_data_correction_message')); ?></span>
+  <li class="nav-item <?php echo is_active([
+      '/inspector/notification/index.php',
+      '/inspector/notification/add.php',
+      '/inspector/notification/edit.php',
+      '/inspector/notification/view.php',
+      '/inspector/notification'
+  ], false, true); ?>">
+    <a class="nav-link" href="<?php echo url_for('/inspector/notification/index.php'); ?>">
+      <i class="fas fa-fw fa-ship"></i>
+      <span><?= h(t('sidebar', 'menu_notifications')); ?></span>
+    </a>
+  </li>
+
+  <li class="nav-item <?php echo is_active(['/inspector/preliminary_weight']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/inspector/preliminary_weight/index.php'); ?>">
+      <i class="fas fa-fw fa-weight-hanging"></i>
+      <span><?= h(t('sidebar', 'menu_preliminary_weight')); ?></span>
+    </a>
+  </li>
+
+  <li class="nav-item <?php echo is_active(['/inspector/notification_port']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/inspector/notification_port/index.php'); ?>">
+      <i class="fas fa-fw fa-warehouse"></i>
+      <span><?= h(t('sidebar', 'menu_notification_ports')); ?></span>
     </a>
   </li>
 
   <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_reference')); ?>
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="vessel_management">
+    <i class="fas fa-fw fa-ship" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_vessel_management')); ?></span>
   </div>
 
-  <!-- Ports Reference -->
-  <li class="nav-item <?php echo is_active(['/port']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/port/index.php'); ?>">
-      <i class="fas fa-fw fa-anchor"></i>
-      <span><?= h(t('sidebar', 'menu_ports')); ?></span>
-    </a>
-  </li>
-
-  <!-- Vessel Master Reference -->
   <li class="nav-item <?php echo is_active(['/vessel/batches', '/vessel/batch_history.php', '/vessel/snapshot.php', '/vessel/warnings.php', '/vessel/errors.php']); ?>">
   <a class="nav-link" href="<?php echo url_for('/vessel/batches/index.php'); ?>">
   <i class="fas fa-fw fa-history"></i>
@@ -154,6 +126,32 @@
     <a class="nav-link" href="<?php echo url_for('/vessel/vessel_master.php'); ?>">
       <i class="fas fa-fw fa-ship"></i>
       <span><?= h(t('vessel', 'menu_vessel_master')); ?></span>
+    </a>
+  </li>
+
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="communication">
+    <i class="fas fa-fw fa-comment-dots" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_communication')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/data_correction_message']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/data_correction_message/index.php'); ?>">
+      <i class="fas fa-fw fa-comment-dots"></i>
+      <span><?= h(t('sidebar', 'menu_data_correction_message')); ?></span>
+    </a>
+  </li>
+
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="master_data">
+    <i class="fas fa-fw fa-database" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_master_data')); ?></span>
+  </div>
+
+  <li class="nav-item <?php echo is_active(['/port']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/port/index.php'); ?>">
+      <i class="fas fa-fw fa-anchor"></i>
+      <span><?= h(t('sidebar', 'menu_ports')); ?></span>
     </a>
   </li>
 

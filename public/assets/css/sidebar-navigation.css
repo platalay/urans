@@ -1,0 +1,32 @@
+#accordionSidebar .sidebar-section {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.35rem;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0.025em;
+    text-transform: none;
+}
+
+#accordionSidebar .sidebar-section span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#accordionSidebar .nav-link > i {
+    width: 1.25em;
+    text-align: center;
+}
+
+#accordionSidebar.toggled .sidebar-section {
+    display: none;
+}
+
+@media (max-width: 767.98px) {
+    #accordionSidebar .sidebar-section {
+        display: none;
+    }
+}

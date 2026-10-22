@@ -32,7 +32,6 @@
   <!-- Divider -->
   <hr class="sidebar-divider my-0">
 
-  <!-- Dashboard -->
   <li class="nav-item <?php echo is_active(['/executive/index.php']); ?>">
 
     <a class="nav-link"
@@ -46,6 +45,12 @@
 
   </li>
 
+  <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="analytics_risk">
+    <i class="fas fa-fw fa-chart-line" aria-hidden="true"></i>
+    <span><?= h(t('sidebar', 'section_analytics_risk')); ?></span>
+  </div>
+
   <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
 
     <a class="nav-link"
@@ -58,12 +63,6 @@
     </a>
 
   </li>
-
-  <hr class="sidebar-divider">
-
-  <div class="sidebar-heading">
-    <?php echo h(t('sidebar', 'section_risk_management')); ?>
-  </div>
 
   <li class="nav-item <?php echo is_active(['/compliance_records']); ?>">
     <a class="nav-link <?php echo is_menu_expanded(['/compliance_records']) ? '' : 'collapsed'; ?>"
@@ -87,8 +86,7 @@
     </div>
   </li>
 
-  
-  <!-- User Management --><!-- 
+<!--
   <li class="nav-item <?php echo is_active(['/executive/users']); ?>">
 
     <a class="nav-link"
@@ -102,7 +100,7 @@
 
   </li>-->
 
-  <!-- Countries --><!-- 
+<!--
   <li class="nav-item <?php echo is_active(['/executive/countries']); ?>">
 
     <a class="nav-link"
@@ -116,7 +114,7 @@
 
   </li>-->
 
-  <!-- Models --><!-- 
+<!--
   <li class="nav-item <?php echo is_active(['/executive/models']); ?>">
 
     <a class="nav-link"
@@ -130,8 +128,8 @@
 
   </li>
   -->
-  <!-- Divider -->
-  <hr class="sidebar-divider">
+
+  <hr class="sidebar-divider d-none d-md-block">
 
   <!-- Sidebar Toggler -->
   <div class="text-center d-none d-md-inline">
