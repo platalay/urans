@@ -21,6 +21,30 @@
     text-align: center;
 }
 
+#accordionSidebar .nav-link[data-target="#collapseComplianceRecords"] {
+    position: relative;
+    padding-right: 2rem;
+}
+
+#accordionSidebar .nav-link[data-target="#collapseComplianceRecords"]::after {
+    display: block;
+    position: absolute;
+    top: 50%;
+    right: 0.5rem;
+    float: none;
+    width: 1rem;
+    margin: 0;
+    transform: translateY(-50%);
+    text-align: center;
+    font-family: "Font Awesome 5 Free";
+    font-weight: 900;
+    content: "\f107";
+}
+
+#accordionSidebar .nav-link[data-target="#collapseComplianceRecords"].collapsed::after {
+    content: "\f105";
+}
+
 #accordionSidebar.toggled .sidebar-section {
     display: none;
 }

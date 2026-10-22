@@ -4,10 +4,6 @@
             "links": [
                 [
                     "#",
-                    "การเรียนรู้ของเครื่อง"
-                ],
-                [
-                    "#",
                     "ข้อมูล PPS"
                 ],
                 [
@@ -21,18 +17,6 @@
                 [
                     "/urans_test/admin/index.php",
                     "หน้าภาพรวม"
-                ],
-                [
-                    "/urans_test/admin/models/definitions.php",
-                    "จัดการนิยามฉลาก"
-                ],
-                [
-                    "/urans_test/admin/models/index.php",
-                    "จัดการแบบจำลอง"
-                ],
-                [
-                    "/urans_test/admin/models/train.php",
-                    "ฝึกแบบจำลอง"
                 ],
                 [
                     "/urans_test/admin/users/index.php",
@@ -91,10 +75,6 @@
                     "สถิติ"
                 ],
                 [
-                    "/urans_test/transhipment_controls/index.php",
-                    "ควบคุมการขนถ่ายสัตว์น้ำ"
-                ],
-                [
                     "/urans_test/vessel/batches/index.php",
                     "ประวัติการนำเข้า"
                 ],
@@ -107,13 +87,10 @@
                     "ข้อมูลเรือหลัก"
                 ]
             ],
-            "item_count": 12,
+            "item_count": 10,
             "routes": [
                 "/__idle__",
                 "/admin/index.php",
-                "/admin/models/definitions.php",
-                "/admin/models/index.php",
-                "/admin/models/train.php",
                 "/admin/users/index.php",
                 "/audit_logs/index.php",
                 "/compliance_record_types/index.php",
@@ -132,7 +109,6 @@
                 "/ref_person/index.php",
                 "/ref_port/index.php",
                 "/statistics/index.php",
-                "/transhipment_controls/index.php",
                 "/vessel/batches/index.php",
                 "/vessel/edit.php?id=35",
                 "/vessel/snapshot.php?batch_id=1",
@@ -140,7 +116,7 @@
                 "/vessel/vessel_master.php",
                 "/vessel/view.php?id=35"
             ],
-            "state_hash": "37b02720023b51ac542e7d5d4918b30df6e108ae98db925747b9dedeaed7536f"
+            "state_hash": "6157542fa5119af0aff9d68cdc37ac88e4c7328b35ef12490b0e4381955b866b"
         },
         "superuser": {
             "links": [
@@ -571,10 +547,6 @@
                 ],
                 [
                     "#",
-                    "Machine Learning"
-                ],
-                [
-                    "#",
                     "PPS Data"
                 ],
                 [
@@ -584,18 +556,6 @@
                 [
                     "/urans_test/admin/index.php",
                     "Dashboard"
-                ],
-                [
-                    "/urans_test/admin/models/definitions.php",
-                    "Definition Management"
-                ],
-                [
-                    "/urans_test/admin/models/index.php",
-                    "Model Management"
-                ],
-                [
-                    "/urans_test/admin/models/train.php",
-                    "Train Model"
                 ],
                 [
                     "/urans_test/admin/users/index.php",
@@ -654,10 +614,6 @@
                     "Statistics"
                 ],
                 [
-                    "/urans_test/transhipment_controls/index.php",
-                    "Transhipment Controls"
-                ],
-                [
                     "/urans_test/vessel/batches/index.php",
                     "Batch History"
                 ],
@@ -670,13 +626,10 @@
                     "Vessel Master"
                 ]
             ],
-            "item_count": 12,
+            "item_count": 10,
             "routes": [
                 "/__idle__",
                 "/admin/index.php",
-                "/admin/models/definitions.php",
-                "/admin/models/index.php",
-                "/admin/models/train.php",
                 "/admin/users/index.php",
                 "/audit_logs/index.php",
                 "/compliance_record_types/index.php",
@@ -695,7 +648,6 @@
                 "/ref_person/index.php",
                 "/ref_port/index.php",
                 "/statistics/index.php",
-                "/transhipment_controls/index.php",
                 "/vessel/batches/index.php",
                 "/vessel/edit.php?id=35",
                 "/vessel/snapshot.php?batch_id=1",
@@ -703,7 +655,7 @@
                 "/vessel/vessel_master.php",
                 "/vessel/view.php?id=35"
             ],
-            "state_hash": "ee3face4f964d7e927815f27c05171e51b0c6d778dc487f30974d5c0d591c811"
+            "state_hash": "733279b02e2e70bb16dbc75c9476b38ca7617f848d8fe13c9d3a226af9671833"
         },
         "superuser": {
             "links": [

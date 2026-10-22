@@ -58,36 +58,6 @@
     </a>
   </li>
 
-  <li class="nav-item <?php echo is_active(['/admin/models']); ?>">
-    <a class="nav-link <?php echo is_menu_expanded(['/admin/models']) ? '' : 'collapsed'; ?>"
-       href="#"
-       data-toggle="collapse"
-       data-target="#collapseMachineLearning"
-       aria-expanded="<?php echo is_menu_expanded(['/admin/models']) ? 'true' : 'false'; ?>"
-       aria-controls="collapseMachineLearning">
-      <i class="fas fa-fw fa-brain"></i>
-      <span><?php echo t('sidebar', 'menu_machine_learning'); ?></span>
-    </a>
-    <div id="collapseMachineLearning"
-         class="collapse <?php echo is_active(['/admin/models'], true); ?>">
-      <div class="bg-white py-2 collapse-inner rounded">
-        <h6 class="collapse-header"><?php echo h(t('sidebar', 'menu_machine_learning')); ?></h6>
-        <a class="collapse-item <?php echo is_active(['/admin/models/index.php']); ?>"
-           href="<?php echo url_for('/admin/models/index.php'); ?>">
-          <?php echo h(t('sidebar', 'menu_models')); ?>
-        </a>
-        <a class="collapse-item <?php echo is_active(['/admin/models/train.php']); ?>"
-           href="<?php echo url_for('/admin/models/train.php'); ?>">
-          <?php echo h(t('sidebar', 'menu_ml_train')); ?>
-        </a>
-          <a class="collapse-item <?php echo is_active(['/admin/models/definitions.php']); ?>"
-             href="<?php echo url_for('/admin/models/definitions.php'); ?>">
-            <?php echo h(t('sidebar', 'menu_ml_definitions')); ?>
-          </a>
-      </div>
-    </div>
-  </li>
-
   <li class="nav-item <?php echo is_active(['/compliance_records', '/compliance_record_types']); ?>">
 
     <a class="nav-link <?php echo is_menu_expanded(['/compliance_records', '/compliance_record_types']) ? '' : 'collapsed'; ?>"
@@ -122,13 +92,6 @@
       </div>
     </div>
 
-  </li>
-
-  <li class="nav-item <?php echo is_active(['/transhipment_controls']); ?>">
-    <a class="nav-link" href="<?php echo url_for('/transhipment_controls/index.php'); ?>">
-      <i class="fas fa-fw fa-exchange-alt"></i>
-      <span><?php echo t('sidebar', 'menu_transhipment_controls'); ?></span>
-    </a>
   </li>
 
   <hr class="sidebar-divider">

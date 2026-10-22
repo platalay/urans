@@ -135,6 +135,12 @@ foreach (['th', 'en'] as $language) {
             'state_hash' => hash('sha256', json_encode($states, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)),
         ];
         if (!$capture) {
+            if ($role === 'admin') {
+                if ($xpath->query('//*[@id="collapseMachineLearning"] | //*[@id="accordionSidebar"]//a[contains(@href, "/admin/models") or contains(@href, "/transhipment_controls")]')->length !== 0
+                    || $actual[$language][$role]['item_count'] !== 10 || count($links) !== 21) {
+                    throw new RuntimeException('Admin must hide Machine Learning and Transhipment Control only.');
+                }
+            }
             if ($role === 'liaison') {
                 $masterLinks = $xpath->query('//*[@id="accordionSidebar"]//a[@href="' . WWW_ROOT . '/vessel/vessel_master.php"]');
                 $registryLinks = $xpath->query('//*[@id="collapseVesselRegistry"]//a[@href="' . WWW_ROOT . '/vessel/vessel_master.php"]');
