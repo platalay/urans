@@ -60,6 +60,9 @@ function audit_datetime_parts($value) {
 }
 
 $page_title = t('audit', 'title');
+$extra_css = [
+  url_for('/assets/css/audit-logs.css')
+];
 
 $filters = [
   'q' => $_GET['q'] ?? '',
@@ -167,7 +170,7 @@ $modules = Auditlog::distinct_modules();
       </form>
 
       <div class="table-responsive">
-        <table class="table table-bordered table-sm table-hover" id="auditLogsTable" width="100%" cellspacing="0">
+        <table class="table table-bordered table-sm table-hover" id="auditLogsTable" data-actions-column="8" width="100%" cellspacing="0">
           <thead>
             <tr>
               <th style="width: 120px;"><?= h(t('audit', 'date_time')); ?></th>
@@ -229,10 +232,10 @@ $modules = Auditlog::distinct_modules();
                 <td style="max-width: 420px;" class="text-truncate" title="<?= h($log['description'] ?? ''); ?>"><?= h($log['description'] ?? ''); ?></td>
                 <td class="text-center"><?= h($log['ip_address'] ?? ''); ?></td>
                 <td class="text-center">
-                  <button type="button" class="btn btn-sm btn-outline-info detail-btn p-1 px-2"
+                  <button type="button" class="audit-logs-view detail-btn"
                           data-log="<?= h($detail_payload); ?>"
                           title="<?= h(t('audit', 'view_details')); ?>" aria-label="<?= h(t('audit', 'view_details')); ?>">
-                    <i class="fas fa-eye"></i>
+                    <i class="fas fa-eye" aria-hidden="true"></i>
                   </button>
                 </td>
               </tr>

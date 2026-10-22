@@ -1,0 +1,57 @@
+#usersTable .user-management-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+#usersTable .user-management-action {
+    display: inline-flex;
+    flex: 0 0 28px;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 16px;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+#usersTable .user-management-action:hover {
+    background: transparent;
+    opacity: 0.75;
+}
+
+#usersTable .user-management-action:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+#usersTable .user-management-action-edit {
+    color: #f6c23e;
+}
+
+#usersTable .user-management-action-reset {
+    color: #17a2b8;
+}
+
+#usersTable .user-management-action-deactivate {
+    color: #dc3545;
+}
+
+#usersTable .user-management-action-reactivate {
+    color: #28a745;
+}
+
+#usersTable .user-management-action i,
+#usersTable .user-management-action svg {
+    width: 16px;
+    height: 16px;
+}

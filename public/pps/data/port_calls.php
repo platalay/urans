@@ -11,7 +11,8 @@ $show_top_search = false;
 $show_notifications = true;
 
 $extra_css = [
-    url_for('/assets/datatables/dataTables.bootstrap4.min.css')
+    url_for('/assets/datatables/dataTables.bootstrap4.min.css'),
+    url_for('/assets/css/pps-data-tables.css')
 ];
 
 $extra_js = [
@@ -165,7 +166,7 @@ $table_language_js = json_encode(
 
         <div class="card-body">
             <div class="table-responsive">
-                <table data-actions-column="17" class="table table-bordered table-hover table-sm w-100" id="port-calls-table" cellspacing="0">
+                <table data-internal-id-column="0" data-actions-column="17" class="table table-bordered table-hover table-sm w-100" id="port-calls-table" cellspacing="0">
                     <thead>
                         <tr>
                             <th><?= h(t('pps', 'sequence')); ?></th>
@@ -210,6 +211,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const table = UransDataTables.create('#port-calls-table', {
         processing: true,
         serverSide: true,
+        autoWidth: false,
         searchDelay: 400,
         ajax: {
             url: "<?php echo url_for('/pps/data/port_calls_data.php'); ?>",
@@ -248,12 +250,28 @@ document.addEventListener('DOMContentLoaded', function () {
         ],
         columnDefs: [
             {
-                targets: [2, 8, 9],
+                targets: '_all',
                 className: 'text-nowrap'
             },
             {
-                targets: [0, 14, 15, 16, 17],
+                targets: [0, 14, 15, 16],
                 className: 'text-right'
+            },
+            {
+                targets: [1, 10, 11],
+                className: 'pps-data-date'
+            },
+            {
+                targets: [2, 7, 8, 9],
+                className: 'pps-data-description'
+            },
+            {
+                targets: [3, 5, 6],
+                className: 'pps-data-identifier'
+            },
+            {
+                targets: [17],
+                className: 'pps-data-actions'
             }
         ],
         language: tableLanguage

@@ -63,15 +63,6 @@ include(SHARED_PATH . '/topbar.php');
                 <?php echo h(t('port', 'reference_title')); ?>
             </h6>
 
-            <?php if ($can_manage) { ?>
-                <div>
-                    <a href="<?php echo url_for('/port/add.php'); ?>"
-                       class="btn btn-sm btn-primary shadow-sm">
-                        <i class="fas fa-plus fa-sm text-white-50"></i>
-                        <?php echo h(t('port', 'add_new')); ?>
-                    </a>
-                </div>
-            <?php } ?>
         </div>
 
         <div class="card-body">
@@ -148,12 +139,6 @@ include(SHARED_PATH . '/topbar.php');
                                             </a>
 
                                             <?php if ($can_manage) { ?>
-                                                <a href="<?php echo url_for('/port/edit.php?id=' . urlencode((string) $port['id'])); ?>"
-                                                   class="btn btn-outline-warning"
-                                                   title="<?php echo h(t('common', 'edit')); ?>">
-                                                    <i class="fas fa-edit"></i>
-                                                </a>
-
                                                 <form method="post" action="<?php echo url_for('/port/delete.php'); ?>" class="d-inline">
                                                     <?php echo csrf_field(); ?>
                                                     <input type="hidden" name="id" value="<?php echo h($port['id']); ?>">

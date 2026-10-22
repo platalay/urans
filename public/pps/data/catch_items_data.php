@@ -316,11 +316,11 @@ try {
             'value_amount' => pps_render_number($row['value_amount'] ?? null),
             'import_batch_id' => pps_render_number($row['import_batch_id'] ?? null),
             'port_call_id' => $port_call_id,
-            'actions' => '<a class="btn btn-sm btn-outline-primary" href="'
-                . url_for('/pps/data/port_call_view.php?id=' . $port_call_id)
-                . '"><i class="fas fa-eye mr-1"></i>'
-                . h(t('pps', 'view_port_call'))
-                . '</a>'
+            'actions' => '<a class="pps-data-view" href="'
+                . h(url_for('/pps/data/port_call_view.php?id=' . $port_call_id))
+                . '" title="' . h(t('pps', 'view_port_call'))
+                . '" aria-label="' . h(t('pps', 'view_port_call'))
+                . '"><i class="fas fa-eye" aria-hidden="true"></i></a>'
         ];
 
         $sequence++;

@@ -11,7 +11,8 @@ $show_top_search = false;
 $show_notifications = true;
 
 $extra_css = [
-    url_for('/assets/datatables/dataTables.bootstrap4.min.css')
+    url_for('/assets/datatables/dataTables.bootstrap4.min.css'),
+    url_for('/assets/css/pps-data-tables.css')
 ];
 
 $extra_js = [
@@ -115,7 +116,7 @@ $table_language_js = json_encode(
 
         <div class="card-body">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover table-sm w-100" id="catch-items-table" cellspacing="0">
+                <table data-internal-id-column="0" data-actions-column="12" class="table table-bordered table-hover table-sm w-100" id="catch-items-table" cellspacing="0">
                     <thead>
                         <tr>
                             <th><?= h(t('pps', 'sequence')); ?></th>
@@ -155,6 +156,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const table = UransDataTables.create('#catch-items-table', {
         processing: true,
         serverSide: true,
+        autoWidth: false,
         searchDelay: 400,
         ajax: {
             url: "<?php echo url_for('/pps/data/catch_items_data.php'); ?>",
@@ -182,7 +184,7 @@ document.addEventListener('DOMContentLoaded', function () {
             { data: 'species_name' },
             { data: 'quantity_kg' },
             { data: 'value_amount' },
-            { data: 'import_batch_id' },
+            { data: 'import_batch_id', visible: false },
             { data: 'actions', orderable: false, searchable: false }
         ],
         columnDefs: [
@@ -191,8 +193,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 className: 'text-right'
             },
             {
-                targets: [2, 7],
+                targets: '_all',
                 className: 'text-nowrap'
+            },
+            {
+                targets: [1],
+                className: 'pps-data-date'
+            },
+            {
+                targets: [2, 7, 8],
+                className: 'pps-data-description'
+            },
+            {
+                targets: [3, 4, 5],
+                className: 'pps-data-identifier'
+            },
+            {
+                targets: [12],
+                className: 'pps-data-actions'
             }
         ],
         language: tableLanguage

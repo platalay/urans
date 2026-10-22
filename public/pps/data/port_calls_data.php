@@ -368,11 +368,11 @@ try {
             'item_count' => pps_render_number($row['item_count'] ?? 0, 0),
             'total_quantity_kg' => pps_render_quantity($row['total_quantity_kg'] ?? 0),
             'total_value_amount' => pps_render_number($row['total_value_amount'] ?? 0, 0),
-            'actions' => '<a class="btn btn-sm btn-outline-primary" href="'
-                . url_for('/pps/data/port_call_view.php?id=' . $id)
-                . '"><i class="fas fa-eye mr-1"></i>'
-                . h(t('common', 'view'))
-                . '</a>'
+            'actions' => '<a class="pps-data-view" href="'
+                . h(url_for('/pps/data/port_call_view.php?id=' . $id))
+                . '" title="' . h(t('common', 'view'))
+                . '" aria-label="' . h(t('common', 'view'))
+                . '"><i class="fas fa-eye" aria-hidden="true"></i></a>'
         ];
 
         $sequence++;

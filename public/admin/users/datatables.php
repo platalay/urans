@@ -79,26 +79,30 @@ function users_actions(array $row): string
 
     $toggle_action = $is_active ? 'deactivate' : 'reactivate';
     $toggle_label = $is_active ? t('users', 'deactivate') : t('users', 'reactivate');
-    $toggle_button_class = $is_active ? 'btn-danger' : 'btn-success';
-    $toggle_icon = $is_active ? 'fa-user-slash' : 'fa-user-check';
+    $toggle_icon = $is_active
+        ? '<i class="fas fa-ban" aria-hidden="true"></i>'
+        : '<svg class="rotate-ccw" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/></svg>';
 
     return '
-        <div class="text-nowrap">
-            <a class="btn btn-sm btn-warning" href="' . h($edit_url) . '">
-                <i class="fas fa-edit"></i>
+        <div class="user-management-actions" role="group" aria-label="' . h(t('common', 'actions')) . '">
+            <a class="user-management-action user-management-action-edit" href="' . h($edit_url) . '"
+               title="' . h(t('common', 'edit')) . '" aria-label="' . h(t('common', 'edit')) . '">
+                <i class="fas fa-edit" aria-hidden="true"></i>
             </a>
 
-            <a class="btn btn-sm btn-info" href="' . h($reset_url) . '">
-                <i class="fas fa-key"></i>
+            <a class="user-management-action user-management-action-reset" href="' . h($reset_url) . '"
+               title="' . h(t('users', 'reset_password')) . '" aria-label="' . h(t('users', 'reset_password')) . '">
+                <i class="fas fa-key" aria-hidden="true"></i>
             </a>
 
             <button type="button"
-                    class="btn btn-sm ' . $toggle_button_class . ' js-toggle-user-status"
+                    class="user-management-action user-management-action-' . $toggle_action . ' js-toggle-user-status"
                     data-id="' . h((string) $id) . '"
                     data-username="' . h($username) . '"
                     data-action="' . h($toggle_action) . '"
+                    aria-label="' . h($toggle_label) . '"
                     title="' . h($toggle_label) . '">
-                <i class="fas ' . $toggle_icon . '"></i>
+                ' . $toggle_icon . '
             </button>
         </div>
     ';

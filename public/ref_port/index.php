@@ -57,10 +57,6 @@ include(SHARED_PATH . '/topbar.php');
             <h1 class="h3 mb-1 text-gray-800"><?php echo h(t('ref_port', 'page_title')); ?></h1>
             <p class="mb-0 text-muted"><?php echo h(t('ref_port', 'page_subtitle')); ?></p>
         </div>
-        <button type="button" class="btn btn-primary btn-sm shadow-sm" id="btnOpenCreatePortModal">
-            <i class="fas fa-plus fa-sm text-white-50"></i>
-            <?php echo h(t('ref_port', 'add_port')); ?>
-        </button>
     </div>
 
     <nav aria-label="breadcrumb" class="mb-3">

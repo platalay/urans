@@ -11,6 +11,9 @@ $can_manage_mapping = in_array((string) ($session->role ?? ''), ['superuser', 'a
 $page_title = t('pps', 'vessel_mapping_title');
 $show_top_search = false;
 $show_notifications = true;
+$extra_css = [
+    url_for('/assets/css/pps-vessel-mapping.css')
+];
 
 global $database;
 
@@ -253,7 +256,7 @@ $status_filter = strtoupper(trim((string) ($_GET['status'] ?? 'ALL')));
 $match_method_filter = strtoupper(trim((string) ($_GET['match_method'] ?? 'ALL')));
 $page = filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT);
 $page = $page !== false && $page !== null && $page > 0 ? $page : 1;
-$page_size = 25;
+$page_size = 10;
 $offset = ($page - 1) * $page_size;
 
 $allowed_status_filters = ['ALL', 'VERIFIED', 'MAPPED', 'UNMATCHED', 'AMBIGUOUS'];
@@ -521,10 +524,10 @@ include(SHARED_PATH . '/topbar.php');
             <?php } ?>
 
             <div class="table-responsive">
-                <table class="table table-bordered table-hover mb-0">
+                <table class="table table-bordered table-hover mb-0" id="pps-vessel-mapping-table">
                     <thead>
                         <tr>
-                            <th><?= h(t('pps', 'sequence')); ?></th>
+                            <th><?= h(t('common', 'actions')); ?></th>
                             <th><?= h(t('pps', 'source_vessel_name')); ?></th>
                             <th><?= h(t('pps', 'source_registration_no')); ?></th>
                             <th><?= h(t('pps', 'master_vessel_name')); ?></th>
@@ -536,17 +539,16 @@ include(SHARED_PATH . '/topbar.php');
                             <th><?= h(t('pps', 'verified_by')); ?></th>
                             <th><?= h(t('pps', 'verified_at')); ?></th>
                             <th><?= h(t('pps', 'updated_at')); ?></th>
-                            <th><?= h(t('common', 'actions')); ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($rows)) { ?>
                             <tr>
-                                <td colspan="13" class="text-center text-muted"><?= h(t('pps', 'no_mapping_records')); ?></td>
+                                <td colspan="12" class="text-center text-muted"><?= h(t('pps', 'no_mapping_records')); ?></td>
                             </tr>
                         <?php } ?>
 
-                        <?php foreach ($rows as $index => $row) { ?>
+                        <?php foreach ($rows as $row) { ?>
                             <?php
                             $status_label = t('pps', 'status_unmatched');
                             $status_class = 'badge-secondary';
@@ -576,7 +578,14 @@ include(SHARED_PATH . '/topbar.php');
                             }
                             ?>
                             <tr>
-                                <td class="text-right"><?= number_format($offset + $index + 1); ?></td>
+                                <td class="pps-mapping-actions">
+                                    <a href="<?= url_for('/pps_vessel_mapping/edit.php?mapping_id=' . (int) $row['mapping_id']); ?>"
+                                       class="pps-mapping-action pps-mapping-action-<?= $can_manage_mapping ? 'edit' : 'view'; ?>"
+                                       title="<?= h(t('common', $can_manage_mapping ? 'edit' : 'view')); ?>"
+                                       aria-label="<?= h(t('common', $can_manage_mapping ? 'edit' : 'view')); ?>">
+                                        <i class="fas <?= $can_manage_mapping ? 'fa-edit' : 'fa-eye'; ?>" aria-hidden="true"></i>
+                                    </a>
+                                </td>
                                 <td><?= h($row['source_vessel_name'] ?? '-'); ?></td>
                                 <td><?= h($row['source_registration_no'] ?? '-'); ?></td>
                                 <td><?= h($row['master_vessel_name'] ?? '-'); ?></td>
@@ -588,14 +597,6 @@ include(SHARED_PATH . '/topbar.php');
                                 <td><?= h($row['verified_by_name'] ?? '-'); ?></td>
                                 <td><?= h($row['verified_at'] ?? '-'); ?></td>
                                 <td><?= h($row['updated_at'] ?? '-'); ?></td>
-                                <td class="text-center text-nowrap">
-                                    <a
-                                        href="<?= url_for('/pps_vessel_mapping/edit.php?mapping_id=' . (int) $row['mapping_id']); ?>"
-                                        class="btn btn-sm btn-outline-primary"
-                                    >
-                                        <?= h(t('common', $can_manage_mapping ? 'edit' : 'view')); ?>
-                                    </a>
-                                </td>
                             </tr>
                         <?php } ?>
                     </tbody>

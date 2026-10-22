@@ -8,7 +8,8 @@ $page_title = t('users', 'page_title_admin');
 $show_top_search = false;
 $show_notifications = true;
 $extra_css = [
-    url_for('/assets/datatables/dataTables.bootstrap4.min.css')
+    url_for('/assets/datatables/dataTables.bootstrap4.min.css'),
+    url_for('/assets/css/user-management.css')
 ];
 $extra_js = [
     url_for('/assets/datatables/jquery.dataTables.min.js'),

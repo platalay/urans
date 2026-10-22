@@ -96,13 +96,6 @@ function ref_port_actions(array $row): string
             </a>
 
             <a href="#"
-               class="js-open-edit-port-modal text-warning mr-2"
-               data-id="' . h((string) $id) . '"
-               title="' . h(t('ref_port', 'edit_port')) . '">
-                <i class="fas fa-edit fa-fw"></i>
-            </a>
-
-            <a href="#"
                class="js-toggle-port-status ' . $toggle_class . '"
                data-id="' . h((string) $id) . '"
                data-action="' . h($toggle_action) . '"

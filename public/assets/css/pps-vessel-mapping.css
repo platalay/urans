@@ -1,0 +1,58 @@
+#pps-vessel-mapping-table th,
+#pps-vessel-mapping-table td {
+    min-width: 120px;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+#pps-vessel-mapping-table th:nth-child(2),
+#pps-vessel-mapping-table td:nth-child(2),
+#pps-vessel-mapping-table th:nth-child(4),
+#pps-vessel-mapping-table td:nth-child(4) {
+    min-width: 200px;
+}
+
+#pps-vessel-mapping-table th:nth-child(11),
+#pps-vessel-mapping-table td:nth-child(11),
+#pps-vessel-mapping-table th:nth-child(12),
+#pps-vessel-mapping-table td:nth-child(12) {
+    min-width: 150px;
+}
+
+#pps-vessel-mapping-table th:first-child,
+#pps-vessel-mapping-table .pps-mapping-actions {
+    min-width: 60px;
+    text-align: center;
+}
+
+#pps-vessel-mapping-table .pps-mapping-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 16px;
+    line-height: 1;
+    text-decoration: none;
+}
+
+#pps-vessel-mapping-table .pps-mapping-action-edit {
+    color: #f6c23e;
+}
+
+#pps-vessel-mapping-table .pps-mapping-action-view {
+    color: #17a2b8;
+}
+
+#pps-vessel-mapping-table .pps-mapping-action:hover {
+    opacity: 0.75;
+}
+
+#pps-vessel-mapping-table .pps-mapping-action:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
