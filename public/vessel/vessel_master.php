@@ -7,8 +7,8 @@ require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring']);
 
 $current_role = (string) ($session->role ?? '');
 $can_manage = $current_role === 'liaison';
-$can_edit = in_array($current_role, ['superuser', 'liaison'], true);
-$can_add = $current_role === 'superuser';
+$can_edit = $current_role === 'liaison';
+$can_add = $current_role === 'liaison';
 
 $page_title = t('vessel', 'menu_vessel_master');
 $show_top_search = false;

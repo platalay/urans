@@ -53,7 +53,7 @@ function run_vessel_manual_status_validation(PDO $database, callable $request, s
         return ['action' => $action, 'scope' => $scope, 'id' => (string) $id, 'confirmed' => '1'];
     };
     $single = $vessels[0];
-    foreach (['admin', 'superuser'] as $role) {
+    foreach (['admin', 'superuser', 'inspector', 'neighboring', 'executive', 'international'] as $role) {
         foreach (['deactivate', 'reactivate'] as $action) {
             foreach (['single', 'all'] as $scope) {
                 $before = $state();
@@ -104,7 +104,7 @@ function run_vessel_manual_status_validation(PDO $database, callable $request, s
         $assert(strpos($response['headers'], '302') !== false && $before === $state(), 'Admin direct write allowed: ' . $endpoint);
     }
     $assert(strpos($request('/vessel/edit.php?id=' . $single, 'liaison')['headers'], '200 OK') !== false, 'Liaison edit permission lost.');
-    $assert(strpos($request('/vessel/edit.php?id=' . $single, 'superuser')['headers'], '200 OK') !== false, 'Superuser edit permission lost.');
+    $assert(strpos($request('/vessel/edit.php?id=' . $single, 'superuser')['headers'], '302') !== false, 'Superuser edit must be denied.');
     echo "PASS: Liaison/Admin TH/EN UI, header bulk controls, ban/rotate-ccw, confirmation, backend roles/method/CSRF/input validation and Admin view-only\n";
 
     $before = $auditCount();

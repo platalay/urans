@@ -5,7 +5,7 @@ require_once ROOT_PATH . '/private/initialize.php';
 require_once PRIVATE_PATH . '/classes/VesselAttachmentService.php';
 
 require_login();
-require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring', 'executive', 'international']);
+require_roles(['superuser', 'admin', 'inspector', 'liaison', 'neighboring']);
 
 $page_title = t('vessel', 'menu_vessel_master');
 $show_top_search = false;

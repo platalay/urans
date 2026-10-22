@@ -12,7 +12,9 @@ mkdir($sandbox . '/private/classes', 0777, true);
 mkdir($sandbox . '/public/vessel', 0777, true);
 mkdir($sandbox . '/documents',0777,true);
 mkdir($sandbox . '/documents/attachments/vessels',0777,true);
-foreach (['vessel_master.php', 'view.php', 'edit.php'] as $file) { copy($root . '/public/vessel/' . $file, $sandbox . '/public/vessel/' . $file); }
+foreach (['vessel_master.php', 'view.php', 'edit.php', 'add.php', 'delete.php', 'manual_status.php', 'download_excel.php'] as $file) { copy($root . '/public/vessel/' . $file, $sandbox . '/public/vessel/' . $file); }
+mkdir($sandbox . '/documents/templates', 0777, true);
+copy($root . '/storage/templates/vessel_import_template.xlsx', $sandbox . '/documents/templates/vessel_import_template.xlsx');
 $bootstrap = <<<'PHP'
 <?php
 define('PRIVATE_PATH', SOURCE_ROOT . '/private');
@@ -95,6 +97,7 @@ class Database { public static function connect() { global $database; return $da
 register_shutdown_function(function () use ($database) { echo '<meta name="test-vessel-query-count" content="' . count($database->vesselQueries) . '">'; });
 PHP;
 file_put_contents($sandbox . '/private/initialize.php', "<?php define('SOURCE_ROOT', " . var_export($root, true) . "); ?>\n" . $bootstrap);
+file_put_contents($sandbox . '/public/vessel/permission_menu.php', '<?php require dirname(__DIR__, 2) . "/private/initialize.php"; include SHARED_PATH . "/sidebar.php";');
 $router = <<<'PHP'
 <?php
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -130,12 +133,18 @@ try {
     do { $ready = @stream_socket_client('tcp://'.$address, $errno, $error, 0.2); } while ($ready === false && microtime(true)<$deadline);
     vessel_ui_assert(is_resource($ready), 'UI sandbox server did not start.');
     fclose($ready);
+    if (in_array('--permissions-only', $argv, true)) {
+        require $root . '/tests/vessel_master_permissions_validation.php';
+        run_vessel_master_permissions_validation($address, $root);
+        return;
+    }
     foreach (['th','en'] as $language) {
         foreach (['liaison','admin','superuser','inspector','neighboring','international','executive','guest'] as $role) {
             foreach (['vessel_master.php','view.php','edit.php'] as $page) {
                 $context = stream_context_create(['http'=>['ignore_errors'=>true,'follow_location'=>0,'timeout'=>10]]);
                 $body = file_get_contents('http://'.$address.'/vessel/'.$page.'?id=35&test_role='.$role.'&test_lang='.$language, false, $context);
-                $allowed = $role !== 'guest' && ($page === 'view.php' || ($page === 'edit.php' ? in_array($role,['superuser','liaison'],true) : !in_array($role,['international','executive'],true)));
+                $allowed = $role !== 'guest' && !in_array($role, ['international','executive'], true)
+                    && ($page !== 'edit.php' || $role === 'liaison');
                 if (!$allowed) {
                     vessel_ui_assert(strpos($http_response_header[0], '302') !== false, 'Role denial changed: '.$role.' '.$page);
                     continue;
@@ -160,7 +169,7 @@ try {
                     foreach ($xpath->query('//table[@id="vesselMasterTable"]/tbody/tr') as $row) {
                         vessel_ui_assert($xpath->query('./td',$row)->length === 12, 'List data column mismatch.');
                     }
-                    $canEdit = in_array($role,['superuser','liaison'],true);
+                    $canEdit = $role === 'liaison';
                     $canManage = $role === 'liaison';
                     vessel_ui_assert(($xpath->query('//a[contains(@href,"/vessel/edit.php?id=")]')->length>0) === $canEdit, 'Edit button permissions changed.');
                     vessel_ui_assert(($xpath->query('//form[contains(@action,"/vessel/manual_status.php")]')->length>0) === $canManage, 'Manual status button permissions changed.');
@@ -209,7 +218,7 @@ try {
             $document=new DOMDocument();
             @$document->loadHTML('<?xml encoding="UTF-8">'.$body);
             $xpath=new DOMXPath($document);
-            $canRead=in_array($role,['admin','superuser','inspector','liaison','executive'],true);
+            $canRead=in_array($role,['admin','superuser','inspector','liaison'],true);
             vessel_ui_assert(($xpath->query('//*[@id="vessel-documents"]')->length===1)===$canRead,'Attachment section role mismatch.');
             if ($canRead) {
                 vessel_ui_assert($xpath->query('//*[@data-attachment-id]')->length===2 && $xpath->query('//*[@data-document-license="3"]//*[@data-attachment-id="2"]')->length===1,'Attachment/Inactive license group missing.');
@@ -227,6 +236,10 @@ try {
             foreach (['th','en'] as $language) {
                 $context=stream_context_create(['http'=>['ignore_errors'=>true,'follow_location'=>0,'timeout'=>15]]);
                 $body=file_get_contents('http://'.$address.'/vessel/view.php?id=35&test_role='.$role.'&test_lang='.$language.'&test_documents=1&test_license_count='.$licenseCount,false,$context);
+                if ($role === 'executive') {
+                    vessel_ui_assert(strpos($http_response_header[0], '302') !== false, 'Executive must not access Vessel detail.');
+                    continue;
+                }
                 vessel_ui_assert(strpos($http_response_header[0],'200')!==false,'License-count View scenario failed: '.$licenseCount.' '.$role.' '.$language);
                 $document=new DOMDocument();
                 @$document->loadHTML('<?xml encoding="UTF-8">'.$body);

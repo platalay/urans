@@ -554,13 +554,13 @@ PHP;
     $response = $request('/vessel/upload_registry.php', 'liaison', ['action' => 'merge_master', 'batch_id' => 1]);
     vessel_db_assert(strpos($response['headers'], '410 Gone') !== false && $fingerprint() === $before, 'Legacy request mutated isolated database.');
     echo "PASS: legacy actual-DB no-mutation fingerprint\n";
-    foreach (['admin','guest','inspector','neighboring','executive','international'] as $role) {
+    foreach (['superuser','admin','guest','inspector','neighboring','executive','international'] as $role) {
         $response = $request('/vessel/edit.php?id=1', $role, ['owner_name' => 'Unauthorized']);
         vessel_db_assert(strpos($response['headers'], '302 Found') !== false && $fingerprint() === $before, 'Unauthorized edit accepted.');
     }
     foreach (['add.php','delete.php'] as $route) {
         $response = $request('/vessel/' . $route, 'liaison', ['id' => 1]);
-        vessel_db_assert(strpos($response['headers'], $route === 'delete.php' ? '410 Gone' : 'Location: /index.php') !== false && $fingerprint() === $before, 'Liaison gained Add/Delete.');
+        vessel_db_assert(strpos($response['headers'], $route === 'delete.php' ? '410 Gone' : 'Location: /vessel/import.php') !== false && $fingerprint() === $before, 'Liaison Add must retain import-only creation; Delete must remain unavailable.');
     }
     $response = $request('/vessel/edit.php?id=1', 'liaison', ['owner_name' => 'No CSRF'], null, false);
     vessel_db_assert($fingerprint() === $before && strpos($response['headers'], '200 OK') !== false, 'CSRF rejection failed.');
@@ -598,12 +598,12 @@ PHP;
     $request('/vessel/edit.php?id=1', 'liaison', ['owner_name'=>'Must roll back']);
     vessel_db_assert($fingerprint() === $before, 'Audit failure did not roll back manual update.');
     $test->exec('DROP TRIGGER test_audit_failure');
-    foreach (['superuser'] as $role) {
+    foreach (['liaison'] as $role) {
         $response = $request('/vessel/edit.php?id=1', $role, ['owner_name' => 'Synthetic ' . $role, 'license_no' => 'FORGED-MASTER-LICENSE']);
-        vessel_db_assert(strpos($response['headers'], '302 Found') !== false && $master()['owner_name'] === 'Synthetic ' . $role && $master()['license_no'] === 'SYN-LIC' && $count('system_notifications') === 0, 'Superuser edit or master-license protection regression.');
+        vessel_db_assert(strpos($response['headers'], '302 Found') !== false && $master()['owner_name'] === 'Synthetic ' . $role && $master()['license_no'] === 'SYN-LIC' && $count('system_notifications') === 0, 'Liaison edit or master-license protection regression.');
     }
     $before = $fingerprint();
-    foreach (['superuser','liaison'] as $role) {
+    foreach (['liaison'] as $role) {
         $response = $request('/vessel/edit.php?id=1', $role);
         $document = new DOMDocument();
         @$document->loadHTML('<?xml encoding="UTF-8">' . $response['body']);
