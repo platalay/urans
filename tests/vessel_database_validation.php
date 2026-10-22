@@ -281,6 +281,11 @@ PHP;
         $body = file_get_contents('http://' . $address . $path, false, $context);
         return ['headers' => implode("\n", $http_response_header), 'body' => $body];
     };
+    if (in_array('--edit-only', $argv ?? [], true)) {
+        require_once $root . '/tests/vessel_edit_validation.php';
+        run_vessel_edit_validation($test, $request);
+        return;
+    }
     if (in_array('--vessel-attachments-only', $argv ?? [], true)) {
         $attachmentStorage = $sandbox . '/documents/attachments/vessels';
         mkdir($attachmentStorage, 0777, true);
@@ -595,11 +600,15 @@ PHP;
         vessel_db_assert($xpath->query('//input[@name="' . $field . '"][@readonly]')->length === 1, 'Protected input is editable: ' . $field);
     }
     vessel_db_assert($xpath->query('//*[@id="vessel_licenses_display"][@role="textbox"][@aria-readonly="true"]')->length === 1 && $xpath->query('//form//*[@name="license_no"]')->length === 0, 'Displayed licenses must be readonly and excluded from form submission.');
-    vessel_db_assert($xpath->query('//select[@name="data_status"][@disabled]')->length === 1, 'Liaison status is editable.');
+    vessel_db_assert($xpath->query('//form//*[@name="data_status" or @name="is_active" or @name="manual_deactivated"]')->length === 0, 'Edit must not contain status controls.');
     foreach (['owner_name','vessel_type','length_m','width_m','gross_tonnage_gt'] as $field) {
         vessel_db_assert($xpath->query('//input[@name="' . $field . '"][not(@readonly) and not(@disabled)]')->length === 1, 'Allowed input is not editable: ' . $field);
     }
-    $response = $request('/vessel/edit.php?id=1', 'liaison', ['owner_name'=>'Manual owner','vessel_type'=>'Fishing','length_m'=>'35','width_m'=>'6','gross_tonnage_gt'=>'120','vessel_name'=>'Tampered','registry_id'=>'OTHER','flag_country'=>'OTHER','license_no'=>'OTHER','data_status'=>'RETIRED','source_system'=>'OTHER']);
+    foreach (['is_active'=>'0', 'manual_deactivated'=>'1', 'data_status'=>'RETIRED'] as $field=>$value) {
+        $response = $request('/vessel/edit.php?id=1', 'liaison', ['owner_name'=>'Must not save', $field=>$value]);
+        vessel_db_assert($fingerprint() === $before && strpos($response['body'], 'alert-danger') !== false, 'Direct Edit status POST was not rejected: '.$field);
+    }
+    $response = $request('/vessel/edit.php?id=1', 'liaison', ['owner_name'=>'Manual owner','vessel_type'=>'Fishing','length_m'=>'35','width_m'=>'6','gross_tonnage_gt'=>'120','vessel_name'=>'Tampered','registry_id'=>'OTHER','flag_country'=>'OTHER','license_no'=>'OTHER','source_system'=>'OTHER']);
     vessel_db_assert(strpos($response['headers'], '302 Found') !== false, 'Valid manual edit failed: ' . $response['body']);
     $saved = $master();
     vessel_db_assert($saved['owner_name'] === 'Manual owner' && $saved['length_m'] === '35.00' && $saved['registry_id'] === 'SYN-REG' && $saved['vessel_name'] === 'Synthetic vessel' && $saved['license_no'] === 'SYN-LIC' && $saved['flag_country'] === 'MYANMAR' && $saved['data_status'] === 'ACTIVE' && $saved['source_system'] === 'MYANMAR_REGISTRY', 'Manual server allowlist failed.');

@@ -32,7 +32,8 @@ $sql_find = "
         length_m,
         width_m,
         gross_tonnage_gt,
-        data_status
+        data_status,
+        is_active
     FROM vessel_master
     WHERE id = :id
       AND deleted_at IS NULL
@@ -50,6 +51,9 @@ if (!$vessel) {
 if (is_post_request()) {
     if (!csrf_verify()) {
         $errors[] = t('vessel', 'invalid_csrf');
+    }
+    if (array_intersect(['is_active', 'manual_deactivated', 'data_status'], array_keys($_POST))) {
+        $errors[] = sprintf(t('vessel', 'invalid_field_value'), t('vessel', 'status'));
     }
     if (empty($errors)) {
         try {
@@ -206,17 +210,11 @@ include(SHARED_PATH . '/topbar.php');
                     </div>
 
                     <div class="form-group col-md-6">
-                        <label><?= h(t('vessel', 'status')); ?></label>
-                        <select name="data_status" class="form-control" <?= $is_liaison ? 'disabled' : ''; ?>>
-                            <?php
-                            $status_options = ['ACTIVE', 'RETIRED', 'NOT_IN_LATEST_FILE'];
-                            foreach ($status_options as $status_item) {
-                                $selected = ((string) ($vessel['data_status'] ?? 'NOT_IN_LATEST_FILE') === $status_item) ? 'selected' : '';
-                                echo '<option value="' . h($status_item) . '" ' . $selected . '>' . h(t('vessel', 'data_status_' . strtolower($status_item))) . '</option>';
-                            }
-                            ?>
-                        </select>
+                        <label for="vessel_status_display"><?= h(t('vessel', 'status')); ?></label>
+                        <input type="text" id="vessel_status_display" class="form-control"
+                               value="<?= h(t('vessel', (int) $vessel['is_active'] === 1 ? 'data_status_active' : 'data_status_inactive')); ?>" readonly>
                     </div>
+
                 </div>
 
                 <button type="submit" class="btn btn-primary"><?= h(t('common', 'save')); ?></button>
