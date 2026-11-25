@@ -6,6 +6,7 @@ ob_start();
 
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
+require_once ROOT_PATH . '/private/helpers/ref_port_license.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -58,7 +59,7 @@ function normalize_text($value): string
 
 function normalize_compare_key(string $value): string
 {
-    return mb_strtolower(normalize_text($value), 'UTF-8');
+    return ref_port_license_key($value);
 }
 
 function normalize_nullable_text($value): ?string
@@ -98,7 +99,7 @@ function ref_port_load_by_id(PDO $database, int $id): ?array
     return $row ?: null;
 }
 
-function ref_port_fetch_candidates(PDO $database, ?int $exclude_id = null, ?int $active_filter = null): array
+function ref_port_fetch_candidates(PDO $database, ?int $exclude_id = null, ?int $active_filter = null, bool $for_update = false): array
 {
     $sql = 'SELECT id, port_name_th, license_no, is_active
             FROM ref_port
@@ -110,6 +111,10 @@ function ref_port_fetch_candidates(PDO $database, ?int $exclude_id = null, ?int 
 
     if ($active_filter !== null) {
         $sql .= ' AND is_active = :is_active';
+    }
+
+    if ($for_update) {
+        $sql .= ' FOR UPDATE';
     }
 
     $stmt = $database->prepare($sql);
@@ -127,12 +132,12 @@ function ref_port_fetch_candidates(PDO $database, ?int $exclude_id = null, ?int 
     return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 }
 
-function ref_port_find_duplicate(PDO $database, string $license_no, string $port_name_th, ?int $exclude_id = null, ?int $active_filter = null): ?array
+function ref_port_find_duplicate(PDO $database, string $license_no, string $port_name_th, ?int $exclude_id = null, ?int $active_filter = null, bool $for_update = false): ?array
 {
     $normalized_license = normalize_compare_key($license_no);
     $normalized_name = normalize_compare_key($port_name_th);
 
-    $rows = ref_port_fetch_candidates($database, $exclude_id, $active_filter);
+    $rows = ref_port_fetch_candidates($database, $exclude_id, $active_filter, $for_update);
 
     foreach ($rows as $row) {
         $row_license = normalize_compare_key((string) ($row['license_no'] ?? ''));
@@ -227,7 +232,11 @@ $province = normalize_nullable_text($_POST['province'] ?? null);
 $postal_code = normalize_nullable_text($_POST['postal_code'] ?? null);
 $port_activity_type = normalize_nullable_text($_POST['port_activity_type'] ?? null);
 
-if (in_array($action, ['create', 'update'], true)) {
+if ($action === 'create') {
+    ref_port_respond(['success' => false, 'message' => t('ref_port', 'invalid_request')], 422);
+}
+
+if (in_array($action, ['create_from_source', 'update'], true)) {
     if ($port_name_th === '') {
         ref_port_respond([
             'success' => false,
@@ -239,6 +248,80 @@ if (in_array($action, ['create', 'update'], true)) {
 $database = Database::connect();
 
 try {
+    if ($action === 'fetch_source' || $action === 'create_from_source') {
+        if ($actor_role !== 'admin') {
+            ref_port_respond(['success' => false, 'message' => t('common', 'unauthorized')], 403);
+        }
+
+        $source_id = (string) ($_POST['source_id'] ?? '');
+        if (!ctype_digit($source_id) || trim($source_id, '0') === '') {
+            ref_port_respond(['success' => false, 'message' => t('ref_port', 'invalid_id')], 422);
+        }
+        $repository = PortAuditPortRepository::connect();
+        $source = $action === 'fetch_source'
+            ? $repository->findForImportById($source_id)
+            : $repository->findById($source_id);
+        if ($source === null) {
+            ref_port_respond(['success' => false, 'message' => t('ref_port', 'record_not_found')], 404);
+        }
+        if (!ref_port_source_is_eligible($source['province_id'], $source['usedat'])) {
+            ref_port_respond(['success' => false, 'message' => t('ref_port', 'source_not_eligible')], 422);
+        }
+        $source_license = normalize_nullable_text($source['license_no'] ?? null);
+        if ($source_license === null || mb_strlen($source_license, 'UTF-8') > 100) {
+            ref_port_respond(['success' => false, 'message' => t('ref_port', 'source_license_invalid')], 422);
+        }
+        if ($action === 'create_from_source' && $license_no !== $source_license) {
+            ref_port_respond(['success' => false, 'message' => t('ref_port', 'source_license_changed')], 409);
+        }
+        try {
+            $elicense_matches = ElicensePortRepository::connect()->findForImportByLicenseNo((string) $source['license_no']);
+        } catch (RuntimeException $exception) {
+            error_log('Ref port e-License lookup failed.');
+            ref_port_respond(['success' => false, 'message' => t('ref_port', 'elicense_unavailable')], 503);
+        }
+        if (count($elicense_matches) === 0) {
+            ref_port_respond(['success' => false, 'message' => t('ref_port', 'elicense_not_found')], 422);
+        }
+        if (count($elicense_matches) > 1) {
+            ref_port_respond(['success' => false, 'message' => t('ref_port', 'elicense_duplicate')], 422);
+        }
+        if ($action === 'fetch_source') {
+            $elicense = $elicense_matches[0];
+            $warnings = [];
+            foreach (['province_name', 'district_name'] as $field) {
+                if (normalize_text($source[$field] ?? '') !== ''
+                    && normalize_text($elicense[$field] ?? '') !== ''
+                    && normalize_compare_key($source[$field]) !== normalize_compare_key($elicense[$field])) {
+                    $warnings[] = t('ref_port', 'elicense_location_conflict');
+                    break;
+                }
+            }
+            foreach (['province_name', 'district_name', 'subdistrict_name'] as $field) {
+                if (normalize_text($elicense[$field] ?? '') === '') {
+                    $warnings[] = t('ref_port', 'elicense_location_incomplete');
+                    break;
+                }
+            }
+            ref_port_respond([
+                'success' => true,
+                'warnings' => $warnings,
+                'data' => [
+                    'port_name_th' => (string) ($source['name'] ?? ''),
+                    'license_no' => $source_license,
+                    'province' => $elicense['province_name'],
+                    'district' => $elicense['district_name'],
+                    'subdistrict' => $elicense['subdistrict_name'],
+                    'village_no' => $elicense['port_moo'],
+                    'postal_code' => $elicense['port_zip'],
+                    'pipo_center' => $source['pipo_center_name'],
+                    'port_activity_type' => $source['port_type_name'],
+                ],
+            ]);
+        }
+        $license_no = $source_license;
+    }
+
     if ($action === 'fetch') {
         $id = ref_port_validate_id($_POST['id'] ?? null);
 
@@ -264,10 +347,15 @@ try {
         ]);
     }
 
-    if ($action === 'create') {
-        $duplicate = ref_port_find_duplicate($database, (string) ($license_no ?? ''), $port_name_th);
+    if ($action === 'create_from_source') {
+        $database->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $database->beginTransaction();
+        $duplicate = ref_port_find_duplicate($database, (string) ($license_no ?? ''), $port_name_th, null, null, true);
 
         if ($duplicate !== null) {
+            if ($database->inTransaction()) {
+                $database->rollBack();
+            }
             $message_key = ((int) ($duplicate['is_active'] ?? 0) === 1)
                 ? 'duplicate_active'
                 : 'duplicate_inactive';
@@ -336,12 +424,14 @@ try {
         $new_id = (int) $database->lastInsertId();
         $new_row = ref_port_load_by_id($database, $new_id);
 
-        Audit::log(
+        if (!Audit::log(
             'REF_PORT_CREATE',
             'ref_port',
             $new_id,
             t('ref_port', 'audit_create') . ' | actor_id=' . $actor_id . ' | actor_role=' . $actor_role . ' | values=' . json_encode(ref_port_safe_array($new_row), JSON_UNESCAPED_UNICODE)
-        );
+        )) {
+            throw new RuntimeException('Ref port create audit failed.');
+        }
 
         ref_port_notify(
             'REF_PORT_CREATE',
@@ -353,6 +443,8 @@ try {
                 'license_no' => $license_no,
             ]
         );
+
+        $database->commit();
 
         ref_port_respond([
             'success' => true,
@@ -612,5 +704,8 @@ try {
         'message' => t('ref_port', 'invalid_request'),
     ], 422);
 } catch (Throwable $exception) {
+    if ($database->inTransaction()) {
+        $database->rollBack();
+    }
     ref_port_error('Ref port process exception', t('ref_port', 'invalid_request'), 500, $exception);
 }

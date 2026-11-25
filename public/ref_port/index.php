@@ -19,29 +19,25 @@ $extra_js = [
     url_for('/assets/sweetalert2/sweetalert2.all.min.js'),
 ];
 
-$database = Database::connect();
 $province_options = [];
 $activity_type_options = [];
+$filter_options_failed = false;
 
 try {
-    $stmt_province = $database->prepare(
-        'SELECT DISTINCT TRIM(province) AS province_value
-         FROM ref_port
-         WHERE COALESCE(TRIM(province), "") <> ""
-         ORDER BY province_value ASC'
-    );
-    $stmt_province->execute();
-    $province_options = $stmt_province->fetchAll(PDO::FETCH_COLUMN) ?: [];
-
-    $stmt_activity = $database->prepare(
-        'SELECT DISTINCT TRIM(port_activity_type) AS activity_value
-         FROM ref_port
-         WHERE COALESCE(TRIM(port_activity_type), "") <> ""
-         ORDER BY activity_value ASC'
-    );
-    $stmt_activity->execute();
-    $activity_type_options = $stmt_activity->fetchAll(PDO::FETCH_COLUMN) ?: [];
+    foreach (PortAuditPortRepository::connect()->getPortMasterRows() as $source_port) {
+        $province = trim((string) ($source_port['province_name'] ?? ''));
+        $activity_type = trim((string) ($source_port['port_type_name'] ?? ''));
+        if ($province !== '' && !in_array($province, $province_options, true)) {
+            $province_options[] = $province;
+        }
+        if ($activity_type !== '' && !in_array($activity_type, $activity_type_options, true)) {
+            $activity_type_options[] = $activity_type;
+        }
+    }
+    sort($province_options);
+    sort($activity_type_options);
 } catch (Throwable $exception) {
+    $filter_options_failed = true;
     error_log('Ref port index filter options failed | ' . $exception->getMessage());
 }
 
@@ -72,14 +68,18 @@ include(SHARED_PATH . '/topbar.php');
             <h6 class="m-0 font-weight-bold text-primary"><?php echo h(t('ref_port', 'filter')); ?></h6>
         </div>
         <div class="card-body">
+            <?php if ($filter_options_failed) { ?>
+                <div class="alert alert-danger"><?php echo h(t('ref_port', 'load_failed')); ?></div>
+            <?php } ?>
             <form id="refPortFilterForm" class="mb-0" onsubmit="return false;">
                 <div class="form-row">
                     <div class="form-group col-md-3">
                         <label for="filterStatus"><?php echo h(t('ref_port', 'status')); ?></label>
                         <select id="filterStatus" class="form-control form-control-sm">
                             <option value=""><?php echo h(t('ref_port', 'all_status')); ?></option>
-                            <option value="1"><?php echo h(t('ref_port', 'active')); ?></option>
-                            <option value="0"><?php echo h(t('ref_port', 'inactive')); ?></option>
+                            <option value="using"><?php echo h(t('ref_port', 'source_using')); ?></option>
+                            <option value="not using"><?php echo h(t('ref_port', 'source_not_using')); ?></option>
+                            <option value="other"><?php echo h(t('ref_port', 'source_other')); ?></option>
                         </select>
                     </div>
                     <div class="form-group col-md-3">
@@ -92,7 +92,7 @@ include(SHARED_PATH . '/topbar.php');
                         </select>
                     </div>
                     <div class="form-group col-md-3">
-                        <label for="filterActivityType"><?php echo h(t('ref_port', 'port_activity_type')); ?></label>
+                        <label for="filterActivityType"><?php echo h(t('ref_port', 'source_port_type')); ?></label>
                         <select id="filterActivityType" class="form-control form-control-sm">
                             <option value=""><?php echo h(t('ref_port', 'all_activity_types')); ?></option>
                             <?php foreach ($activity_type_options as $activity_type) { ?>
@@ -125,8 +125,9 @@ include(SHARED_PATH . '/topbar.php');
             <h6 class="m-0 font-weight-bold text-primary"><?php echo h(t('ref_port', 'page_title')); ?></h6>
         </div>
         <div class="card-body">
+            <p class="text-muted small"><?php echo h(t('ref_port', 'reference_fields_note')); ?></p>
             <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="refPortTable" data-internal-id-column="0" data-actions-column="8" width="100%" cellspacing="0">
+                <table class="table table-bordered table-hover" id="refPortTable" data-internal-id-column="0" data-actions-column="9" width="100%" cellspacing="0">
                     <thead>
                         <tr>
                             <th><?php echo h(t('ref_port', 'id')); ?></th>
@@ -134,9 +135,10 @@ include(SHARED_PATH . '/topbar.php');
                             <th><?php echo h(t('ref_port', 'license_no')); ?></th>
                             <th><?php echo h(t('ref_port', 'operator_name')); ?></th>
                             <th><?php echo h(t('ref_port', 'province')); ?></th>
-                            <th><?php echo h(t('ref_port', 'port_activity_type')); ?></th>
+                            <th><?php echo h(t('ref_port', 'source_port_type')); ?></th>
                             <th><?php echo h(t('ref_port', 'status')); ?></th>
                             <th><?php echo h(t('ref_port', 'updated_at')); ?></th>
+                            <th><?php echo h(t('ref_port', 'urans_presence')); ?></th>
                             <th><?php echo h(t('ref_port', 'actions')); ?></th>
                         </tr>
                     </thead>
@@ -163,10 +165,12 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
                 <div class="modal-body">
                     <div id="portFormErrorBox" class="alert alert-danger d-none"></div>
+                    <div id="portFormWarningBox" class="alert alert-warning d-none" role="alert"></div>
 
                     <?php echo csrf_field(); ?>
-                    <input type="hidden" name="action" id="portFormAction" value="create">
+                    <input type="hidden" name="action" id="portFormAction" value="create_from_source">
                     <input type="hidden" name="id" id="portId" value="">
+                    <input type="hidden" name="source_id" id="sourcePortId" value="">
 
                     <div class="form-row">
                         <div class="form-group col-md-6">
@@ -305,7 +309,7 @@ $(document).ready(function () {
         return {
             open: open,
             id: Number.isInteger(id) && id > 0 ? id : 0,
-            hasRequest: open === 'create' || ((open === 'edit' || open === 'view') && id > 0)
+            hasRequest: (open === 'edit' || open === 'view') && id > 0
         };
     }
 
@@ -329,7 +333,7 @@ $(document).ready(function () {
                 url: "<?php echo url_for('/ref_port/datatables.php'); ?>",
                 type: 'POST',
                 data: function (d) {
-                    d.is_active = $('#filterStatus').val();
+                    d.source_status = $('#filterStatus').val();
                     d.province = $('#filterProvince').val();
                     d.port_activity_type = $('#filterActivityType').val();
                     d.search = d.search || {};
@@ -349,8 +353,9 @@ $(document).ready(function () {
                 { data: 'operator_name' },
                 { data: 'province' },
                 { data: 'port_activity_type' },
-                { data: 'status', orderable: true, searchable: false },
+                { data: 'status', orderable: false, searchable: false },
                 { data: 'updated_at' },
+                { data: 'presence', orderable: false, searchable: false },
                 { data: 'actions', orderable: false, searchable: false }
             ],
             language: {
@@ -371,7 +376,10 @@ $(document).ready(function () {
     function resetForm() {
         $('#refPortForm')[0].reset();
         $('#portId').val('');
+        $('#sourcePortId').val('');
+        $('#licenseNo').prop('readonly', false);
         $('#portFormErrorBox').addClass('d-none').text('');
+        $('#portFormWarningBox').addClass('d-none').text('');
     }
 
     function setLoading(isLoading) {
@@ -467,11 +475,42 @@ $(document).ready(function () {
         });
     }
 
-    $('#btnOpenCreatePortModal').on('click', function () {
-        resetForm();
-        $('#portFormAction').val('create');
-        $('#refPortFormModalLabel').text(<?php echo json_encode(t('ref_port', 'add_port')); ?>);
-        $('#refPortFormModal').modal('show');
+    $(document).on('click', '.js-add-source-port', function () {
+        const sourceId = String($(this).attr('data-source-id') || '');
+        const payload = { action: 'fetch_source', source_id: sourceId };
+        payload[csrfName] = csrfValue;
+        $.ajax({
+            url: "<?php echo url_for('/ref_port/process.php'); ?>",
+            method: 'POST',
+            dataType: 'json',
+            data: payload,
+            success: function (response) {
+                if (!response || !response.success || !response.data) {
+                    Swal.fire({ icon: 'error', title: (response && response.message) || <?php echo json_encode(t('ref_port', 'load_failed')); ?> });
+                    return;
+                }
+                resetForm();
+                $('#portFormAction').val('create_from_source');
+                $('#sourcePortId').val(sourceId);
+                $('#portNameTh').val(response.data.port_name_th);
+                $('#licenseNo').val(response.data.license_no).prop('readonly', true);
+                $('#province').val(response.data.province || '');
+                $('#district').val(response.data.district || '');
+                $('#subdistrict').val(response.data.subdistrict || '');
+                $('#villageNo').val(response.data.village_no || '');
+                $('#postalCode').val(response.data.postal_code || '');
+                $('#pipoCenter').val(response.data.pipo_center || '');
+                $('#portActivityType').val(response.data.port_activity_type || '');
+                if (Array.isArray(response.warnings) && response.warnings.length > 0) {
+                    $('#portFormWarningBox').text(response.warnings.join(' ')).removeClass('d-none');
+                }
+                $('#refPortFormModalLabel').text(<?php echo json_encode(t('ref_port', 'add_to_urans')); ?>);
+                $('#refPortFormModal').modal('show');
+            },
+            error: function (xhr) {
+                Swal.fire({ icon: 'error', title: (xhr.responseJSON && xhr.responseJSON.message) || <?php echo json_encode(t('ref_port', 'load_failed')); ?> });
+            }
+        });
     });
 
     $(document).on('click', '.js-open-edit-port-modal', function (event) {
@@ -648,9 +687,7 @@ $(document).ready(function () {
 
     const urlRequest = getUrlRequest();
     if (urlRequest.hasRequest) {
-        if (urlRequest.open === 'create') {
-            $('#btnOpenCreatePortModal').trigger('click');
-        } else if (urlRequest.open === 'edit') {
+        if (urlRequest.open === 'edit') {
             fetchPort(urlRequest.id, function (data) {
                 resetForm();
                 $('#portFormAction').val('update');

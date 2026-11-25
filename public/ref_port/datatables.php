@@ -7,288 +7,161 @@ ob_start();
 define('SKIP_INACTIVE_TIMEOUT_ENFORCEMENT', true);
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
+require_once ROOT_PATH . '/private/helpers/ref_port_license.php';
 
-header('Content-Type: application/json; charset=utf-8');
-
-$input = $_POST;
-if (empty($input)) {
-    $input = $_GET;
-}
-
-$draw = (int) ($input['draw'] ?? 0);
-
-function ref_port_datatable_respond(array $payload, int $status_code = 200): void
+function ref_port_datatable_respond(array $payload, int $status = 200): void
 {
     while (ob_get_level() > 0) {
         ob_end_clean();
     }
-
-    http_response_code($status_code);
+    http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
-
-    $json = json_encode(
-        $payload,
-        JSON_UNESCAPED_UNICODE
-        | JSON_UNESCAPED_SLASHES
-        | JSON_INVALID_UTF8_SUBSTITUTE
-    );
-
-    if ($json === false) {
-        error_log('[REF_PORT_DATATABLE_JSON] ' . json_last_error_msg());
-        $json = '{"draw":0,"recordsTotal":0,"recordsFiltered":0,"data":[],"error":"Unable to load port data."}';
-    }
-
-    echo $json;
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 
-function ref_port_datatable_error(int $draw, string $log_message, int $status_code = 500, ?Throwable $exception = null): void
+function ref_port_actions(array $references, string $source_id, bool $can_add): string
 {
-    if ($exception !== null) {
-        error_log($log_message . ' | ' . $exception->getMessage());
-    } else {
-        error_log($log_message);
+    $actions = '';
+    foreach ($references as $row) {
+        $id = (string) $row['id'];
+        $active = (int) $row['is_active'] === 1;
+        $action = $active ? 'deactivate' : 'reactivate';
+        $label = $active ? t('ref_port', 'deactivate') : t('ref_port', 'reactivate');
+        $actions .= '<div class="d-flex align-items-center">'
+            . '<a href="#" class="js-open-view-port-modal text-info mr-2" data-id="' . h($id) . '" title="' . h(t('ref_port', 'view_port')) . '"><i class="fas fa-eye fa-fw"></i> ' . h($id) . '</a>'
+            . '<a href="#" class="js-toggle-port-status ' . ($active ? 'text-danger' : 'text-success') . '" data-id="' . h($id) . '" data-action="' . h($action) . '" title="' . h($label . ' (URANS)') . '"><i class="fas ' . ($active ? 'fa-ban' : 'fa-check-circle') . ' fa-fw"></i></a>'
+            . '</div>';
     }
-
-    ref_port_datatable_respond([
-        'draw' => $draw,
-        'recordsTotal' => 0,
-        'recordsFiltered' => 0,
-        'data' => [],
-        'error' => t('ref_port', 'load_failed'),
-    ], $status_code);
-}
-
-function normalize_text($value): string
-{
-    $value = trim((string) $value);
-    $value = preg_replace('/\s+/u', ' ', $value);
-
-    return $value ?? '';
-}
-
-function ref_port_status_badge(int $is_active): string
-{
-    if ($is_active === 1) {
-        return '<span class="badge badge-success">' . h(t('ref_port', 'active')) . '</span>';
+    if ($can_add) {
+        $actions .= '<button type="button" class="btn btn-primary btn-sm js-add-source-port" data-source-id="' . h($source_id) . '">'
+            . h(t('ref_port', 'add_to_urans')) . '</button>';
     }
-
-    return '<span class="badge badge-secondary">' . h(t('ref_port', 'inactive')) . '</span>';
+    return $actions;
 }
 
-function ref_port_actions(array $row): string
+function ref_port_reference_values(array $references, string $column): string
 {
-    $id = (int) ($row['id'] ?? 0);
-    $is_active = (int) ($row['is_active'] ?? 0) === 1;
-
-    $toggle_action = $is_active ? 'deactivate' : 'reactivate';
-    $toggle_label = $is_active ? t('ref_port', 'deactivate') : t('ref_port', 'reactivate');
-    $toggle_class = $is_active ? 'text-danger' : 'text-success';
-    $toggle_icon = $is_active ? 'fa-ban' : 'fa-check-circle';
-
-    return '
-        <div class="d-flex flex-wrap align-items-center">
-            <a href="#"
-               class="js-open-view-port-modal text-info mr-2"
-               data-id="' . h((string) $id) . '"
-               title="' . h(t('ref_port', 'view_port')) . '">
-                <i class="fas fa-eye fa-fw"></i>
-            </a>
-
-            <a href="#"
-               class="js-toggle-port-status ' . $toggle_class . '"
-               data-id="' . h((string) $id) . '"
-               data-action="' . h($toggle_action) . '"
-               title="' . h($toggle_label) . '">
-                <i class="fas ' . $toggle_icon . ' fa-fw"></i>
-            </a>
-        </div>
-    ';
+    $values = [];
+    foreach ($references as $row) {
+        $value = trim((string) ($row[$column] ?? ''));
+        if ($value !== '' && !in_array($value, $values, true)) {
+            $values[] = $value;
+        }
+    }
+    return implode(', ', $values);
 }
+
+$input = $_POST ?: $_GET;
+$draw = (int) ($input['draw'] ?? 0);
 
 try {
     if (!isset($session) || !$session->is_logged_in() || !in_array((string) ($session->role ?? ''), ['superuser', 'admin'], true)) {
-        ref_port_datatable_error($draw, 'Ref port datatable unauthorized access', 401);
+        ref_port_datatable_respond(['draw' => $draw, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => [], 'error' => t('common', 'unauthorized')], 401);
     }
-
     if (session_status() === PHP_SESSION_ACTIVE) {
         $_SESSION['last_activity'] = time();
     }
 
     $database = Database::connect();
+    $references = $database->query('SELECT id, port_name_th, port_name_en, license_no, pipo_center, operator_name, phone_number, province, port_activity_type, is_active, created_at, updated_at FROM ref_port ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $by_license = ref_port_index_by_license($references);
 
-    $start = (int) ($input['start'] ?? 0);
-    $length = (int) ($input['length'] ?? 25);
-    $search_value = normalize_text((string) ($input['search']['value'] ?? ''));
-    $is_active_filter = trim((string) ($input['is_active'] ?? ''));
-    $province_filter = normalize_text((string) ($input['province'] ?? ''));
-    $activity_filter = normalize_text((string) ($input['port_activity_type'] ?? ''));
-
-    if ($start < 0) {
-        $start = 0;
-    }
-
-    if ($length < 1) {
-        $length = 25;
-    }
-
-    if ($length > 100) {
-        $length = 100;
-    }
-
-    if ($is_active_filter !== '0' && $is_active_filter !== '1') {
-        $is_active_filter = '';
-    }
-
-    $orderable_columns = [
-        0 => 'id',
-        1 => 'port_name_th',
-        2 => 'license_no',
-        3 => 'operator_name',
-        4 => 'province',
-        5 => 'port_activity_type',
-        6 => 'is_active',
-        7 => 'updated_at',
-    ];
-
-    $order_column_index = (int) ($input['order'][0]['column'] ?? 1);
-    $order_direction = strtoupper((string) ($input['order'][0]['dir'] ?? 'ASC'));
-
-    if ($order_direction !== 'ASC' && $order_direction !== 'DESC') {
-        $order_direction = 'ASC';
-    }
-
-    $order_column = $orderable_columns[$order_column_index] ?? 'port_name_th';
-
-    $where = [];
-    $params = [];
-
-    if ($is_active_filter !== '') {
-        $where[] = 'is_active = :is_active';
-        $params[':is_active'] = (int) $is_active_filter;
-    }
-
-    if ($province_filter !== '') {
-        $where[] = 'LOWER(TRIM(COALESCE(province, ""))) = :province_filter';
-        $params[':province_filter'] = mb_strtolower($province_filter, 'UTF-8');
-    }
-
-    if ($activity_filter !== '') {
-        $where[] = 'LOWER(TRIM(COALESCE(port_activity_type, ""))) = :activity_filter';
-        $params[':activity_filter'] = mb_strtolower($activity_filter, 'UTF-8');
-    }
-
-    if ($search_value !== '') {
-        $where[] = '(
-            COALESCE(port_name_th, "") LIKE :search_port_name_th
-            OR COALESCE(port_name_en, "") LIKE :search_port_name_en
-            OR COALESCE(license_no, "") LIKE :search_license_no
-            OR COALESCE(pipo_center, "") LIKE :search_pipo_center
-            OR COALESCE(operator_name, "") LIKE :search_operator_name
-            OR COALESCE(phone_number, "") LIKE :search_phone_number
-            OR COALESCE(province, "") LIKE :search_province
-            OR COALESCE(port_activity_type, "") LIKE :search_activity
-        )';
-
-        $search_param = '%' . $search_value . '%';
-
-        $params[':search_port_name_th'] = $search_param;
-        $params[':search_port_name_en'] = $search_param;
-        $params[':search_license_no'] = $search_param;
-        $params[':search_pipo_center'] = $search_param;
-        $params[':search_operator_name'] = $search_param;
-        $params[':search_phone_number'] = $search_param;
-        $params[':search_province'] = $search_param;
-        $params[':search_activity'] = $search_param;
-    }
-
-    $where_sql = '';
-    if (!empty($where)) {
-        $where_sql = ' WHERE ' . implode(' AND ', $where);
-    }
-
-    $stmt_total = $database->prepare('SELECT COUNT(*) FROM ref_port');
-    $stmt_total->execute();
-    $records_total = (int) $stmt_total->fetchColumn();
-
-    $stmt_filtered = $database->prepare('SELECT COUNT(*) FROM ref_port' . $where_sql);
-    foreach ($params as $name => $value) {
-        $stmt_filtered->bindValue($name, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
-    }
-    $stmt_filtered->execute();
-    $records_filtered = (int) $stmt_filtered->fetchColumn();
-
-    $order_sql = '';
-    if ($order_column === 'port_name_th') {
-        $order_sql = ' ORDER BY port_name_th ' . $order_direction . ', id ASC';
-    } else {
-        $order_sql = ' ORDER BY ' . $order_column . ' ' . $order_direction . ', id ASC';
-    }
-
-    $sql_data = '
-        SELECT
-            id,
-            port_name_th,
-            port_name_en,
-            license_no,
-            pipo_center,
-            operator_name,
-            phone_number,
-            address_no,
-            village_no,
-            subdistrict,
-            district,
-            province,
-            postal_code,
-            port_activity_type,
-            is_active,
-            created_at,
-            updated_at
-        FROM ref_port'
-        . $where_sql
-        . $order_sql
-        . ' LIMIT :length OFFSET :start';
-
-    $stmt_data = $database->prepare($sql_data);
-
-    foreach ($params as $name => $value) {
-        $stmt_data->bindValue($name, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
-    }
-
-    $stmt_data->bindValue(':length', $length, PDO::PARAM_INT);
-    $stmt_data->bindValue(':start', $start, PDO::PARAM_INT);
-    $stmt_data->execute();
-
-    $rows = $stmt_data->fetchAll(PDO::FETCH_ASSOC) ?: [];
-
-    $data = [];
-
-    foreach ($rows as $row) {
-        $updated_at = trim((string) ($row['updated_at'] ?? ''));
-
-        if ($updated_at === '') {
-            $updated_at = (string) ($row['created_at'] ?? '-');
+    $repository = PortAuditPortRepository::connect();
+    $source_rows = $repository->getPortMasterRows();
+    $total = count($source_rows);
+    $search = ref_port_license_key((string) ($input['search']['value'] ?? ''));
+    $status = (string) ($input['source_status'] ?? '');
+    $province = ref_port_license_key((string) ($input['province'] ?? ''));
+    $activity = ref_port_license_key((string) ($input['port_activity_type'] ?? ''));
+    $rows = [];
+    foreach ($source_rows as $source) {
+        $license = (string) ($source['license_no'] ?? '');
+        $matches = ref_port_source_references($by_license, $license);
+        $usedat = (string) ($source['usedat'] ?? '');
+        if (($status === 'using' || $status === 'not using') && $usedat !== $status) {
+            continue;
         }
-
-        $data[] = [
-            'id' => (int) ($row['id'] ?? 0),
-            'port_name_th' => h((string) ($row['port_name_th'] ?? '')),
-            'license_no' => h((string) (($row['license_no'] ?? '') !== '' ? $row['license_no'] : '-')),
-            'operator_name' => h((string) (($row['operator_name'] ?? '') !== '' ? $row['operator_name'] : '-')),
-            'province' => h((string) (($row['province'] ?? '') !== '' ? $row['province'] : '-')),
-            'port_activity_type' => h((string) (($row['port_activity_type'] ?? '') !== '' ? $row['port_activity_type'] : '-')),
-            'status' => ref_port_status_badge((int) ($row['is_active'] ?? 0)),
-            'updated_at' => h($updated_at),
-            'actions' => ref_port_actions($row),
+        if ($status === 'other' && in_array($usedat, ['using', 'not using'], true)) {
+            continue;
+        }
+        if (($province !== '' && ref_port_license_key((string) ($source['province_name'] ?? '')) !== $province)
+            || ($activity !== '' && ref_port_license_key((string) ($source['port_type_name'] ?? '')) !== $activity)) {
+            continue;
+        }
+        $search_text = (string) ($source['name'] ?? '') . ' ' . $license . ' '
+            . (string) ($source['province_name'] ?? '') . ' ' . (string) ($source['port_type_name'] ?? '');
+        foreach ($matches as $reference) {
+            foreach (['port_name_th', 'port_name_en', 'pipo_center', 'operator_name', 'phone_number', 'province', 'port_activity_type'] as $column) {
+                $search_text .= ' ' . (string) ($reference[$column] ?? '');
+            }
+        }
+        if ($search !== '' && mb_strpos(ref_port_license_key($search_text), $search) === false) {
+            continue;
+        }
+        $rows[] = [
+            'source' => $source,
+            'matches' => $matches,
+            'operator_name' => ref_port_reference_values($matches, 'operator_name'),
+            'province' => (string) ($source['province_name'] ?? ''),
+            'port_activity_type' => (string) ($source['port_type_name'] ?? ''),
+            'updated_at' => ref_port_reference_values(array_map(static function (array $reference): array {
+                $reference['updated_at'] = $reference['updated_at'] ?: $reference['created_at'];
+                return $reference;
+            }, $matches), 'updated_at'),
         ];
     }
 
-    ref_port_datatable_respond([
-        'draw' => $draw,
-        'recordsTotal' => $records_total,
-        'recordsFiltered' => $records_filtered,
-        'data' => $data,
-    ]);
+    $filtered = count($rows);
+    $order = (int) ($input['order'][0]['column'] ?? 1);
+    $direction = strtolower((string) ($input['order'][0]['dir'] ?? 'asc')) === 'desc' ? -1 : 1;
+    usort($rows, static function (array $a, array $b) use ($order, $direction): int {
+        $columns = [0 => 'id', 1 => 'name', 2 => 'license_no'];
+        $ref_columns = [3 => 'operator_name', 4 => 'province', 5 => 'port_activity_type', 7 => 'updated_at'];
+        if (isset($columns[$order])) {
+            $left = (string) ($a['source'][$columns[$order]] ?? '');
+            $right = (string) ($b['source'][$columns[$order]] ?? '');
+        } elseif (isset($ref_columns[$order])) {
+            $left = $a[$ref_columns[$order]];
+            $right = $b[$ref_columns[$order]];
+        } else {
+            $left = (string) count($a['matches']);
+            $right = (string) count($b['matches']);
+        }
+        $comparison = strnatcasecmp($left, $right) * $direction;
+        return $comparison !== 0 ? $comparison : strnatcmp((string) $a['source']['id'], (string) $b['source']['id']);
+    });
+
+    $start = max(0, (int) ($input['start'] ?? 0));
+    $length = min(100, max(1, (int) ($input['length'] ?? 25)));
+    $data = [];
+    foreach (array_slice($rows, $start, $length) as $row) {
+        $source = $row['source'];
+        $matches = $row['matches'];
+        $has_license = ref_port_license_key((string) ($source['license_no'] ?? '')) !== '';
+        $usedat = (string) ($source['usedat'] ?? '');
+        if ($usedat === 'using' || $usedat === 'not using') {
+            $status_badge = '<span class="badge badge-' . ($usedat === 'using' ? 'success' : 'secondary') . '">'
+                . h(t('ref_port', $usedat === 'using' ? 'source_using' : 'source_not_using')) . '</span>';
+        } else {
+            $status_badge = h(t('ref_port', 'source_other') . ': ' . ($usedat !== '' ? $usedat : '-'));
+        }
+        $presence = $has_license ? ($matches ? 'in_urans' : 'not_in_urans') : 'license_unknown';
+        $data[] = [
+            'id' => h((string) $source['id']),
+            'port_name_th' => h((string) ($source['name'] ?? '')),
+            'license_no' => h($has_license ? (string) $source['license_no'] : '-'),
+            'operator_name' => h($row['operator_name'] ?: '-'),
+            'province' => h($row['province'] ?: '-'),
+            'port_activity_type' => h($row['port_activity_type'] ?: '-'),
+            'status' => $status_badge,
+            'updated_at' => h($row['updated_at'] ?: '-'),
+            'presence' => h(t('ref_port', $presence)),
+            'actions' => ref_port_actions($matches, (string) $source['id'], ref_port_source_can_add((string) $session->role, $source['license_no'] ?? null, $matches, $source['province_id'], $source['usedat'] ?? null)),
+        ];
+    }
+    ref_port_datatable_respond(['draw' => $draw, 'recordsTotal' => $total, 'recordsFiltered' => $filtered, 'data' => $data]);
 } catch (Throwable $exception) {
-    ref_port_datatable_error($draw, 'Ref port datatable query failed', 500, $exception);
+    error_log('Ref port datatable query failed | ' . $exception->getMessage());
+    ref_port_datatable_respond(['draw' => $draw, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => [], 'error' => t('ref_port', 'load_failed')], 500);
 }
