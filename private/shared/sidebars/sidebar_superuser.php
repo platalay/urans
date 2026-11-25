@@ -232,10 +232,10 @@
       </a>
     </li>
 
-  <li class="nav-item <?php echo is_active(['/ref_port']); ?>">
-      <a class="nav-link" href="<?php echo url_for('/ref_port/index.php'); ?>">
+  <li class="nav-item <?php echo is_active(['/port']); ?>">
+      <a class="nav-link" href="<?php echo url_for('/port/index.php'); ?>">
         <i class="fas fa-fw fa-anchor"></i>
-        <span><?php echo t('sidebar', 'menu_ref_port'); ?></span>
+        <span><?php echo t('sidebar', 'menu_ports'); ?></span>
       </a>
     </li>
 

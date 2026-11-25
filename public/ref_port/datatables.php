@@ -56,7 +56,7 @@ $input = $_POST ?: $_GET;
 $draw = (int) ($input['draw'] ?? 0);
 
 try {
-    if (!isset($session) || !$session->is_logged_in() || !in_array((string) ($session->role ?? ''), ['superuser', 'admin'], true)) {
+    if (!isset($session) || !$session->is_logged_in() || (string) ($session->role ?? '') !== 'admin') {
         ref_port_datatable_respond(['draw' => $draw, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => [], 'error' => t('common', 'unauthorized')], 401);
     }
     if (session_status() === PHP_SESSION_ACTIVE) {

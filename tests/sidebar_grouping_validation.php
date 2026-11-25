@@ -97,6 +97,28 @@ if (PHP_SAPI !== 'cli') {
 $baselinePath = __DIR__ . '/fixtures/sidebar_navigation_baseline.json';
 $capture = in_array('--capture-baseline', $argv, true);
 $expected = $capture ? [] : json_decode(file_get_contents($baselinePath), true, 512, JSON_THROW_ON_ERROR);
+if (!$capture) {
+    // The superuser port menu now points to the read-only list.
+    foreach (['th' => '7a5ef70ecba0497a574d47bdf2fd9c00243505dffb27f0f032d0146813a6d2c5',
+              'en' => 'e82c6f64df8736df12aecf77caae62258055a47d2e506d436f77fa34ff5c8e10'] as $lang => $hash) {
+        $language = $lang;
+        foreach ($expected[$lang]['superuser']['links'] as &$link) {
+            if ($link[0] === WWW_ROOT . '/ref_port/index.php') {
+                $link[0] = WWW_ROOT . '/port/index.php';
+                $link[1] = t('sidebar', 'menu_ports');
+            }
+        }
+        unset($link);
+        sort($expected[$lang]['superuser']['links']);
+        $routes = &$expected[$lang]['superuser']['routes'];
+        $routeIndex = array_search('/ref_port/index.php', $routes, true);
+        if ($routeIndex === false) { throw new RuntimeException('Superuser port baseline route missing.'); }
+        $routes[$routeIndex] = '/port/index.php';
+        sort($routes, SORT_STRING);
+        unset($routes);
+        $expected[$lang]['superuser']['state_hash'] = $hash;
+    }
+}
 $actual = [];
 $groupOrder = ['analytics_risk', 'vessel_management', 'people_access', 'communication', 'master_data', 'system'];
 $roleGroups = [
@@ -199,7 +221,7 @@ foreach (['th', 'en'] as $language) {
                 }
             }
             echo 'PASS: ' . $role . '/' . $language . ', ' . count($links) . ' links, '
-                . count($routes) . " route states; exact pre-change menu and collapse states preserved\n";
+                . count($routes) . " route states; expected menu and collapse states preserved\n";
         }
     }
 }

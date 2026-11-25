@@ -4,9 +4,6 @@ require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','liaison','superuser','admin']);
 
-$current_role = (string) ($session->role ?? '');
-$can_manage = in_array($current_role, ['superuser', 'admin'], true);
-
 $page_title = t('port', 'list_title');
 $show_top_search = false;
 $show_notifications = true;
@@ -138,15 +135,6 @@ include(SHARED_PATH . '/topbar.php');
                                                 <i class="fas fa-eye"></i>
                                             </a>
 
-                                            <?php if ($can_manage) { ?>
-                                                <form method="post" action="<?php echo url_for('/port/delete.php'); ?>" class="d-inline">
-                                                    <?php echo csrf_field(); ?>
-                                                    <input type="hidden" name="id" value="<?php echo h($port['id']); ?>">
-                                                    <button type="button" class="btn btn-outline-danger btn-delete-port" title="<?php echo h(t('common', 'delete')); ?>">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
-                                                </form>
-                                            <?php } ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -206,38 +194,5 @@ $(document).ready(function () {
         }
     });
 });
-
-$('.btn-delete-port').on('click', function (e) {
-
-    e.preventDefault();
-
-    const form = $(this).closest('form');
-
-    Swal.fire({
-
-        title: '<?php echo h(t('port', 'delete_confirm_title')); ?>',
-        html: '<?php echo h(t('port', 'delete_confirm_text')); ?>',
-        icon: 'warning',
-
-        showCancelButton: true,
-
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#6c757d',
-
-        confirmButtonText: '<?php echo h(t('port', 'delete_confirm_button')); ?>',
-        cancelButtonText: '<?php echo h(t('common', 'cancel')); ?>'
-
-    }).then((result) => {
-
-        if (result.isConfirmed) {
-
-            form.submit();
-
-        }
-
-    });
-
-});
-
 
 </script>

@@ -3,7 +3,7 @@
 define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_roles(['superuser', 'admin']);
+require_roles(['admin']);
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if ($id === false || $id === null || $id <= 0) {

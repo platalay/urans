@@ -200,7 +200,7 @@ if (!is_post_request()) {
     ], 405);
 }
 
-if (!isset($session) || !$session->is_logged_in() || !in_array((string) ($session->role ?? ''), ['superuser', 'admin'], true)) {
+if (!isset($session) || !$session->is_logged_in() || (string) ($session->role ?? '') !== 'admin') {
     ref_port_respond([
         'success' => false,
         'message' => t('common', 'unauthorized'),

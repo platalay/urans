@@ -65,6 +65,10 @@ without inferring their meaning. Blank source licences cannot be matched or adde
 Only the `admin` role can add an unmatched source row with `usedat = using`
 through the existing reference-port form; province, status and source licence
 are reloaded and checked at save time.
+The comparison page and reference-port management endpoints are restricted to
+`admin`. Superuser, inspector and liaison can view URANS ports in the separate
+read-only port list. Legacy source-free creation and hard deletion are disabled;
+the legacy edit URL directs administrators to the reference-port editor.
 The form prefills the PIPO name, licence, center and port type, plus the
 e-License province, district, subdistrict, village number and postal code.
 The house number is entered by the administrator; `port_street` is not mapped
@@ -74,9 +78,21 @@ at save time. Location differences or incomplete e-License lookup data are
 shown as warnings; the form uses e-License location fields.
 The Port Master process endpoint rejects the legacy source-free `create`
 action so a direct POST cannot bypass these checks.
-Concurrent imports through that flow are serialized using InnoDB locking;
-other legacy write paths do not participate in this duplicate check. No schema
-change or transaction-data migration is needed.
+Concurrent imports through that flow are serialized using InnoDB locking.
+No schema change or transaction-data migration is needed.
+
+## Port Master access validation, 2026-11-25
+
+- PASS: isolated SQLite fixtures covered all seven roles' page and endpoint
+  access, direct legacy requests, administrator status changes, duplicate
+  imports, and invalid notification port IDs. Sidebar checks covered Thai and
+  English menus. PHP syntax checks passed.
+- PASS: the real administrator browser displayed the comparison and read-only
+  port list; direct legacy POST requests returned 403, and source-free
+  creation was rejected. No real port data was changed in these checks.
+- NOT VERIFIED: browser and backend requests using real non-administrator
+  accounts, and real database writes for import, status changes, duplicates,
+  and notification edits. e-License connectivity was not retested for this fix.
 
 Run `C:\xampp\php\php.exe tests\port_audit_validation.php` from the project root
 with the dedicated account configured. It performs SELECTs only against both

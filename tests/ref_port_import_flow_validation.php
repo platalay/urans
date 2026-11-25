@@ -135,6 +135,7 @@ if (($argv[1] ?? '') === '--worker') {
         public function is_logged_in(): bool { return true; }
         public function get_user_id(): int { return 7; }
     };
+    $session->role = $argv[4] ?? 'admin';
     if ($case === 'superuser') {
         $session->role = 'superuser';
     }
@@ -148,7 +149,11 @@ if (($argv[1] ?? '') === '--worker') {
         'pipo_center' => 'Edited center',
         'port_activity_type' => 'Edited type',
         'operator_name' => 'Test operator',
+        'id' => 1,
     ];
+    if (isset($argv[5]) && $argv[5] !== '') {
+        $_POST['action'] = $argv[5];
+    }
     if ($case === 'table') {
         $_POST = ['draw' => 1, 'length' => 10];
         $path = dirname(__DIR__) . '/public/ref_port/datatables.php';
@@ -174,10 +179,10 @@ function import_test_check(bool $condition, string $message): void
     echo 'PASS: ' . $message . PHP_EOL;
 }
 
-function import_test_request(string $case, string $path): array
+function import_test_request(string $case, string $path, string $role = 'admin', string $action = ''): array
 {
     $pipes = [];
-    $process = proc_open([PHP_BINARY, __FILE__, '--worker', $case, $path], [
+    $process = proc_open([PHP_BINARY, __FILE__, '--worker', $case, $path, $role, $action], [
         0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w'],
     ], $pipes);
     if (!is_resource($process)) {
@@ -208,6 +213,19 @@ try {
         port_activity_type TEXT, is_active INTEGER NOT NULL, created_at TEXT, updated_at TEXT
     )');
     $db->exec('CREATE TABLE audit_fixture (record_id INTEGER)');
+
+    foreach (['superuser', 'inspector', 'liaison', 'neighboring', 'international', 'executive'] as $role) {
+        $table_result = import_test_request('table', $path, $role);
+        import_test_check(($table_result['error'] ?? '') === 'unauthorized' && $table_result['data'] === [],
+            $role . ' cannot access comparison data');
+        foreach (['fetch', 'fetch_source', 'create_from_source', 'update', 'deactivate', 'reactivate'] as $action) {
+            $result = import_test_request('role_check', $path, $role, $action);
+            import_test_check(!$result['success'] && $result['message'] === 'unauthorized',
+                $role . ' cannot call ' . $action . ' directly');
+        }
+    }
+    import_test_check((int) $db->query('SELECT COUNT(*) FROM ref_port')->fetchColumn() === 0,
+        'denied role requests do not create port records');
 
     $prefill = import_test_request('prefill', $path);
     import_test_check($prefill['success'] && $prefill['data']['port_name_th'] === 'Source port'
@@ -249,6 +267,15 @@ try {
     import_test_check($after['presence'] === 'Present' && strpos($after['actions'], 'js-add-source-port') === false, 'table reflects the new record and hides add button');
     $duplicate = import_test_request('create', $path);
     import_test_check(!$duplicate['success'] && (int) $db->query('SELECT COUNT(*) FROM ref_port')->fetchColumn() === 1, 'duplicate save is rejected');
+    $deactivate = import_test_request('role_check', $path, 'admin', 'deactivate');
+    import_test_check($deactivate['success'] && (int) $db->query('SELECT is_active FROM ref_port')->fetchColumn() === 0,
+        'admin can deactivate a reference port');
+    $inactive_duplicate = import_test_request('create', $path);
+    import_test_check(!$inactive_duplicate['success'] && (int) $db->query('SELECT COUNT(*) FROM ref_port')->fetchColumn() === 1,
+        'inactive reference still prevents a duplicate import');
+    $reactivate = import_test_request('role_check', $path, 'admin', 'reactivate');
+    import_test_check($reactivate['success'] && (int) $db->query('SELECT is_active FROM ref_port')->fetchColumn() === 1,
+        'admin can reactivate a reference port');
 } finally {
     $db = null;
     if (!unlink($path)) {

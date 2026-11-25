@@ -131,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = t('notification_port', 'invalid_csrf');
     }
 
-    $port_id = $_POST['port_id'] ?? '';
+    $port_id = is_string($_POST['port_id'] ?? null) ? $_POST['port_id'] : '';
     $port_order = $_POST['port_order'] ?? '';
     $arrival_date = $_POST['arrival_date'] ?? '';
     $arrival_time = $_POST['arrival_time'] ?? '';
@@ -141,6 +141,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($port_id === '') {
         $errors[] = t('notification_port', 'port_required');
+    } elseif (!ctype_digit($port_id) || (int) $port_id <= 0) {
+        $errors[] = t('notification_port', 'invalid_port_selection');
+    } else {
+        $stmt_port_exists = $database->prepare('SELECT id FROM ref_port WHERE id = :id LIMIT 1');
+        $stmt_port_exists->bindValue(':id', (int) $port_id, PDO::PARAM_INT);
+        $stmt_port_exists->execute();
+        if ($stmt_port_exists->fetchColumn() === false) {
+            $errors[] = t('notification_port', 'invalid_port_selection');
+        }
     }
 
     if ($port_order === '') {
