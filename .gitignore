@@ -15,6 +15,10 @@ storage/exports/*
 !storage/exports/.gitkeep
 
 # ML runtime artifacts
+__pycache__/
+*.py[cod]
+test-results/
+
 storage/ml/datasets/*
 !storage/ml/datasets/.gitkeep
 

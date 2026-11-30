@@ -1247,7 +1247,9 @@ include(SHARED_PATH . '/topbar.php');
                                     </td>
 
                                     <td>
-                                        <?php echo h($flag['dqf_code']); ?>
+                                        <?php
+                                        echo h($flag['dqf_code']);
+                                        ?>
                                     </td>
 
                                     <td>

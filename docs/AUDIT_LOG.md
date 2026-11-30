@@ -21,6 +21,25 @@ Current implementation supports these goals:
 
 The subsystem does not currently implement a dedicated immutable storage policy, retention policy, or built-in integrity verification.
 
+## ML run references and strict SQL mode
+
+`audit_logs.record_id` is a nullable integer reference. Dataset (`DS-...`) and
+model (`MR-...`) run IDs are string identifiers, not numeric record keys. ML
+dataset preparation, training/prediction, and activation audit events therefore
+store SQL `NULL` in `record_id` and retain the complete `dataset_run_id` or
+`model_run_id` in the JSON `description`, including the previous run on
+deactivation. Other audit fields and numeric business-record references are
+unchanged. Do not cast a run ID to integer or disable strict SQL mode.
+
+Run `php tests\ml_strict_audit_validation.php` on local development to validate
+preparation, both Python trainers, and ML audit references under session-only
+`STRICT_TRANS_TABLES`. It uses a new test database with schema-only copies, a
+synthetic feature/label fixture, and separate temporary storage; it also sets
+strict mode on each test worker connection. Python dependencies and local
+database create/drop permissions must already be available. Successful runs
+remove the isolated database and files; an incomplete worker retains its
+isolated resources rather than deleting files underneath that worker.
+
 ---
 
 # Architecture Overview

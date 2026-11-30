@@ -519,11 +519,14 @@ class MLModelRegistryService
             return;
         }
 
+        $payload['model_run_id'] = $recordId;
         $description = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         if ($description === false) {
             $description = 'model_run_id=' . $recordId;
         }
 
-        audit_log($action, 'ml_models', $recordId, $description);
+        if (!audit_log($action, 'ml_models', null, $description)) {
+            throw new RuntimeException('ML_AUDIT_WRITE_FAILED');
+        }
     }
 }

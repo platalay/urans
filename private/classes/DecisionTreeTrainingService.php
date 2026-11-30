@@ -1752,12 +1752,15 @@ class DecisionTreeTrainingService
             return;
         }
 
+        $payload['model_run_id'] = $modelRunId;
         $description = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         if ($description === false) {
             $description = 'model_run_id=' . $modelRunId;
         }
 
-        audit_log($action, 'ml_model_runs', $modelRunId, $description);
+        if (!audit_log($action, 'ml_model_runs', null, $description)) {
+            throw new RuntimeException('ML_AUDIT_WRITE_FAILED');
+        }
     }
 
     private function markReviewCandidate(array &$rows): void

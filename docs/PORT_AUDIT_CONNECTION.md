@@ -59,6 +59,10 @@ this connection, joins `province.name` and `port_type.type`, and
 compares nonempty licence numbers with URANS `ref_port` using the existing
 case and whitespace normalization. Both active and inactive matches count,
 and multiple existing URANS matches are shown without merging their IDs.
+The summary counts all PIPO Ranong rows and all URANS `ref_port` rows,
+including every status and regardless of table filters. It counts unmatched
+nonempty licence numbers separately in each direction and reports blank
+licence numbers separately; counts are per row rather than per distinct licence.
 Province, port type and status filters apply to the source data. Source `using`
 is displayed as enabled, `not using` as disabled, and other values are shown
 without inferring their meaning. Blank source licences cannot be matched or added.

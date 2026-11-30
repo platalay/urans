@@ -192,14 +192,16 @@ if ($show_notifications && $notification_user_id > 0) {
           <div class="dropdown-menu dropdown-menu-right shadow animated--grow-in"
                aria-labelledby="languageDropdown">
 
-            <a class="dropdown-item"
+            <a class="dropdown-item<?php echo $current_lang === 'th' ? ' active' : ''; ?>"
+              aria-current="<?php echo $current_lang === 'th' ? 'true' : 'false'; ?>"
                href="<?php echo url_for('/change_language.php?lang=th'); ?>">
 
               🇹🇭 <?php echo t('topbar', 'thai_language'); ?>
 
             </a>
 
-            <a class="dropdown-item"
+            <a class="dropdown-item<?php echo $current_lang === 'en' ? ' active' : ''; ?>"
+              aria-current="<?php echo $current_lang === 'en' ? 'true' : 'false'; ?>"
                href="<?php echo url_for('/change_language.php?lang=en'); ?>">
 
               🇺🇸 <?php echo t('topbar', 'english_language'); ?>

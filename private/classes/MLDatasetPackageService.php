@@ -2719,12 +2719,15 @@ class MLDatasetPackageService
             return;
         }
 
+        $payload['dataset_run_id'] = $runId;
         $description = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         if ($description === false) {
             $description = 'dataset_run_id=' . $runId;
         }
 
-        audit_log($action, 'ml_dataset_runs', $runId, $description);
+        if (!audit_log($action, 'ml_dataset_runs', null, $description)) {
+            throw new RuntimeException('ML_AUDIT_WRITE_FAILED');
+        }
     }
 
     private function labelDefinitionResolver(): MLLabelDefinitionResolver

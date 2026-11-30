@@ -29,7 +29,7 @@ function ref_port_actions(array $references, string $source_id, bool $can_add): 
         $action = $active ? 'deactivate' : 'reactivate';
         $label = $active ? t('ref_port', 'deactivate') : t('ref_port', 'reactivate');
         $actions .= '<div class="d-flex align-items-center">'
-            . '<a href="#" class="js-open-view-port-modal text-info mr-2" data-id="' . h($id) . '" title="' . h(t('ref_port', 'view_port')) . '"><i class="fas fa-eye fa-fw"></i> ' . h($id) . '</a>'
+            . '<a href="#" class="js-open-view-port-modal text-info mr-2" data-id="' . h($id) . '" title="' . h(t('ref_port', 'view_port')) . '" aria-label="' . h(t('ref_port', 'view_port')) . '"><i class="fas fa-eye fa-fw"></i></a>'
             . '<a href="#" class="js-toggle-port-status ' . ($active ? 'text-danger' : 'text-success') . '" data-id="' . h($id) . '" data-action="' . h($action) . '" title="' . h($label . ' (URANS)') . '"><i class="fas ' . ($active ? 'fa-ban' : 'fa-check-circle') . ' fa-fw"></i></a>'
             . '</div>';
     }
@@ -69,6 +69,7 @@ try {
 
     $repository = PortAuditPortRepository::connect();
     $source_rows = $repository->getPortMasterRows();
+    $summary = ref_port_match_summary($source_rows, $references);
     $total = count($source_rows);
     $search = ref_port_license_key((string) ($input['search']['value'] ?? ''));
     $status = (string) ($input['source_status'] ?? '');
@@ -160,7 +161,7 @@ try {
             'actions' => ref_port_actions($matches, (string) $source['id'], ref_port_source_can_add((string) $session->role, $source['license_no'] ?? null, $matches, $source['province_id'], $source['usedat'] ?? null)),
         ];
     }
-    ref_port_datatable_respond(['draw' => $draw, 'recordsTotal' => $total, 'recordsFiltered' => $filtered, 'data' => $data]);
+    ref_port_datatable_respond(['draw' => $draw, 'recordsTotal' => $total, 'recordsFiltered' => $filtered, 'data' => $data, 'summary' => $summary]);
 } catch (Throwable $exception) {
     error_log('Ref port datatable query failed | ' . $exception->getMessage());
     ref_port_datatable_respond(['draw' => $draw, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => [], 'error' => t('ref_port', 'load_failed')], 500);

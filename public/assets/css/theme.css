@@ -170,6 +170,45 @@ a:hover {
     background: var(--surface);
 }
 
+.topbar #alertsDropdown,
+.topbar #languageDropdown {
+    color: var(--primary-dark);
+    color: color-mix(in srgb, var(--primary-dark) 85%, var(--text));
+    background-color: transparent;
+}
+
+.topbar #alertsDropdown:hover,
+.topbar #alertsDropdown:focus,
+.topbar #alertsDropdown:active,
+.topbar #alertsDropdown[aria-expanded="true"],
+.topbar #languageDropdown:hover,
+.topbar #languageDropdown:focus,
+.topbar #languageDropdown:active,
+.topbar #languageDropdown[aria-expanded="true"] {
+    background-color: var(--primary-light);
+}
+
+.topbar .dropdown-menu[aria-labelledby="languageDropdown"] .dropdown-item.active,
+.topbar .dropdown-menu[aria-labelledby="languageDropdown"] .dropdown-item:hover,
+.topbar .dropdown-menu[aria-labelledby="languageDropdown"] .dropdown-item:focus,
+.topbar .dropdown-menu[aria-labelledby="languageDropdown"] .dropdown-item:active {
+    background-color: var(--primary-light);
+    color: var(--text);
+}
+
+.topbar .dropdown-menu[aria-labelledby="languageDropdown"] .dropdown-item:focus-visible,
+#languageDropdown:focus-visible,
+#alertsDropdown:focus-visible {
+    outline: 2px solid var(--primary-dark);
+    outline-offset: -2px;
+}
+
+.topbar .dropdown-menu[aria-labelledby="alertsDropdown"] .dropdown-header {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: var(--text-on-primary);
+}
+
 #wrapper #content-wrapper {
     background: var(--background);
 }

@@ -63,6 +63,30 @@ include(SHARED_PATH . '/topbar.php');
         </ol>
     </nav>
 
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-body">
+                    <div class="text-primary font-weight-bold"><?php echo h(t('ref_port', 'summary_pipo_total')); ?></div>
+                    <div class="h3" id="summaryPipoTotal">—</div>
+                    <div><?php echo h(t('ref_port', 'summary_pipo_unmatched')); ?>: <strong id="summaryPipoUnmatched">—</strong></div>
+                    <div><?php echo h(t('ref_port', 'summary_no_license')); ?>: <strong id="summaryPipoNoLicense">—</strong></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-body">
+                    <div class="text-primary font-weight-bold"><?php echo h(t('ref_port', 'summary_urans_total')); ?></div>
+                    <div class="h3" id="summaryUransTotal">—</div>
+                    <div><?php echo h(t('ref_port', 'summary_urans_unmatched')); ?>: <strong id="summaryUransUnmatched">—</strong></div>
+                    <div><?php echo h(t('ref_port', 'summary_no_license')); ?>: <strong id="summaryUransNoLicense">—</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <p class="text-muted small"><?php echo h(t('ref_port', 'summary_note')); ?></p>
+
     <div class="card shadow mb-4">
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary"><?php echo h(t('ref_port', 'filter')); ?></h6>
@@ -332,6 +356,16 @@ $(document).ready(function () {
             ajax: {
                 url: "<?php echo url_for('/ref_port/datatables.php'); ?>",
                 type: 'POST',
+                dataSrc: function (json) {
+                    const summary = json.summary;
+                    $('#summaryPipoTotal').text(summary.pipo_total);
+                    $('#summaryUransTotal').text(summary.urans_total);
+                    $('#summaryPipoUnmatched').text(summary.pipo_unmatched);
+                    $('#summaryUransUnmatched').text(summary.urans_unmatched);
+                    $('#summaryPipoNoLicense').text(summary.pipo_no_license);
+                    $('#summaryUransNoLicense').text(summary.urans_no_license);
+                    return json.data;
+                },
                 data: function (d) {
                     d.source_status = $('#filterStatus').val();
                     d.province = $('#filterProvince').val();
@@ -340,6 +374,7 @@ $(document).ready(function () {
                     d.search.value = $('#filterKeyword').val();
                 },
                 error: function () {
+                    $('#summaryPipoTotal, #summaryUransTotal, #summaryPipoUnmatched, #summaryUransUnmatched, #summaryPipoNoLicense, #summaryUransNoLicense').text('—');
                     Swal.fire({
                         icon: 'error',
                         title: <?php echo json_encode(t('ref_port', 'load_failed')); ?>

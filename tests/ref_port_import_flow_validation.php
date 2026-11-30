@@ -154,8 +154,8 @@ if (($argv[1] ?? '') === '--worker') {
     if (isset($argv[5]) && $argv[5] !== '') {
         $_POST['action'] = $argv[5];
     }
-    if ($case === 'table') {
-        $_POST = ['draw' => 1, 'length' => 10];
+    if ($case === 'table' || $case === 'table_filtered') {
+        $_POST = ['draw' => 1, 'length' => 10, 'search' => ['value' => $case === 'table_filtered' ? 'no matching port' : '']];
         $path = dirname(__DIR__) . '/public/ref_port/datatables.php';
         $marker = 'function ref_port_datatable_respond(';
     } else {
@@ -199,6 +199,16 @@ function import_test_request(string $case, string $path, string $role = 'admin',
     }
     return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
 }
+
+require_once dirname(__DIR__) . '/private/helpers/ref_port_license.php';
+$summary = ref_port_match_summary(
+    [['license_no' => ' MATCH '], ['license_no' => 'match'], ['license_no' => 'pipo-only'], ['license_no' => '']],
+    [['license_no' => 'match', 'is_active' => 0], ['license_no' => 'urans-only', 'is_active' => 1], ['license_no' => null]]
+);
+import_test_check($summary === [
+    'pipo_total' => 4, 'urans_total' => 3, 'pipo_unmatched' => 1, 'urans_unmatched' => 1,
+    'pipo_no_license' => 1, 'urans_no_license' => 1,
+], 'summary counts rows across statuses, matches normalized licenses, and separates missing licenses');
 
 $path = tempnam(sys_get_temp_dir(), 'urans_port_fixture_');
 if ($path === false) {
@@ -246,7 +256,12 @@ try {
         $result = import_test_request($case, $path);
         import_test_check(!$result['success'] && !empty($result['message']), $case . ' blocks the form with an error');
     }
-    $before = import_test_request('table', $path)['data'][0];
+    $table = import_test_request('table', $path);
+    $filtered_table = import_test_request('table_filtered', $path);
+    import_test_check($table['summary']['pipo_total'] === 1 && $table['summary']['urans_total'] === 0
+        && $table['summary']['pipo_unmatched'] === 1 && $filtered_table['recordsFiltered'] === 0
+        && $filtered_table['summary'] === $table['summary'], 'summary is included and independent of table filters');
+    $before = $table['data'][0];
     import_test_check($before['presence'] === 'Not present' && strpos($before['actions'], 'js-add-source-port') !== false, 'unmatched source displays add button');
     foreach (['superuser', 'outside', 'disabled', 'changed_license', 'missing_name', 'save_missing', 'save_duplicate', 'save_unavailable', 'audit_failure', 'notification_failure'] as $case) {
         $result = import_test_request($case, $path);
@@ -263,8 +278,16 @@ try {
         && $row['district'] === 'Edited district' && $row['pipo_center'] === 'Edited center'
         && $row['port_activity_type'] === 'Edited type' && $row['operator_name'] === 'Test operator', 'edited form values are saved');
     import_test_check((int) $db->query('SELECT record_id FROM audit_fixture')->fetchColumn() === (int) $row['id'], 'audit uses the reference ID');
-    $after = import_test_request('table', $path)['data'][0];
+    $table = import_test_request('table', $path);
+    import_test_check($table['summary']['urans_total'] === 1 && $table['summary']['pipo_unmatched'] === 0
+        && $table['summary']['urans_unmatched'] === 0, 'summary refreshes after a matching port is added');
+    $after = $table['data'][0];
     import_test_check($after['presence'] === 'Present' && strpos($after['actions'], 'js-add-source-port') === false, 'table reflects the new record and hides add button');
+    import_test_check(trim(strip_tags($after['actions'])) === ''
+        && strpos($after['actions'], 'data-id="' . $created['id'] . '"') !== false
+        && strpos($after['actions'], 'js-open-view-port-modal') !== false
+        && strpos($after['actions'], 'js-toggle-port-status') !== false,
+        'action icons hide the reference ID while retaining their target');
     $duplicate = import_test_request('create', $path);
     import_test_check(!$duplicate['success'] && (int) $db->query('SELECT COUNT(*) FROM ref_port')->fetchColumn() === 1, 'duplicate save is rejected');
     $deactivate = import_test_request('role_check', $path, 'admin', 'deactivate');
