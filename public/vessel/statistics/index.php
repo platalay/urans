@@ -10,6 +10,7 @@ $show_top_search = false;
 $show_notifications = true;
 
 $database = Database::connect();
+VesselLicenseStatusService::syncAll($database, 'vessel_statistics');
 
 $load_error = false;
 

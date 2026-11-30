@@ -72,11 +72,16 @@ try {
             ]);
         }
 
+        VesselLicenseStatusService::syncForVessel($database, (int) $vessel_master_id, 'notification_license_lookup');
         $sql_licenses = "
-            SELECT license_no
-            FROM vessel_licenses
-            WHERE vessel_id = :vessel_id
-            ORDER BY id ASC
+            SELECT vl.license_no
+            FROM vessel_licenses vl
+            INNER JOIN vessel_master vm ON vm.id = vl.vessel_id
+            WHERE vl.vessel_id = :vessel_id
+              AND vl.is_active = 1
+              AND vm.is_active = 1
+              AND vm.deleted_at IS NULL
+            ORDER BY vl.id ASC
         ";
         $stmt_licenses = $database->prepare($sql_licenses);
         $stmt_licenses->execute([
@@ -115,10 +120,13 @@ try {
         ]);
     }
 
+    VesselLicenseStatusService::syncAll($database, 'notification_vessel_lookup');
     $sql_search = "
         SELECT id, vessel_name, registry_id
         FROM vessel_master
         WHERE TRIM(COALESCE(vessel_name, '')) <> ''
+          AND deleted_at IS NULL
+          AND is_active = 1
     ";
 
     $params = [];

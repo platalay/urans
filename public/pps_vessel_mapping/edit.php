@@ -207,6 +207,10 @@ $vessel_search = trim((string) ($_GET['vessel_search'] ?? ''));
 $vessel_results = [];
 $selected_vessel = null;
 
+if ($vessel_search !== '' || isset($_GET['selected_vessel_id'])) {
+    VesselLicenseStatusService::syncAll($database, 'pps_mapping_options');
+}
+
 if ($vessel_search !== '') {
     $stmt_vessels = $database->prepare(
         "SELECT id, vessel_name, registry_id, license_no, vessel_type, flag_country, owner_name

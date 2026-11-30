@@ -84,7 +84,7 @@ if (!$vessel) {
 }
 
 $sql_licenses = "
-    SELECT id, license_no, expiry_date, is_active
+    SELECT id, license_no, expiry_date, is_active, manual_deactivated
     FROM vessel_licenses
     WHERE vessel_id = :vessel_id
     ORDER BY id DESC
@@ -357,14 +357,16 @@ include(SHARED_PATH . '/topbar.php');
                                 <?php foreach ($licenses as $license_item) { ?>
                                     <?php
                                     $license_active = (int) $license_item['is_active'] === 1;
-                                    $target_status = $license_active ? 0 : 1;
-                                    $target_label = t('vessel', $license_active ? 'license_inactive' : 'license_active');
-                                    $command_label = t('vessel', $license_active ? 'deactivate_license' : 'activate_license');
+                                    $license_held = (int) $license_item['manual_deactivated'] === 1;
+                                    $target_status = $license_held ? 1 : 0;
+                                    $command_label = t('vessel', $license_held ? 'activate_license' : 'deactivate_license');
+                                    $target_label = $command_label;
                                     ?>
                                     <div class="d-flex flex-wrap align-items-center justify-content-between border-bottom py-2" data-license-id="<?= h((string) $license_item['id']); ?>">
                                         <span class="text-break mr-2">
                                             <?= h(vessel_detail_value($license_item['license_no'])); ?>
                                             <span class="small text-muted d-block"><?= h(t('vessel', 'license_expiry_date')); ?>: <?= h(vessel_detail_value($license_item['expiry_date'] ?? null)); ?></span>
+                                            <?php if ($license_held) { ?><span class="small text-muted d-block"><?= h(t('vessel', 'manually_deactivated')); ?></span><?php } ?>
                                         </span>
                                         <div class="d-inline-flex align-items-center flex-shrink-0">
                                             <span class="badge <?= $license_active ? 'badge-success' : 'badge-secondary'; ?> mr-2" data-license-status="<?= $license_active ? '1' : '0'; ?>"><?= h(t('vessel', $license_active ? 'license_active' : 'license_inactive')); ?></span>
@@ -375,7 +377,7 @@ include(SHARED_PATH . '/topbar.php');
                                                     <input type="hidden" name="license_id" value="<?= h((string) $license_item['id']); ?>">
                                                     <input type="hidden" name="is_active" value="<?= $target_status; ?>">
                                                     <button type="submit" class="btn btn-outline-secondary btn-sm" title="<?= h($command_label); ?>" aria-label="<?= h($command_label); ?>">
-                                                        <i class="fas <?= $license_active ? 'fa-toggle-on' : 'fa-toggle-off'; ?>" aria-hidden="true"></i>
+                                                        <i class="fas <?= $license_held ? 'fa-toggle-off' : 'fa-toggle-on'; ?>" aria-hidden="true"></i>
                                                     </button>
                                                 </form>
                                             <?php } ?>

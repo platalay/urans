@@ -61,6 +61,7 @@ class VesselLicenseStatusService
             return false;
         }
 
+        self::syncForVessel($database, $vesselId, 'vessel_eligibility');
         $lockClause = $forUpdate && $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
             ? ' FOR UPDATE'
             : '';
@@ -83,13 +84,14 @@ class VesselLicenseStatusService
              FROM vessel_licenses
              WHERE vessel_id = :vessel_id
                AND is_active = 1
+               AND manual_deactivated = 0
                AND expiry_date >= :current_date
              ORDER BY id ASC
              LIMIT 1' . $lockClause
         );
         $license->execute([
             ':vessel_id' => $vesselId,
-            ':current_date' => date('Y-m-d'),
+            ':current_date' => self::today(),
         ]);
 
         return $license->fetchColumn() !== false;
@@ -108,6 +110,69 @@ class VesselLicenseStatusService
         }
 
         return ['status' => 0, 'reason' => 'no_active_unexpired_license'];
+    }
+
+    public static function today(): string
+    {
+        return (new DateTimeImmutable('now', new DateTimeZone('Asia/Bangkok')))->format('Y-m-d');
+    }
+
+    public static function resolveLicenseStatus(array $license, ?string $today = null): array
+    {
+        if ((int) $license['manual_deactivated'] === 1) {
+            return ['status' => 0, 'reason' => 'manual_deactivation'];
+        }
+        if (empty($license['expiry_date'])) {
+            return ['status' => 0, 'reason' => 'missing_expiry'];
+        }
+        return $license['expiry_date'] >= ($today ?? self::today())
+            ? ['status' => 1, 'reason' => 'unexpired_license']
+            : ['status' => 0, 'reason' => 'expired_license'];
+    }
+
+    public static function setLicenseManualDeactivation(PDO $database, int $vesselId, int $licenseId, bool $deactivated): array
+    {
+        return self::withinTransaction($database, static function () use ($database, $vesselId, $licenseId, $deactivated): array {
+            $lock = $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+            $vessel = $database->prepare('SELECT id FROM vessel_master WHERE id = ? AND deleted_at IS NULL' . $lock);
+            $vessel->execute([$vesselId]);
+            if (!$vessel->fetchColumn()) {
+                throw new OutOfBoundsException('Vessel not available for license status management.');
+            }
+            $statement = $database->prepare('SELECT id, is_active, manual_deactivated, expiry_date FROM vessel_licenses WHERE id = ? AND vessel_id = ?' . $lock);
+            $statement->execute([$licenseId, $vesselId]);
+            $license = $statement->fetch(PDO::FETCH_ASSOC);
+            if (!$license) {
+                throw new OutOfBoundsException('License not available for status management.');
+            }
+            $effective = $license;
+            $effective['manual_deactivated'] = (int) $deactivated;
+            $decision = self::resolveLicenseStatus($effective);
+            $changes = [];
+            foreach (['manual_deactivated' => (int) $deactivated, 'is_active' => $decision['status']] as $field => $value) {
+                if ((int) $license[$field] !== $value) {
+                    $changes[$field] = ['old' => (int) $license[$field], 'new' => $value];
+                }
+            }
+            if ($changes !== []) {
+                $update = $database->prepare('UPDATE vessel_licenses SET manual_deactivated = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
+                $update->execute([(int) $deactivated, $decision['status'], $licenseId]);
+                if ($update->rowCount() !== 1) {
+                    throw new RuntimeException('Unexpected manual License status update count.');
+                }
+                if (!Audit::log('VESSEL_UPDATE', 'vessel_licenses', $licenseId, json_encode([
+                    'system_generated' => false,
+                    'trigger' => 'license_status_change',
+                    'vessel_id' => $vesselId,
+                    'reason' => $deactivated ? 'manual_deactivation' : 'manual_reactivation',
+                    'license_reason' => $decision['reason'],
+                    'changes' => $changes,
+                ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR))) {
+                    throw new RuntimeException('Unable to write manual License status audit.');
+                }
+            }
+            return self::syncForVessel($database, $vesselId, 'license_status_change');
+        });
     }
 
     public static function setManualDeactivation(PDO $database, bool $deactivated, ?int $vesselId): array
@@ -130,13 +195,8 @@ class VesselLicenseStatusService
                 return ['updated' => 0];
             }
             $summaries = self::licenseSummaries($database, $vessels);
-            $now = $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? 'NOW()' : 'CURRENT_TIMESTAMP';
-            $update = $database->prepare(
-                'UPDATE vessel_master
-                 SET manual_deactivated = :manual, is_active = :active, updated_at = ' . $now . '
-                 WHERE id = :id AND deleted_at IS NULL'
-            );
-            $updated = 0;
+            $cases = [];
+            $descriptions = [];
             foreach ($vessels as $vessel) {
                 $id = (int) $vessel['id'];
                 $decision = self::resolveStatus($summaries[$id] ?? []);
@@ -151,23 +211,31 @@ class VesselLicenseStatusService
                 if ($changes === []) {
                     continue;
                 }
-                $update->execute([':manual' => $newManual, ':active' => $newActive, ':id' => $id]);
-                if ($update->rowCount() !== 1) {
-                    throw new RuntimeException('Unexpected manual Vessel status update count.');
-                }
-                $description = json_encode([
+                $cases[] = 'WHEN ' . $id . ' THEN ' . $newActive;
+                $descriptions[$id] = json_encode([
                     'system_generated' => false,
                     'trigger' => $vesselId === null ? 'vessel_manual_status_all' : 'vessel_manual_status',
                     'reason' => $deactivated ? 'manual_deactivation' : 'manual_reactivation',
                     'license_reason' => $decision['reason'],
                     'changes' => $changes,
                 ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            }
+            if ($cases !== []) {
+                $count = $database->exec(
+                    'UPDATE vessel_master SET manual_deactivated = ' . (int) $deactivated .
+                    ', is_active = CASE id ' . implode(' ', $cases) . ' END, updated_at = CURRENT_TIMESTAMP
+                     WHERE id IN (' . implode(',', array_keys($descriptions)) . ') AND deleted_at IS NULL'
+                );
+                if ($count !== count($descriptions)) {
+                    throw new RuntimeException('Unexpected manual Vessel status update count.');
+                }
+            }
+            foreach ($descriptions as $id => $description) {
                 if (!Audit::log('VESSEL_UPDATE', 'vessel_master', $id, $description)) {
                     throw new RuntimeException('Unable to write manual Vessel status audit.');
                 }
-                $updated++;
             }
-            return ['updated' => $updated];
+            return ['updated' => count($descriptions)];
         });
     }
 
@@ -199,9 +267,27 @@ class VesselLicenseStatusService
             return ['updated' => 0];
         }
 
-        $summaries = self::licenseSummaries($database, $vessels);
-        $updated = 0;
-        $now = $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? 'NOW()' : 'CURRENT_TIMESTAMP';
+        $today = self::today();
+        $ids = array_map('intval', array_column($vessels, 'id'));
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $lock = $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+        $statement = $database->prepare(
+            'SELECT id, is_active, manual_deactivated, expiry_date FROM vessel_licenses
+             WHERE vessel_id IN (' . $placeholders . ') ORDER BY id ASC' . $lock
+        );
+        $statement->execute($ids);
+        $licenseChanges = [];
+        foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $license) {
+            $decision = self::resolveLicenseStatus($license, $today);
+            if ((int) $license['is_active'] !== $decision['status']) {
+                $licenseChanges[(int) $license['id']] = [
+                    'old' => (int) $license['is_active'], 'new' => $decision['status'], 'reason' => $decision['reason'],
+                ];
+            }
+        }
+        self::updateStatuses($database, 'vessel_licenses', $licenseChanges, $trigger);
+        $summaries = self::licenseSummaries($database, $vessels, $today);
+        $vesselChanges = [];
         foreach ($vessels as $vessel) {
             $vesselId = (int) $vessel['id'];
             $decision = (int) $vessel['manual_deactivated'] === 1
@@ -214,42 +300,47 @@ class VesselLicenseStatusService
                 continue;
             }
 
-            $update = $database->prepare(
-                'UPDATE vessel_master
-                 SET is_active = :new_status, updated_at = ' . $now . '
-                 WHERE id = :vessel_id
-                   AND is_active = :old_status
-                   AND deleted_at IS NULL'
-            );
-            $update->execute([
-                ':new_status' => $newStatus,
-                ':vessel_id' => $vesselId,
-                ':old_status' => $oldStatus,
-            ]);
-            if ($update->rowCount() !== 1) {
-                throw new RuntimeException('Vessel status changed while its row was locked.');
-            }
+            $vesselChanges[$vesselId] = ['old' => $oldStatus, 'new' => $newStatus, 'reason' => $decision['reason']];
+        }
+        self::updateStatuses($database, 'vessel_master', $vesselChanges, $trigger);
+        return ['updated' => count($vesselChanges)];
+    }
 
+    private static function updateStatuses(PDO $database, string $table, array $changes, string $trigger): void
+    {
+        if ($changes === []) {
+            return;
+        }
+        $cases = [];
+        foreach ($changes as $id => $change) {
+            $cases[] = 'WHEN ' . (int) $id . ' THEN ' . (int) $change['new'];
+        }
+        $count = $database->exec(
+            'UPDATE ' . $table . ' SET is_active = CASE id ' . implode(' ', $cases) . ' END,
+             updated_at = CURRENT_TIMESTAMP WHERE id IN (' . implode(',', array_map('intval', array_keys($changes))) . ')'
+        );
+        if ($count !== count($changes)) {
+            throw new RuntimeException('Unexpected automatic status update count for ' . $table . '.');
+        }
+        foreach ($changes as $id => $change) {
             $description = json_encode([
                 'system_generated' => true,
                 'trigger' => $trigger,
-                'reason' => $decision['reason'],
-                'changes' => ['is_active' => ['old' => $oldStatus, 'new' => $newStatus]],
+                'reason' => $change['reason'],
+                'changes' => ['is_active' => ['old' => $change['old'], 'new' => $change['new']]],
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-            if (!Audit::log('VESSEL_STATUS_AUTO_UPDATE', 'vessel_master', $vesselId, $description)) {
-                throw new RuntimeException('Unable to write automatic vessel status audit.');
+            $action = $table === 'vessel_master' ? 'VESSEL_STATUS_AUTO_UPDATE' : 'VESSEL_LICENSE_STATUS_AUTO_UPDATE';
+            if (!Audit::log($action, $table, $id, $description)) {
+                throw new RuntimeException('Unable to write automatic status audit for ' . $table . '.');
             }
-            $updated++;
         }
-
-        return ['updated' => $updated];
     }
 
-    private static function licenseSummaries(PDO $database, array $vessels): array
+    private static function licenseSummaries(PDO $database, array $vessels, ?string $today = null): array
     {
         $vesselIds = array_column($vessels, 'id');
         $placeholders = [];
-        $parameters = [':current_date' => date('Y-m-d')];
+        $parameters = [':current_date' => $today ?? self::today()];
         foreach ($vesselIds as $index => $vesselId) {
             $placeholder = ':vessel_id_' . $index;
             $placeholders[] = $placeholder;
@@ -259,7 +350,7 @@ class VesselLicenseStatusService
             'SELECT
                 vessel_id,
                 COUNT(*) AS total_count,
-                SUM(CASE WHEN is_active = 1 AND expiry_date >= :current_date THEN 1 ELSE 0 END) AS unexpired_active_count
+                SUM(CASE WHEN is_active = 1 AND manual_deactivated = 0 AND expiry_date >= :current_date THEN 1 ELSE 0 END) AS unexpired_active_count
              FROM vessel_licenses
              WHERE vessel_id IN (' . implode(',', $placeholders) . ')
              GROUP BY vessel_id'

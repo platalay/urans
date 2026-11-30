@@ -20,6 +20,8 @@ if ($id <= 0) {
     redirect_to(url_for('/vessel/vessel_master.php'));
 }
 
+VesselLicenseStatusService::syncForVessel($database, $id, 'vessel_edit');
+
 $sql_find = "
     SELECT
         id,

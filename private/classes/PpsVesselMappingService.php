@@ -26,6 +26,7 @@ class PpsVesselMappingService
         }
 
         try {
+            VesselLicenseStatusService::syncForVessel($database, $newVesselId, 'pps_mapping_change');
             $stmtMapping = $database->prepare(
                 'SELECT vessel_id, source_vessel_name, source_registration_no
                  FROM pps_vessel_mapping

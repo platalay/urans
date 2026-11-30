@@ -74,14 +74,17 @@ if (!empty($notification['vessel_master_id'])) {
 }
 
 /* Load vessel master */
+VesselLicenseStatusService::syncAll($database, 'notification_edit_options');
 $sql_vessels = "
     SELECT id, vessel_name, registry_id
     FROM vessel_master
+    WHERE (deleted_at IS NULL AND is_active = 1)
+       OR id = :current_vessel_id
     ORDER BY vessel_name ASC
 ";
 
 $stmt_vessels = $database->prepare($sql_vessels);
-$stmt_vessels->execute();
+$stmt_vessels->execute([':current_vessel_id' => (int) ($notification['vessel_master_id'] ?? 0)]);
 $vessels = $stmt_vessels->fetchAll();
 
 /* Load species */
@@ -205,7 +208,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $validated_vessel = $stmt_validate_vessel->fetch(PDO::FETCH_ASSOC) ?: null;
 
-            if (!$validated_vessel) {
+            $changing_vessel = (int) $vessel_master_id_int !== (int) ($notification['vessel_master_id'] ?? 0);
+            if (!$validated_vessel || ($changing_vessel && !VesselLicenseStatusService::hasActiveLicenseWithValidExpiry($database, (int) $vessel_master_id_int))) {
                 $errors[] = $vessel_validation_error;
             } else {
                 $db_vessel_name = trim((string) ($validated_vessel['vessel_name'] ?? ''));
@@ -224,11 +228,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             SELECT license_no
             FROM vessel_licenses
             WHERE vessel_id = :vessel_id
+              AND (:keep_history = 1 OR is_active = 1)
             ORDER BY id ASC
         ";
         $stmt_licenses = $database->prepare($sql_licenses);
         $stmt_licenses->execute([
-            ':vessel_id' => (int) $vessel_master_id
+            ':vessel_id' => (int) $vessel_master_id,
+            ':keep_history' => (int) ((int) $vessel_master_id === (int) ($notification['vessel_master_id'] ?? 0)),
         ]);
         $license_rows = $stmt_licenses->fetchAll(PDO::FETCH_ASSOC) ?: [];
         foreach ($license_rows as $license_row) {
@@ -244,6 +250,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
 
             $database->beginTransaction();
+            if ((int) $validated_vessel['id'] !== (int) ($notification['vessel_master_id'] ?? 0)
+                && !VesselLicenseStatusService::hasActiveLicenseWithValidExpiry($database, (int) $validated_vessel['id'], true)) {
+                throw new DomainException($vessel_validation_error);
+            }
 
             /* Update notification */
             $sql_update = "

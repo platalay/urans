@@ -75,6 +75,7 @@ desktop.ini
 !private/database/migrations/20261021_data_correction_reply_attachments.sql
 !private/database/migrations/20261022_vessel_license_expiry.sql
 !private/database/migrations/20261022_vessel_manual_deactivation.sql
+!private/database/migrations/20261130_vessel_license_manual_deactivation.sql
 *.dump
 
 # Certificates & Keys

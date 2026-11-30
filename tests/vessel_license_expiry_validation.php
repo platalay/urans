@@ -98,7 +98,7 @@ $database = new PDO('sqlite::memory:', null, null, [
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
 ]);
 $database->exec("CREATE TABLE vessel_master (id INTEGER PRIMARY KEY, flag_country TEXT NOT NULL DEFAULT 'MYANMAR', is_active INTEGER NOT NULL, manual_deactivated INTEGER NOT NULL DEFAULT 0, updated_at TEXT, deleted_at TEXT)");
-$database->exec('CREATE TABLE vessel_licenses (id INTEGER PRIMARY KEY, vessel_id INTEGER NOT NULL, license_no TEXT NOT NULL, is_active INTEGER NOT NULL, expiry_date TEXT)');
+$database->exec('CREATE TABLE vessel_licenses (id INTEGER PRIMARY KEY, vessel_id INTEGER NOT NULL, license_no TEXT NOT NULL, is_active INTEGER NOT NULL, manual_deactivated INTEGER NOT NULL DEFAULT 0, expiry_date TEXT, updated_at TEXT)');
 $database->exec('CREATE TABLE vessel_dqf_flag (id INTEGER PRIMARY KEY AUTOINCREMENT, vessel_id INTEGER NOT NULL, based_on_version_id INTEGER, dqf_code TEXT NOT NULL, severity TEXT NOT NULL, score REAL, evidence_json TEXT, detected_at TEXT, detected_by TEXT, is_active INTEGER NOT NULL, resolved_at TEXT, resolved_by INTEGER, resolve_note TEXT, created_at TEXT, updated_at TEXT)');
 $database->exec('CREATE INDEX idx_vessel_licenses_status_expiry ON vessel_licenses (vessel_id, is_active, expiry_date)');
 $master = $database->prepare('INSERT INTO vessel_master (id, is_active) VALUES (?, ?)');
@@ -112,6 +112,7 @@ foreach ([[1, 1], [2, 1], [3, 0], [4, 1], [5, 0], [6, 0], [7, 1], [8, 1], [9, 0]
 $license->execute([1, 1, 'LIC-1', 1, $today]);
 $license->execute([2, 2, 'LIC-2', 1, $yesterday]);
 $license->execute([3, 3, 'LIC-3', 0, $tomorrow]);
+$database->exec('UPDATE vessel_licenses SET manual_deactivated=1 WHERE id=3');
 $license->execute([4, 4, 'LIC-4', 1, null]);
 $license->execute([5, 5, 'LIC-5', 1, $tomorrow]);
 $license->execute([6, 6, 'LIC-6', 1, $yesterday]);
@@ -130,7 +131,7 @@ vessel_expiry_assert((int) $statuses[5] === 1, 'A future active license should a
 vessel_expiry_assert((int) $statuses[6] === 0, 'Expired licenses must not activate a vessel already marked inactive.');
 vessel_expiry_assert((int) $statuses[8] === 0, 'No active unexpired license must deactivate the vessel.');
 vessel_expiry_assert((int) $statuses[9] === 0, 'A vessel without licenses must be inactive.');
-vessel_expiry_assert(count(Audit::$events) === 5, 'Only actual status changes should be audited.');
+vessel_expiry_assert(count(Audit::$events) === 11, 'Only actual license and vessel status changes should be audited.');
 foreach ([1 => true, 2 => false, 3 => false, 4 => false, 5 => true, 9 => false] as $vesselId => $expectedUsable) {
     vessel_expiry_assert(
         VesselLicenseStatusService::hasActiveLicenseWithValidExpiry($database, $vesselId) === $expectedUsable,
@@ -138,14 +139,14 @@ foreach ([1 => true, 2 => false, 3 => false, 4 => false, 5 => true, 9 => false] 
     );
 }
 foreach (Audit::$events as $event) {
-    vessel_expiry_assert($event['action'] === 'VESSEL_STATUS_AUTO_UPDATE', 'Automatic status audit must use its distinct action.');
+    vessel_expiry_assert($event['action'] === ($event['target_table'] === 'vessel_master' ? 'VESSEL_STATUS_AUTO_UPDATE' : 'VESSEL_LICENSE_STATUS_AUTO_UPDATE'), 'Automatic status audit must use its distinct action.');
     $description = json_decode($event['description'], true);
     vessel_expiry_assert(($description['system_generated'] ?? false) === true, 'Automatic audit must identify system-generated changes.');
 }
 
 $again = VesselLicenseStatusService::syncAll($database, 'test_access');
 vessel_expiry_assert($again['updated'] === 0, 'Repeated synchronization must not issue duplicate status changes.');
-vessel_expiry_assert(count(Audit::$events) === 5, 'Repeated synchronization must not add duplicate audit entries.');
+vessel_expiry_assert(count(Audit::$events) === 11, 'Repeated synchronization must not add duplicate audit entries.');
 vessel_expiry_assert((int) $database->query("SELECT COUNT(*) FROM vessel_dqf_flag WHERE dqf_code = 'DQF-007'")->fetchColumn() === 0, 'Missing expiry must not create DQF-007.');
 vessel_expiry_assert(
     !VesselLicenseStatusService::hasActiveLicenseWithValidExpiry($database, 4),
@@ -163,13 +164,11 @@ $riskResultSource = file_get_contents(dirname(__DIR__) . '/public/inspector/noti
 vessel_expiry_assert(strpos($riskResultSource, 'FROM vessel_dqf_flag') !== false && strpos($riskResultSource, 'AND is_active = 1') !== false, 'Existing risk result must load the active DQF evidence.');
 vessel_expiry_assert(strpos($riskResultSource, 'DQF-007') === false, 'Risk Result must not special-case the removed DQF-007.');
 
-$database->exec('UPDATE vessel_licenses SET is_active = 1 WHERE id = 3');
-$opened = VesselLicenseStatusService::syncForVessel($database, 3, 'test_license_open');
+$opened = VesselLicenseStatusService::setLicenseManualDeactivation($database, 3, 3, false);
 vessel_expiry_assert($opened['updated'] === 1, 'Opening a valid license should activate the vessel.');
-$database->exec('UPDATE vessel_licenses SET is_active = 0 WHERE id = 3');
-$closed = VesselLicenseStatusService::syncForVessel($database, 3, 'test_license_close');
+$closed = VesselLicenseStatusService::setLicenseManualDeactivation($database, 3, 3, true);
 vessel_expiry_assert($closed['updated'] === 1, 'Closing the last active license should deactivate the vessel.');
-vessel_expiry_assert(count(Audit::$events) === 8, 'License-driven status transitions should each be audited once.');
+vessel_expiry_assert(count(Audit::$events) === 17, 'License-driven status transitions should each be audited once.');
 
 $master->execute([10, 1]);
 $license->execute([10, 10, 'LIC-10', 1, $yesterday]);
@@ -183,7 +182,7 @@ try {
     VesselLicenseStatusService::syncForVessel($database, 10, 'test_audit_failure');
     throw new RuntimeException('Audit failure should abort status update.');
 } catch (RuntimeException $exception) {
-    vessel_expiry_assert($exception->getMessage() === 'Unable to write automatic vessel status audit.', 'Unexpected audit failure result.');
+    vessel_expiry_assert($exception->getMessage() === 'Unable to write automatic status audit for vessel_licenses.', 'Unexpected audit failure result.');
 }
 $statusAfterAuditFailure = $database->query('SELECT is_active FROM vessel_master WHERE id = 10')->fetchColumn();
 vessel_expiry_assert((int) $statusAfterAuditFailure === 1, 'Status update must roll back if audit recording fails.');

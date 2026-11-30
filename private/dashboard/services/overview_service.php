@@ -161,6 +161,7 @@ if (!function_exists('dashboard_overview_superuser')) {
 if (!function_exists('dashboard_overview_admin')) {
     function dashboard_overview_admin()
     {
+        VesselLicenseStatusService::syncAll(dashboard_db(), 'dashboard_admin');
         $window = dashboard_notification_window_sql('n.notification_date', 180);
         $totalUsers = (int) dashboard_scalar('SELECT COUNT(*) FROM users WHERE COALESCE(is_active, 1) = 1');
         $totalVessels = (int) dashboard_scalar('SELECT COUNT(*) FROM vessel_master WHERE COALESCE(is_active, 1) = 1 AND deleted_at IS NULL');
@@ -293,6 +294,7 @@ if (!function_exists('dashboard_overview_inspector')) {
 if (!function_exists('dashboard_overview_liaison')) {
     function dashboard_overview_liaison()
     {
+        VesselLicenseStatusService::syncAll(dashboard_db(), 'dashboard_liaison');
         $userId = dashboard_user_id();
         $window = dashboard_notification_window_sql('notification_date', 180);
 

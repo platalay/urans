@@ -9,6 +9,7 @@ $show_top_search = false;
 $show_notifications = true;
 
 $database = Database::connect();
+VesselLicenseStatusService::syncAll($database, 'notification_add_options');
 
 $errors = [];
 $vessel_validation_error = 'ชื่อเรือและเลขทะเบียนไม่ตรงกับข้อมูลในระบบ กรุณาเลือกเรือจากรายการค้นหาใหม่';
@@ -28,6 +29,7 @@ $display_licenses = [];
 $sql_vessels = "
     SELECT id, vessel_name, registry_id
     FROM vessel_master
+    WHERE deleted_at IS NULL AND is_active = 1
     ORDER BY vessel_name ASC
 ";
 $stmt_vessels = $database->prepare($sql_vessels);
@@ -91,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $validated_vessel = $stmt_validate_vessel->fetch(PDO::FETCH_ASSOC) ?: null;
 
-            if (!$validated_vessel) {
+            if (!$validated_vessel || !VesselLicenseStatusService::hasActiveLicenseWithValidExpiry($database, (int) $vessel_master_id_int)) {
                 $errors[] = $vessel_validation_error;
             } else {
                 $db_vessel_name = trim((string) ($validated_vessel['vessel_name'] ?? ''));
@@ -109,6 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             SELECT license_no
             FROM vessel_licenses
             WHERE vessel_id = :vessel_id
+              AND is_active = 1
             ORDER BY id ASC
         ";
         $stmt_licenses = $database->prepare($sql_licenses);
@@ -129,6 +132,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
             $database->beginTransaction();
+            if (!VesselLicenseStatusService::hasActiveLicenseWithValidExpiry($database, (int) $validated_vessel['id'], true)) {
+                throw new DomainException($vessel_validation_error);
+            }
 
             $sql_insert = "
                 INSERT INTO notifications (
