@@ -333,87 +333,21 @@ if (!function_exists('dashboard_overview_neighboring')) {
 
         $dashboard_scope_warning_message = '';
 
-        $windowNotifications = dashboard_notification_window_sql('n.notification_date', 365);
-        $windowControls = dashboard_notification_window_sql('tc.control_date', 365);
-
-        $vessels = (int) dashboard_scalar(
-            "SELECT COUNT(DISTINCT vm.id)
-             FROM vessel_master vm
-             WHERE vm.deleted_at IS NULL
-               AND (
-                    EXISTS (
-                        SELECT 1
-                        FROM notifications n
-                        WHERE n.vessel_master_id = vm.id
-                          AND {$windowNotifications['sql']}
-                          AND COALESCE(UPPER(n.notification_status), 'ACTIVE') <> 'CANCELLED'
-                    )
-                    OR EXISTS (
-                        SELECT 1
-                        FROM transhipment_controls tc
-                        INNER JOIN notifications n2 ON n2.id = tc.notification_id
-                        WHERE n2.vessel_master_id = vm.id
-                          AND {$windowControls['sql']}
-                    )
-               )",
-            array_merge($windowNotifications['params'], $windowControls['params'])
-        );
-
-        $notificationsScoped = (int) dashboard_scalar(
-            "SELECT COUNT(DISTINCT n.id)
-             FROM notifications n
-             WHERE {$windowNotifications['sql']}
-               AND COALESCE(UPPER(n.notification_status), 'ACTIVE') <> 'CANCELLED'",
-            $windowNotifications['params']
-        );
-
-        $completedNotificationsScoped = (int) dashboard_scalar(
-            "SELECT COUNT(DISTINCT n.id)
-             FROM notifications n
-             WHERE {$windowNotifications['sql']}
-               AND COALESCE(UPPER(n.notification_status), 'ACTIVE') = 'COMPLETED'",
-            $windowNotifications['params']
-        );
-
-        $completedControlsScoped = (int) dashboard_scalar(
-            "SELECT COUNT(DISTINCT tc.id)
-             FROM transhipment_controls tc
-             WHERE {$windowControls['sql']}
-               AND UPPER(COALESCE(tc.control_status, 'DRAFT')) = 'COMPLETED'",
-            $windowControls['params']
-        );
-
-        $openNotificationsScoped = (int) dashboard_scalar(
-            "SELECT COUNT(DISTINCT n.id)
-             FROM notifications n
-             WHERE {$windowNotifications['sql']}
-               AND COALESCE(UPPER(n.notification_status), 'ACTIVE') NOT IN ('COMPLETED', 'CANCELLED')",
-            $windowNotifications['params']
-        );
-
-        $openControlsScoped = (int) dashboard_scalar(
-            "SELECT COUNT(DISTINCT tc.id)
-             FROM transhipment_controls tc
-             WHERE {$windowControls['sql']}
-               AND (
-                    UPPER(COALESCE(tc.control_status, 'DRAFT')) NOT IN ('COMPLETED', 'NOT_USED')
-                    OR UPPER(COALESCE(tc.unloading_status, 'PENDING')) NOT IN ('COMPLETED', 'NOT_USED')
-               )",
-            $windowControls['params']
-        );
-
-        $completedScoped = $completedNotificationsScoped + $completedControlsScoped;
-        $openScoped = $openNotificationsScoped + $openControlsScoped;
-
-        $meta = dashboard_data_as_of_meta('data_origin_shared');
-        $meta[] = t('dashboard', 'operational_window_12_months');
-        $meta[] = t('dashboard', 'neighboring_scope_description_thailand');
+        $vessels = (int) dashboard_scalar('SELECT COUNT(*) FROM vessel_master WHERE deleted_at IS NULL');
+        $range = StatisticsService::rollingYearRange();
+        $startDate = $range['start'];
+        $endDate = $range['end'];
+        $ppsCounts = StatisticsService::portEntryCounts($startDate, $endDate);
+        $vesselMeta = [t('dashboard', 'data_origin') . ': Vessel Master'];
+        $ppsMeta = [
+            t('dashboard', 'data_origin') . ': PPS',
+            t('dashboard', 'date') . ': ' . dashboard_format_as_of_date($startDate) . ' - ' . dashboard_format_as_of_date($endDate),
+        ];
 
         return [
-            dashboard_card('vessel_in_scope', $vessels, 'vessels', 'primary', 'fas fa-ship', $meta),
-            dashboard_card('notifications_in_scope_12_months', $notificationsScoped, 'notifications', 'info', 'fas fa-file-alt', $meta),
-            dashboard_card('completed_in_scope_12_months', $completedScoped, 'items', 'success', 'fas fa-check-circle', $meta),
-            dashboard_card('open_notifications_in_scope', $openScoped, 'items', 'warning', 'fas fa-hourglass-half', $meta),
+            dashboard_card('neighboring_registered_vessels', $vessels, 'vessels', 'primary', 'fas fa-ship', $vesselMeta),
+            dashboard_card('neighboring_unique_vessels_12_months', $ppsCounts['distinct_vessel_count'], 'vessels', 'info', 'fas fa-ship', $ppsMeta),
+            dashboard_card('neighboring_port_entries_12_months', $ppsCounts['trip_count'], 'trips', 'success', 'fas fa-anchor', $ppsMeta),
         ];
     }
 }

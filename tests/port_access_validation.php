@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/private/classes/NotificationFormValidation.php';
 
 if (($argv[1] ?? '') === '--worker') {
     $role = $argv[2];
@@ -43,7 +44,12 @@ if (($argv[1] ?? '') === '--worker') {
     function t($group, $key): string { return $key; }
     function h($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
     function url_for($path): string { return $path; }
-    function redirect_to($path): void { throw new RuntimeException('redirect:' . $path); }
+    function redirect_to($path): void {
+        global $redirect;
+        $redirect = $path;
+        port_access_finish();
+        exit;
+    }
     function set_flash_message($message): void {}
     function is_post_request(): bool { return $_SERVER['REQUEST_METHOD'] === 'POST'; }
     function csrf_verify(): bool { return true; }
@@ -60,6 +66,22 @@ if (($argv[1] ?? '') === '--worker') {
     eval(substr($functions, $start, $end - $start));
     require_once dirname(__DIR__) . '/private/helpers/auth.php';
     Database::$connection = $db;
+
+    function port_access_finish(): void
+    {
+        global $db, $redirect;
+        $output = ob_get_clean();
+        echo json_encode([
+            'status' => http_response_code(),
+            'redirect' => $redirect,
+            'has_table' => str_contains($output, 'id="portTable"'),
+            'has_comparison' => str_contains($output, 'id="refPortTable"'),
+            'has_delete' => str_contains($output, 'btn-delete-port') || str_contains($output, '/port/delete.php'),
+            'has_invalid_port_error' => str_contains($output, 'invalid_port_selection'),
+            'port_id' => (int) $db->query('SELECT port_id FROM notification_port WHERE id = 5')->fetchColumn(),
+            'port_count' => (int) $db->query('SELECT COUNT(*) FROM ref_port')->fetchColumn(),
+        ], JSON_THROW_ON_ERROR);
+    }
 
     $paths = [
         'comparison' => '/public/ref_port/index.php',
@@ -91,23 +113,11 @@ if (($argv[1] ?? '') === '--worker') {
     try {
         eval('?><?php ' . $code);
     } catch (RuntimeException $exception) {
-        if (str_starts_with($exception->getMessage(), 'redirect:')) {
-            $redirect = substr($exception->getMessage(), 9);
-        } elseif ($exception->getMessage() !== 'fixture_exit') {
+        if ($exception->getMessage() !== 'fixture_exit') {
             throw $exception;
         }
     }
-    $output = ob_get_clean();
-    echo json_encode([
-        'status' => http_response_code(),
-        'redirect' => $redirect,
-        'has_table' => str_contains($output, 'id="portTable"'),
-        'has_comparison' => str_contains($output, 'id="refPortTable"'),
-        'has_delete' => str_contains($output, 'btn-delete-port') || str_contains($output, '/port/delete.php'),
-        'has_invalid_port_error' => str_contains($output, 'invalid_port_selection'),
-        'port_id' => (int) $db->query('SELECT port_id FROM notification_port WHERE id = 5')->fetchColumn(),
-        'port_count' => (int) $db->query('SELECT COUNT(*) FROM ref_port')->fetchColumn(),
-    ], JSON_THROW_ON_ERROR);
+    port_access_finish();
     exit;
 }
 

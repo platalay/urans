@@ -166,6 +166,13 @@ return [
     'notifications_180_days' => 'ใบแจ้งเข้าเทียบท่า 180 วันล่าสุด',
 
     'vessel_in_scope' => 'เรือต่างประเทศที่ปฏิบัติงานในไทย',
+    'neighboring_registered_vessels' => 'จำนวนเรือในทะเบียนเรือ',
+    'neighboring_unique_vessels_12_months' => 'จำนวนเรือที่เข้าเทียบท่าในไทย (12 เดือน)',
+    'neighboring_port_entries_12_months' => 'จำนวนเที่ยวเรือเข้าท่าในไทย (12 เดือน)',
+    'neighboring_monthly_unique_vessels' => 'จำนวนเรือเข้าท่าแบบไม่นับซ้ำรายเดือน',
+    'neighboring_month_year_axis' => 'เดือนและปี',
+    'neighboring_vessels_axis' => 'จำนวนเรือ (ลำ)',
+    'trips' => 'เที่ยว',
     'notifications_in_scope_12_months' => 'ใบแจ้งเข้าเทียบท่าในไทย (12 เดือน)',
     'completed_in_scope_12_months' => 'รายการปฏิบัติงานที่เสร็จสมบูรณ์',
     'open_notifications_in_scope' => 'รายการปฏิบัติงานที่ยังเปิดอยู่',

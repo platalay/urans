@@ -167,6 +167,13 @@ return [
     'notifications_180_days' => 'Port Entry Notifications (Last 180 Days)',
 
     'vessel_in_scope' => 'Foreign Vessels Operating in Thailand',
+    'neighboring_registered_vessels' => 'Registered Vessels',
+    'neighboring_unique_vessels_12_months' => 'Unique Vessels Entering Thai Ports (12 Months)',
+    'neighboring_port_entries_12_months' => 'Port Entries in Thailand (12 Months)',
+    'neighboring_monthly_unique_vessels' => 'Monthly Unique Vessels',
+    'neighboring_month_year_axis' => 'Month and Year',
+    'neighboring_vessels_axis' => 'Vessels',
+    'trips' => 'Trips',
     'notifications_in_scope_12_months' => 'Port Entry Notifications in Thailand (12 Months)',
     'completed_in_scope_12_months' => 'Completed Operations',
     'open_notifications_in_scope' => 'Open Operations',

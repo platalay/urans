@@ -88,7 +88,7 @@ return [
         ],
 
         [
-            ['code' => 'notification_statistics', 'width' => 12],
+            ['code' => 'neighboring_pps_statistics', 'width' => 12],
         ],
     ],
 

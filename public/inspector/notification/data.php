@@ -86,18 +86,31 @@ function get_transhipment_state(int $control_count, int $port_count): string {
     return 'complete';
 }
 
-function render_transhipment_badge(int $control_count, int $port_count): string {
+function render_transhipment_badge(int $notification_id, int $control_count, int $port_count, bool $can_manage): string {
     $state = get_transhipment_state($control_count, $port_count);
-
-    if ($state === 'pending') {
-        return '<span class="badge badge-secondary"><i class="fas fa-clock"></i> ' . h(t('notification', 'transhipment_pending')) . '</span>';
-    }
+    $badge_class = 'badge-secondary';
+    $icon_class = 'fa-clock';
+    $label = t('notification', 'transhipment_pending');
 
     if ($state === 'partial') {
-        return '<span class="badge badge-warning"><i class="fas fa-hourglass-half"></i> ' . h(t('notification', 'transhipment_partial')) . '</span>';
+        $badge_class = 'badge-warning';
+        $icon_class = 'fa-hourglass-half';
+        $label = t('notification', 'transhipment_partial');
+    } elseif ($state === 'complete') {
+        $badge_class = 'badge-success';
+        $icon_class = 'fa-check-circle';
+        $label = t('notification', 'transhipment_complete');
     }
 
-    return '<span class="badge badge-primary"><i class="fas fa-exchange-alt"></i> ' . h(t('notification', 'transhipment_complete')) . '</span>';
+    $content = '<i class="fas ' . $icon_class . '"></i> ' . h($label);
+    if (!$can_manage) {
+        return '<span class="badge ' . $badge_class . '">' . $content . '</span>';
+    }
+
+    $url = url_for('/transhipment_controls/create.php?notification_id=' . urlencode((string) $notification_id) . '&return_to=notification_list');
+    $tooltip = t('notification', $state === 'pending' ? 'transhipment_add_tooltip' : 'transhipment_manage_tooltip');
+
+    return '<a href="' . h($url) . '" class="badge ' . $badge_class . '" title="' . h($tooltip) . '">' . $content . '</a>';
 }
 
 function render_risk_badge(array $row, bool $is_complete): string {
@@ -161,8 +174,6 @@ function render_action_buttons(array $row): string {
     $notification_status = strtoupper((string) ($row['notification_status'] ?? 'ACTIVE'));
     $has_weight = (int) ($row['has_weight'] ?? 0) === 1;
     $has_port = (int) ($row['has_port'] ?? 0) === 1;
-    $control_count = (int) ($row['control_count'] ?? 0);
-    $port_count = (int) ($row['port_count'] ?? 0);
 
     $view_url = url_for('/inspector/notification/view.php?id=' . urlencode((string) $notification_id));
     if ($notification_status === 'CANCELLED' || $notification_status === 'COMPLETED') {
@@ -179,15 +190,8 @@ function render_action_buttons(array $row): string {
     }
 
     $edit_url = url_for('/inspector/notification/edit.php?id=' . urlencode((string) $notification_id));
-    $transhipment_url = url_for('/transhipment_controls/create.php?notification_id=' . urlencode((string) $notification_id) . '&return_to=notification_list');
     $action_url = url_for('/inspector/notification/delete.php');
     $complete_url = url_for('/inspector/notification/complete.php');
-
-    $transhipment_state = get_transhipment_state($control_count, $port_count);
-    $transhipment_tooltip = t('notification', 'transhipment_add_tooltip');
-    if ($transhipment_state !== 'pending') {
-        $transhipment_tooltip = t('notification', 'transhipment_manage_tooltip');
-    }
 
     $cancel_and_delete_html = '';
     if (!$has_weight && !$has_port) {
@@ -251,13 +255,6 @@ function render_action_buttons(array $row): string {
                style="cursor:pointer;"
                title="' . h(t('notification', 'edit')) . '">
                 <i class="fas fa-edit fa-fw"></i>
-            </a>
-
-            <a href="' . h($transhipment_url) . '"
-               class="text-primary me-2"
-               style="cursor:pointer;"
-               title="' . h($transhipment_tooltip) . '">
-                <i class="fas fa-exchange-alt fa-fw"></i>
             </a>
 
             ' . $cancel_and_delete_html . '
@@ -496,7 +493,12 @@ try {
             'risk_html' => render_risk_badge($row, $is_complete),
             'weight_html' => render_weight_badge((int) $row['id'], $has_weight),
             'port_html' => render_port_badge((int) $row['id'], $has_port),
-            'transhipment_html' => render_transhipment_badge((int) ($row['control_count'] ?? 0), (int) ($row['port_count'] ?? 0)),
+            'transhipment_html' => render_transhipment_badge(
+                (int) $row['id'],
+                (int) ($row['control_count'] ?? 0),
+                (int) ($row['port_count'] ?? 0),
+                !in_array($notification_status, ['CANCELLED', 'COMPLETED'], true)
+            ),
             'status_html' => render_notification_status_badge($notification_status, $is_complete),
             'actions_html' => render_action_buttons($row),
             'DT_RowId' => 'row-' . (int) $row['id']

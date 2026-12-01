@@ -22,15 +22,33 @@ $extra_js = [
 $table_language = [
     'lengthMenu' => t('datatable', 'length_menu'),
     'zeroRecords' => t('datatable', 'zero_records'),
+    'emptyTable' => t('notification_port', 'empty_state'),
+    'loadingRecords' => t('notification_port', 'table_loading'),
+    'processing' => t('notification_port', 'table_processing'),
     'info' => t('datatable', 'info'),
     'infoEmpty' => t('datatable', 'info_empty'),
-    'infoFiltered' => t('datatable', 'info_filtered'),
+    'infoFiltered' => t('notification_port', 'table_info_filtered'),
     'search' => t('datatable', 'search'),
+    'aria' => [
+        'sortAscending' => t('notification_port', 'table_sort_ascending'),
+        'sortDescending' => t('notification_port', 'table_sort_descending')
+    ],
     'paginate' => [
         'first' => t('datatable', 'first'),
         'last' => t('datatable', 'last'),
         'next' => t('datatable', 'next'),
         'previous' => t('datatable', 'previous')
+    ]
+];
+
+$language_menu_labels = [
+    'th' => [
+        'original' => t('topbar', 'thai_language'),
+        'label' => t('notification_port', 'language_th')
+    ],
+    'en' => [
+        'original' => t('topbar', 'english_language'),
+        'label' => t('notification_port', 'language_en')
     ]
 ];
 
@@ -54,10 +72,10 @@ include(SHARED_PATH . '/topbar.php');
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('notification_port', 'page_title')); ?></h1>
 
-        <a href="<?php echo url_for('/inspector/notification_port/add.php'); ?>"
+        <a href="<?php echo url_for('/inspector/notification/select_task.php?task=notification_port'); ?>"
            class="btn btn-primary btn-sm shadow-sm">
             <i class="fas fa-plus fa-sm text-white-50"></i>
-            <?php echo h(t('notification_port', 'add_new')); ?>
+            <?php echo h(t('notification_task_selection', 'add')); ?>
         </a>
     </div>
 
@@ -80,11 +98,11 @@ include(SHARED_PATH . '/topbar.php');
 
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Notification</th>
+                            <th><?php echo h(t('notification_port', 'record_id')); ?></th>
+                            <th><?php echo h(t('notification_port', 'notification_id')); ?></th>
                             <th><?php echo h(t('notification_port', 'order')); ?></th>
                             <th><?php echo h(t('notification_port', 'vessel_name')); ?></th>
-                            <th>เลขทะเบียนเรือ</th>
+                            <th><?php echo h(t('notification_port', 'registry_no')); ?></th>
                             <th><?php echo h(t('notification_port', 'port')); ?></th>
                             <th><?php echo h(t('notification_port', 'province')); ?></th>
                             <th><?php echo h(t('notification_port', 'arrival_date')); ?></th>
@@ -116,6 +134,15 @@ include(SHARED_PATH . '/footer_script.php');
 <script>
 $(function () {
     const tableLanguage = <?php echo $table_language_js; ?>;
+    const languageMenuLabels = <?php echo json_encode($language_menu_labels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+
+    // Keep language-menu translations local to this page, not the shared Topbar.
+    document.querySelectorAll('[aria-labelledby="languageDropdown"] a').forEach(function (link) {
+        const translation = languageMenuLabels[new URL(link.href).searchParams.get('lang')];
+        if (translation) {
+            link.textContent = link.textContent.replace(translation.original, translation.label);
+        }
+    });
 
     const table = UransDataTables.create('#notificationPortTable', {
         processing: true,

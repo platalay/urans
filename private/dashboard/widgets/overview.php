@@ -1,6 +1,7 @@
 <?php
 $overview = $overview ?? [];
 $scopeWarningMessage = trim((string) ($dashboard_scope_warning_message ?? ''));
+$overviewColumnClass = ($session->role ?? '') === 'neighboring' ? 'col-xl-4 col-md-4 mb-4' : 'col-xl-3 col-md-6 mb-4';
 ?>
 
 <?php if ($scopeWarningMessage !== ''): ?>
@@ -11,7 +12,7 @@ $scopeWarningMessage = trim((string) ($dashboard_scope_warning_message ?? ''));
 
 <div class="row">
     <?php foreach ($overview as $card): ?>
-        <div class="col-xl-3 col-md-6 mb-4">
+        <div class="<?php echo h($overviewColumnClass); ?>">
             <div class="card border-left-<?php echo htmlspecialchars($card['color']); ?> shadow h-100 py-2 <?php echo (($card['label'] ?? '') === 'active_model') ? 'dashboard-active-model-card' : 'dashboard-overview-card'; ?>">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">

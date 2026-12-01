@@ -344,9 +344,9 @@ include(SHARED_PATH . '/topbar.php');
         <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('transhipment_controls', 'page_title')); ?></h1>
 
         <?php if ($is_inspector) { ?>
-            <a href="<?php echo url_for('/transhipment_controls/create.php'); ?>" class="btn btn-primary btn-sm shadow-sm">
+            <a href="<?php echo url_for('/inspector/notification/select_task.php?task=transhipment_control'); ?>" class="btn btn-primary btn-sm shadow-sm">
                 <i class="fas fa-plus fa-sm text-white-50"></i>
-                <?php echo h(t('transhipment_controls', 'create_button')); ?>
+                <?php echo h(t('notification_task_selection', 'add')); ?>
             </a>
         <?php } ?>
     </div>

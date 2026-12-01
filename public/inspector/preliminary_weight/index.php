@@ -53,10 +53,10 @@ include(SHARED_PATH . '/topbar.php');
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('preliminary_weight', 'page_title')); ?></h1>
 
-        <a href="<?php echo url_for('/inspector/notification/index.php'); ?>"
+        <a href="<?php echo url_for('/inspector/notification/select_task.php?task=preliminary_weight'); ?>"
            class="btn btn-primary btn-sm shadow-sm">
             <i class="fas fa-plus fa-sm text-white-50"></i>
-            <?php echo h(t('notification_port', 'add_new')); ?>
+            <?php echo h(t('notification_task_selection', 'add')); ?>
         </a>
     </div>
 

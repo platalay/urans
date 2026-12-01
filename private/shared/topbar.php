@@ -1,32 +1,32 @@
 <?php
 
-$show_top_search = $show_top_search ?? false;
-$show_notifications = $show_notifications ?? true;
+$topbar_show_top_search = $show_top_search ?? false;
+$topbar_show_notifications = $show_notifications ?? true;
 
-$display_name = $session->full_name ?? $session->username ?? t('topbar', 'user');
-$user_role = $session->role ?? '';
+$topbar_display_name = $session->full_name ?? $session->username ?? t('topbar', 'user');
+$topbar_user_role = $session->role ?? '';
 
-$current_lang = $_SESSION['lang'] ?? 'th';
+$topbar_current_lang = $_SESSION['lang'] ?? 'th';
 
-$default_image = url_for('/assets/imgs/default-user.svg');
-$profile_image = $default_image;
+$topbar_default_image = url_for('/assets/imgs/default-user.svg');
+$topbar_profile_image = $topbar_default_image;
 
 if (!empty($session->get_user_id())) {
-    $current_user = User::find_by_id((int) $session->get_user_id());
-    $profile_image_name = trim($current_user['profile_image'] ?? '');
+    $topbar_current_user = User::find_by_id((int) $session->get_user_id());
+    $topbar_profile_image_name = trim($topbar_current_user['profile_image'] ?? '');
 
-    if (!empty($profile_image_name)) {
-        $profile_image = url_for('/uploads/profile/' . $profile_image_name);
+    if (!empty($topbar_profile_image_name)) {
+        $topbar_profile_image = url_for('/uploads/profile/' . $topbar_profile_image_name);
     }
 }
 
-$notification_user_id = (int)($session->get_user_id() ?? 0);
-$initial_unread_count = 0;
-$initial_notifications = [];
+$topbar_notification_user_id = (int)($session->get_user_id() ?? 0);
+$topbar_initial_unread_count = 0;
+$topbar_system_notifications = [];
 
-if ($show_notifications && $notification_user_id > 0) {
-  $initial_unread_count = NotificationService::unread_count($notification_user_id);
-  $initial_notifications = NotificationService::latest($notification_user_id, 5);
+if ($topbar_show_notifications && $topbar_notification_user_id > 0) {
+  $topbar_initial_unread_count = NotificationService::unread_count($topbar_notification_user_id);
+  $topbar_system_notifications = NotificationService::latest($topbar_notification_user_id, 5);
 }
 
 ?>
@@ -47,7 +47,7 @@ if ($show_notifications && $notification_user_id > 0) {
 
       </button>
 
-      <?php if($show_top_search) { ?>
+      <?php if($topbar_show_top_search) { ?>
 
         <!-- Top Search -->
         <form class="d-none d-sm-inline-block form-inline mr-auto ml-md-3 my-2 my-md-0 mw-100 navbar-search">
@@ -79,7 +79,7 @@ if ($show_notifications && $notification_user_id > 0) {
       <ul class="navbar-nav ml-auto">
 
         <!-- Notifications -->
-        <?php if($show_notifications) { ?>
+        <?php if($topbar_show_notifications) { ?>
 
           <li class="nav-item dropdown no-arrow mx-1">
 
@@ -95,9 +95,9 @@ if ($show_notifications && $notification_user_id > 0) {
 
               <span class="badge badge-danger badge-counter"
                   id="alert-count"
-                  style="<?php echo $initial_unread_count > 0 ? 'display:inline-block;' : 'display:none;'; ?>">
+                  style="<?php echo $topbar_initial_unread_count > 0 ? 'display:inline-block;' : 'display:none;'; ?>">
 
-                <?php echo $initial_unread_count > 0 ? (int)$initial_unread_count : ''; ?>
+                <?php echo $topbar_initial_unread_count > 0 ? (int)$topbar_initial_unread_count : ''; ?>
 
               </span>
 
@@ -114,24 +114,24 @@ if ($show_notifications && $notification_user_id > 0) {
 
               <div id="alert-list">
 
-                <?php if(!empty($initial_notifications)) { ?>
-                  <?php foreach($initial_notifications as $notification_item) { ?>
+                <?php if(!empty($topbar_system_notifications)) { ?>
+                  <?php foreach($topbar_system_notifications as $topbar_system_notification_item) { ?>
                     <?php
-                      $notification_id = (int)($notification_item['id'] ?? 0);
-                      $notification_title = $notification_item['title'] ?? t('topbar', 'notification');
-                      $notification_message = $notification_item['message'] ?? '';
-                      $notification_created_at = $notification_item['created_at'] ?? '';
-                      $notification_is_unread = ((int)($notification_item['is_read'] ?? 0) === 0);
+                      $topbar_system_notification_id = (int)($topbar_system_notification_item['id'] ?? 0);
+                      $topbar_notification_title = $topbar_system_notification_item['title'] ?? t('topbar', 'notification');
+                      $topbar_notification_message = $topbar_system_notification_item['message'] ?? '';
+                      $topbar_notification_created_at = $topbar_system_notification_item['created_at'] ?? '';
+                      $topbar_notification_is_unread = ((int)($topbar_system_notification_item['is_read'] ?? 0) === 0);
                     ?>
                     <a class="dropdown-item d-flex align-items-center topbar-notification-item"
                        href="#"
-                       data-id="<?php echo $notification_id; ?>">
+                       data-id="<?php echo $topbar_system_notification_id; ?>">
                       <div>
-                        <div class="small text-gray-500"><?php echo h($notification_created_at); ?></div>
-                        <span class="<?php echo $notification_is_unread ? 'font-weight-bold' : ''; ?>">
-                          <?php echo h($notification_title); ?>
+                        <div class="small text-gray-500"><?php echo h($topbar_notification_created_at); ?></div>
+                        <span class="<?php echo $topbar_notification_is_unread ? 'font-weight-bold' : ''; ?>">
+                          <?php echo h($topbar_notification_title); ?>
                         </span>
-                        <div class="small text-gray-700"><?php echo h($notification_message); ?></div>
+                        <div class="small text-gray-700"><?php echo h($topbar_notification_message); ?></div>
                       </div>
                     </a>
                   <?php } ?>
@@ -147,7 +147,7 @@ if ($show_notifications && $notification_user_id > 0) {
                       class="dropdown-item text-center small text-gray-500 js-mark-all-read"
                       data-action="mark-all-read"
                       data-source="topbar"
-                      style="<?php echo $initial_unread_count > 0 ? '' : 'display:none;'; ?>">
+                      style="<?php echo $topbar_initial_unread_count > 0 ? '' : 'display:none;'; ?>">
 
                 <?php echo t('topbar', 'mark_all_read'); ?>
 
@@ -183,7 +183,7 @@ if ($show_notifications && $notification_user_id > 0) {
 
             <span class="ml-1 small font-weight-bold">
 
-              <?php echo strtoupper($current_lang); ?>
+              <?php echo strtoupper($topbar_current_lang); ?>
 
             </span>
 
@@ -192,16 +192,16 @@ if ($show_notifications && $notification_user_id > 0) {
           <div class="dropdown-menu dropdown-menu-right shadow animated--grow-in"
                aria-labelledby="languageDropdown">
 
-            <a class="dropdown-item<?php echo $current_lang === 'th' ? ' active' : ''; ?>"
-              aria-current="<?php echo $current_lang === 'th' ? 'true' : 'false'; ?>"
+            <a class="dropdown-item<?php echo $topbar_current_lang === 'th' ? ' active' : ''; ?>"
+              aria-current="<?php echo $topbar_current_lang === 'th' ? 'true' : 'false'; ?>"
                href="<?php echo url_for('/change_language.php?lang=th'); ?>">
 
               🇹🇭 <?php echo t('topbar', 'thai_language'); ?>
 
             </a>
 
-            <a class="dropdown-item<?php echo $current_lang === 'en' ? ' active' : ''; ?>"
-              aria-current="<?php echo $current_lang === 'en' ? 'true' : 'false'; ?>"
+            <a class="dropdown-item<?php echo $topbar_current_lang === 'en' ? ' active' : ''; ?>"
+              aria-current="<?php echo $topbar_current_lang === 'en' ? 'true' : 'false'; ?>"
                href="<?php echo url_for('/change_language.php?lang=en'); ?>">
 
               🇺🇸 <?php echo t('topbar', 'english_language'); ?>
@@ -227,11 +227,11 @@ if ($show_notifications && $notification_user_id > 0) {
 
             <span class="mr-2 d-none d-lg-inline text-gray-600 small">
 
-              <?php echo h($display_name); ?>
+              <?php echo h($topbar_display_name); ?>
 
-              <?php if(!empty($user_role)) { ?>
+              <?php if(!empty($topbar_user_role)) { ?>
 
-                (<?php echo h($user_role); ?>)
+                (<?php echo h($topbar_user_role); ?>)
 
               <?php } ?>
 
@@ -239,7 +239,7 @@ if ($show_notifications && $notification_user_id > 0) {
 
             <img class="img-profile rounded-circle"
                  id="show_user_picture"
-                 src="<?php echo h($profile_image); ?>">
+                 src="<?php echo h($topbar_profile_image); ?>">
 
           </a>
 

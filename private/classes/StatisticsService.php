@@ -2,6 +2,10 @@
 
 class StatisticsService
 {
+    private const PORT_ENTRY_COUNT_SQL = 'SELECT COUNT(*) FROM pps_port_calls WHERE DATE(eta_at) BETWEEN :start_date AND :end_date';
+    private const VESSEL_IDENTITY_SQL = "COALESCE(NULLIF(TRIM(vessel_registration_no), ''), NULLIF(TRIM(vessel_name), ''))";
+    private const DISTINCT_VESSEL_COUNT_SQL = 'SELECT COUNT(DISTINCT ' . self::VESSEL_IDENTITY_SQL . ') FROM pps_port_calls WHERE DATE(eta_at) BETWEEN :start_date AND :end_date';
+
     private static $database = null;
     private static $cache = [];
     private static $queryTimings = [];
@@ -162,13 +166,58 @@ class StatisticsService
         ];
     }
 
+    public static function rollingYearRange(): array
+    {
+        $ranges = self::comparisonRanges();
+        return ['start' => $ranges['previous']['end'], 'end' => $ranges['current']['end']];
+    }
+
+    public static function monthlyUniqueVessels(string $startDate, string $endDate): array
+    {
+        $rows = self::rows(
+            'monthly_unique_vessels',
+            "SELECT DATE_FORMAT(eta_at, '%Y-%m') AS month_key,
+                    COUNT(DISTINCT " . self::VESSEL_IDENTITY_SQL . ") AS vessel_count
+             FROM pps_port_calls
+             WHERE DATE(eta_at) BETWEEN :start_date AND :end_date
+             GROUP BY DATE_FORMAT(eta_at, '%Y-%m')
+             ORDER BY month_key",
+            [':start_date' => $startDate, ':end_date' => $endDate]
+        );
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[$row['month_key']] = (int) $row['vessel_count'];
+        }
+
+        $months = [];
+        $values = [];
+        $lastMonth = new DateTimeImmutable(substr($endDate, 0, 7) . '-01');
+        for ($month = new DateTimeImmutable(substr($startDate, 0, 7) . '-01');
+             $month <= $lastMonth; $month = $month->modify('+1 month')) {
+            $key = $month->format('Y-m');
+            $months[] = $key;
+            $values[] = $counts[$key] ?? 0;
+        }
+        return ['months' => $months, 'values' => $values];
+    }
+
+    public static function portEntryCounts(string $startDate, string $endDate): array
+    {
+        $params = [':start_date' => $startDate, ':end_date' => $endDate];
+
+        return [
+            'trip_count' => (int) self::scalar('port_entry_count_window', self::PORT_ENTRY_COUNT_SQL, $params, 0),
+            'distinct_vessel_count' => (int) self::scalar('distinct_vessel_count_window', self::DISTINCT_VESSEL_COUNT_SQL, $params, 0),
+        ];
+    }
+
     private static function summaryRows(array $ranges)
     {
         $current = $ranges['current'];
         $previous = $ranges['previous'];
 
-        $tripSql = 'SELECT COUNT(*) FROM pps_port_calls WHERE DATE(eta_at) BETWEEN :start_date AND :end_date';
-        $vesselSql = "SELECT COUNT(DISTINCT COALESCE(NULLIF(TRIM(vessel_registration_no), ''), NULLIF(TRIM(vessel_name), ''))) FROM pps_port_calls WHERE DATE(eta_at) BETWEEN :start_date AND :end_date";
+        $tripSql = self::PORT_ENTRY_COUNT_SQL;
+        $vesselSql = self::DISTINCT_VESSEL_COUNT_SQL;
         $weightSql = 'SELECT COALESCE(SUM(ci.quantity_kg), 0) FROM pps_catch_items ci INNER JOIN pps_port_calls pc ON pc.id = ci.port_call_id WHERE DATE(pc.eta_at) BETWEEN :start_date AND :end_date';
         $speciesSql = "SELECT COUNT(DISTINCT COALESCE(NULLIF(TRIM(ci.species_name), ''), 'UNKNOWN')) FROM pps_catch_items ci INNER JOIN pps_port_calls pc ON pc.id = ci.port_call_id WHERE DATE(pc.eta_at) BETWEEN :start_date AND :end_date";
         $portSql = "SELECT COUNT(DISTINCT COALESCE(NULLIF(TRIM(post_inspection_port), ''), NULLIF(TRIM(psm_port), ''))) FROM pps_port_calls WHERE DATE(eta_at) BETWEEN :start_date AND :end_date";

@@ -3,12 +3,8 @@ define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','superuser','admin']);
-$extra_css = [
-    url_for('/assets/sweetalert2/sweetalert2.min.css')
-];
-
 $extra_js = [
-    url_for('/assets/sweetalert2/sweetalert2.all.min.js')
+    url_for('/assets/js/notification-form-validation.js')
 ];
 $page_title = t('notification_port', 'add_title');
 $show_top_search = false;
@@ -18,32 +14,8 @@ $database = Database::connect();
 
 function notification_port_normalize_text($value): string
 {
-    return trim((string) $value);
-}
-
-function notification_port_is_valid_date(?string $value): bool
-{
-    if ($value === null || $value === '') {
-        return false;
-    }
-
-    $date = DateTime::createFromFormat('Y-m-d', $value);
-    return $date instanceof DateTime && $date->format('Y-m-d') === $value;
-}
-
-function notification_port_is_valid_time(?string $value): bool
-{
-    if ($value === null || $value === '') {
-        return false;
-    }
-
-    $time = DateTime::createFromFormat('H:i', $value);
-    if ($time instanceof DateTime && $time->format('H:i') === $value) {
-        return true;
-    }
-
-    $time = DateTime::createFromFormat('H:i:s', $value);
-    return $time instanceof DateTime && $time->format('H:i:s') === $value;
+    global $errors;
+    return NotificationFormValidation::text($value, $errors, 'notification_port');
 }
 
 function notification_port_has_sequence_gap(array $flags): bool
@@ -69,634 +41,622 @@ function notification_port_has_sequence_gap(array $flags): bool
     return false;
 }
 
-$errors = [];
+try {
+    $errors = [];
 
-$notification_id_from_get = $_GET['notification_id'] ?? '';
-$notification_id_from_post = $_POST['notification_id'] ?? '';
+    $notification_id_from_get = $_GET['notification_id'] ?? '';
+    $notification_id_from_post = $_POST['notification_id'] ?? '';
 
-if ($notification_id_from_get !== '' && $notification_id_from_post !== '' && (int) $notification_id_from_get !== (int) $notification_id_from_post) {
-    $_SESSION['message'] = t('notification_port', 'notification_id_mismatch');
-    redirect_to(url_for('/inspector/notification/index.php'));
-}
-
-$notification_id = $notification_id_from_get !== '' ? $notification_id_from_get : $notification_id_from_post;
-
-if ($notification_id === '') {
-    $_SESSION['message'] = t('notification_port', 'notification_id_missing');
-    redirect_to(url_for('/inspector/notification/index.php'));
-}
-
-$notification_id = (int) $notification_id;
-
-if ($notification_id <= 0) {
-    $_SESSION['message'] = t('notification_port', 'notification_id_missing');
-    redirect_to(url_for('/inspector/notification/index.php'));
-}
-
-/* =========================
-   Load Notification
-========================= */
-$sql_notification = "
-    SELECT
-        id,
-        vessel_name,
-        registry_no,
-        notification_status
-    FROM notifications
-    WHERE id = :id
-    LIMIT 1
-";
-
-$stmt = $database->prepare($sql_notification);
-$stmt->bindValue(':id', $notification_id, PDO::PARAM_INT);
-$stmt->execute();
-$notification = $stmt->fetch();
-
-if (!$notification) {
-    $_SESSION['message'] = t('notification_port', 'notification_not_found');
-    redirect_to(url_for('/inspector/notification/index.php'));
-}
-
-$notification_status = strtoupper((string) ($notification['notification_status'] ?? 'ACTIVE'));
-$is_notification_completed = ($notification_status === 'COMPLETED');
-$is_notification_cancelled = ($notification_status === 'CANCELLED');
-$is_notification_locked = $is_notification_completed || $is_notification_cancelled;
-
-/* =========================
-   Load Existing Ports
-========================= */
-$sql_existing_ports = "
-    SELECT
-        np.id,
-        np.port_order,
-        np.arrival_date,
-        np.arrival_time,
-        np.unloading_date,
-        np.unloading_time,
-        np.remark,
-
-        rp.port_name_th,
-        rp.port_name_en,
-        rp.license_no AS port_license_no,
-        rp.province
-
-    FROM notification_port np
-
-    LEFT JOIN ref_port rp
-        ON rp.id = np.port_id
-
-    WHERE np.notification_id = :notification_id
-
-    ORDER BY np.port_order ASC, np.id ASC
-";
-
-$stmt = $database->prepare($sql_existing_ports);
-$stmt->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
-$stmt->execute();
-$existing_ports = $stmt->fetchAll();
-
-/* =========================
-   Load Existing Importers
-========================= */
-$sql_existing_importers = "
-    SELECT
-        ni.id,
-        ni.importer_order,
-        ni.remark,
-        rp.full_name
-    FROM notification_importer ni
-    LEFT JOIN ref_person rp
-        ON rp.id = ni.person_id
-    WHERE ni.notification_id = :notification_id
-    ORDER BY ni.importer_order ASC, ni.id ASC
-";
-
-$stmt = $database->prepare($sql_existing_importers);
-$stmt->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
-$stmt->execute();
-$existing_importers = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-/* =========================
-   Load Ref Ports
-========================= */
-$sql_ports = "
-    SELECT
-        id,
-        port_name_th,
-        port_name_en,
-        license_no,
-        province
-    FROM ref_port
-    ORDER BY province ASC, port_name_th ASC
-";
-
-$stmt = $database->prepare($sql_ports);
-$stmt->execute();
-$ref_ports = $stmt->fetchAll();
-
-/* =========================
-   Load Ref Importers (OPERATOR)
-========================= */
-$sql_importers = "
-    SELECT
-        id,
-        full_name
-    FROM ref_person
-    WHERE person_type = 'OPERATOR'
-      AND is_active = 1
-    ORDER BY full_name ASC
-";
-
-$stmt = $database->prepare($sql_importers);
-$stmt->execute();
-$ref_importers = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-$importer_name_map = [];
-$importer_id_map = [];
-
-foreach ($ref_importers as $importer_row) {
-    $importer_id = (int) ($importer_row['id'] ?? 0);
-    $importer_name = notification_port_normalize_text($importer_row['full_name'] ?? '');
-
-    if ($importer_id <= 0 || $importer_name === '') {
-        continue;
+    if ($notification_id_from_get !== '' && $notification_id_from_post !== '' && (int) $notification_id_from_get !== (int) $notification_id_from_post) {
+        $_SESSION['message'] = t('notification_port', 'notification_id_mismatch');
+        redirect_to(url_for('/inspector/notification/index.php'));
     }
 
-    $importer_id_map[$importer_id] = $importer_name;
+    $notification_id = $notification_id_from_get !== '' ? $notification_id_from_get : $notification_id_from_post;
 
-    $name_key = mb_strtolower($importer_name, 'UTF-8');
-    if (!isset($importer_name_map[$name_key])) {
-        $importer_name_map[$name_key] = [];
-    }
-    $importer_name_map[$name_key][] = $importer_id;
-}
-
-$submitted_ports = [];
-$submitted_importers = [];
-
-for ($i = 0; $i < 5; $i++) {
-    $submitted_ports[$i] = [
-        'port_id' => '',
-        'arrival_date' => '',
-        'arrival_time' => '',
-        'unloading_date' => '',
-        'unloading_time' => '',
-        'remark' => '',
-    ];
-
-    $submitted_importers[$i] = [
-        'person_id' => '',
-        'full_name' => '',
-        'remark' => '',
-    ];
-}
-
-$lock_message_key = '';
-if ($is_notification_completed) {
-    $lock_message_key = 'completed_view_only';
-} elseif ($is_notification_cancelled) {
-    $lock_message_key = 'cancelled_view_only';
-}
-
-/* =========================
-   Insert (Port + Importer)
-========================= */
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    $input_ports = $_POST['ports'] ?? [];
-    $input_importers = $_POST['importers'] ?? [];
-
-    for ($i = 0; $i < 5; $i++) {
-        $port_row = is_array($input_ports) && isset($input_ports[$i]) && is_array($input_ports[$i])
-            ? $input_ports[$i]
-            : [];
-
-        $submitted_ports[$i] = [
-            'port_id' => notification_port_normalize_text($port_row['port_id'] ?? ''),
-            'arrival_date' => notification_port_normalize_text($port_row['arrival_date'] ?? ''),
-            'arrival_time' => notification_port_normalize_text($port_row['arrival_time'] ?? ''),
-            'unloading_date' => notification_port_normalize_text($port_row['unloading_date'] ?? ''),
-            'unloading_time' => notification_port_normalize_text($port_row['unloading_time'] ?? ''),
-            'remark' => notification_port_normalize_text($port_row['remark'] ?? ''),
-        ];
-
-        $importer_row = is_array($input_importers) && isset($input_importers[$i]) && is_array($input_importers[$i])
-            ? $input_importers[$i]
-            : [];
-
-        $submitted_importers[$i] = [
-            'person_id' => notification_port_normalize_text($importer_row['person_id'] ?? ''),
-            'full_name' => notification_port_normalize_text($importer_row['full_name'] ?? ''),
-            'remark' => notification_port_normalize_text($importer_row['remark'] ?? ''),
-        ];
+    if ($notification_id === '') {
+        $_SESSION['message'] = t('notification_port', 'notification_id_missing');
+        redirect_to(url_for('/inspector/notification/index.php'));
     }
 
-    if ($is_notification_locked) {
-        $errors[] = $is_notification_completed
-            ? t('notification_port', 'cannot_modify_completed_notification')
-            : t('notification_port', 'cannot_modify_cancelled_notification');
+    $notification_id = (int) $notification_id;
+
+    if ($notification_id <= 0) {
+        $_SESSION['message'] = t('notification_port', 'notification_id_missing');
+        redirect_to(url_for('/inspector/notification/index.php'));
     }
 
-    if (!csrf_verify()) {
-        $errors[] = t('notification_port', 'invalid_csrf');
-    }
-
-    // Re-check current status for direct POST/late status changes.
-    $sql_status_guard = "
-        SELECT notification_status
+    /* =========================
+       Load Notification
+    ========================= */
+    $sql_notification = "
+        SELECT
+            id,
+            vessel_name,
+            registry_no,
+            notification_status
         FROM notifications
         WHERE id = :id
         LIMIT 1
     ";
-    $stmt_guard = $database->prepare($sql_status_guard);
-    $stmt_guard->bindValue(':id', $notification_id, PDO::PARAM_INT);
-    $stmt_guard->execute();
-    $live_status = strtoupper((string) ($stmt_guard->fetchColumn() ?? 'ACTIVE'));
 
-    if ($live_status === 'COMPLETED') {
-        $errors[] = t('notification_port', 'cannot_modify_completed_notification');
+    $stmt = $database->prepare($sql_notification);
+    $stmt->bindValue(':id', $notification_id, PDO::PARAM_INT);
+    $stmt->execute();
+    $notification = $stmt->fetch();
+
+    if (!$notification) {
+        $_SESSION['message'] = t('notification_port', 'notification_not_found');
+        redirect_to(url_for('/inspector/notification/index.php'));
     }
 
-    if ($live_status === 'CANCELLED') {
-        $errors[] = t('notification_port', 'cannot_modify_cancelled_notification');
+    $notification_status = strtoupper((string) ($notification['notification_status'] ?? 'ACTIVE'));
+    $is_notification_completed = ($notification_status === 'COMPLETED');
+    $is_notification_cancelled = ($notification_status === 'CANCELLED');
+    $is_notification_locked = $is_notification_completed || $is_notification_cancelled;
+
+    /* =========================
+       Load Existing Ports
+    ========================= */
+    $sql_existing_ports = "
+        SELECT
+            np.id,
+            np.port_order,
+            np.arrival_date,
+            np.arrival_time,
+            np.unloading_date,
+            np.unloading_time,
+            np.remark,
+
+            rp.port_name_th,
+            rp.port_name_en,
+            rp.license_no AS port_license_no,
+            rp.province
+
+        FROM notification_port np
+
+        LEFT JOIN ref_port rp
+            ON rp.id = np.port_id
+
+        WHERE np.notification_id = :notification_id
+
+        ORDER BY np.port_order ASC, np.id ASC
+    ";
+
+    $stmt = $database->prepare($sql_existing_ports);
+    $stmt->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+    $stmt->execute();
+    $existing_ports = $stmt->fetchAll();
+
+    /* =========================
+       Load Existing Importers
+    ========================= */
+    $sql_existing_importers = "
+        SELECT
+            ni.id,
+            ni.importer_order,
+            ni.remark,
+            rp.full_name
+        FROM notification_importer ni
+        LEFT JOIN ref_person rp
+            ON rp.id = ni.person_id
+        WHERE ni.notification_id = :notification_id
+        ORDER BY ni.importer_order ASC, ni.id ASC
+    ";
+
+    $stmt = $database->prepare($sql_existing_importers);
+    $stmt->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+    $stmt->execute();
+    $existing_importers = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    /* =========================
+       Load Ref Ports
+    ========================= */
+    $sql_ports = "
+        SELECT
+            id,
+            port_name_th,
+            port_name_en,
+            license_no,
+            province
+        FROM ref_port
+        ORDER BY province ASC, port_name_th ASC
+    ";
+
+    $stmt = $database->prepare($sql_ports);
+    $stmt->execute();
+    $ref_ports = $stmt->fetchAll();
+
+    /* =========================
+       Load Ref Importers (OPERATOR)
+    ========================= */
+    $sql_importers = "
+        SELECT
+            id,
+            full_name
+        FROM ref_person
+        WHERE person_type = 'OPERATOR'
+          AND is_active = 1
+        ORDER BY full_name ASC
+    ";
+
+    $stmt = $database->prepare($sql_importers);
+    $stmt->execute();
+    $ref_importers = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $importer_name_map = [];
+    $importer_id_map = [];
+
+    foreach ($ref_importers as $importer_row) {
+        $importer_id = (int) ($importer_row['id'] ?? 0);
+        $importer_name = notification_port_normalize_text($importer_row['full_name'] ?? '');
+
+        if ($importer_id <= 0 || $importer_name === '') {
+            continue;
+        }
+
+        $importer_id_map[$importer_id] = $importer_name;
+
+        $name_key = mb_strtolower($importer_name, 'UTF-8');
+        if (!isset($importer_name_map[$name_key])) {
+            $importer_name_map[$name_key] = [];
+        }
+        $importer_name_map[$name_key][] = $importer_id;
     }
 
-    $port_rows_to_insert = [];
-    $port_sequence_flags = [];
-    $port_seen_ids = [];
+    $submitted_ports = [];
+    $submitted_importers = [];
 
     for ($i = 0; $i < 5; $i++) {
-        $row_no = $i + 1;
-        $row = $submitted_ports[$i];
+        $submitted_ports[$i] = [
+            'port_id' => '',
+            'arrival_date' => '',
+            'arrival_time' => '',
+            'unloading_date' => '',
+            'unloading_time' => '',
+            'remark' => '',
+        ];
 
-        $has_any = $row['port_id'] !== ''
-            || $row['arrival_date'] !== ''
-            || $row['arrival_time'] !== ''
-            || $row['unloading_date'] !== ''
-            || $row['unloading_time'] !== ''
-            || $row['remark'] !== '';
-
-        $port_sequence_flags[] = $has_any;
-
-        if (!$has_any) {
-            continue;
-        }
-
-        $port_id = $row['port_id'];
-        if ($port_id === '' || !ctype_digit($port_id) || (int) $port_id <= 0) {
-            $errors[] = sprintf(t('notification_port', 'port_row_requires_port'), $row_no);
-            continue;
-        }
-
-        $port_id_int = (int) $port_id;
-        if (isset($port_seen_ids[$port_id_int])) {
-            $errors[] = t('notification_port', 'duplicate_port_in_submission');
-        }
-        $port_seen_ids[$port_id_int] = true;
-
-        $arrival_date = $row['arrival_date'];
-        $arrival_time = $row['arrival_time'];
-        $unloading_date = $row['unloading_date'];
-        $unloading_time = $row['unloading_time'];
-
-        $arrival_date_valid = true;
-        $unloading_date_valid = true;
-
-        if ($arrival_date !== '' && !notification_port_is_valid_date($arrival_date)) {
-            $errors[] = sprintf(t('notification_port', 'arrival_date_invalid'), $row_no);
-            $arrival_date_valid = false;
-        }
-
-        if ($unloading_date !== '' && !notification_port_is_valid_date($unloading_date)) {
-            $errors[] = sprintf(t('notification_port', 'unloading_date_invalid'), $row_no);
-            $unloading_date_valid = false;
-        }
-
-        if ($arrival_time !== '' && !notification_port_is_valid_time($arrival_time)) {
-            $errors[] = sprintf(t('notification_port', 'arrival_time_invalid'), $row_no);
-        }
-
-        if ($unloading_time !== '' && !notification_port_is_valid_time($unloading_time)) {
-            $errors[] = sprintf(t('notification_port', 'unloading_time_invalid'), $row_no);
-        }
-
-        if ($arrival_time !== '' && $arrival_date === '') {
-            $errors[] = sprintf(t('notification_port', 'arrival_time_requires_date'), $row_no);
-        }
-
-        if ($unloading_time !== '' && $unloading_date === '') {
-            $errors[] = sprintf(t('notification_port', 'unloading_time_requires_date'), $row_no);
-        }
-
-        if ($arrival_date_valid && $unloading_date_valid && $arrival_date !== '' && $unloading_date !== '') {
-            $arrival_dt = $arrival_date . ' ' . ($arrival_time !== '' ? $arrival_time : '00:00:00');
-            $unloading_dt = $unloading_date . ' ' . ($unloading_time !== '' ? $unloading_time : '00:00:00');
-
-            if (strtotime($unloading_dt) < strtotime($arrival_dt)) {
-                $errors[] = sprintf(t('notification_port', 'unloading_before_arrival_datetime'), $row_no);
-            }
-        }
-
-        $port_rows_to_insert[] = [
-            'port_id' => $port_id_int,
-            'arrival_date' => $arrival_date !== '' ? $arrival_date : null,
-            'arrival_time' => $arrival_time !== '' ? $arrival_time : null,
-            'unloading_date' => $unloading_date !== '' ? $unloading_date : null,
-            'unloading_time' => $unloading_time !== '' ? $unloading_time : null,
-            'remark' => $row['remark'] !== '' ? $row['remark'] : null,
+        $submitted_importers[$i] = [
+            'person_id' => '',
+            'full_name' => '',
+            'remark' => '',
         ];
     }
 
-    if (notification_port_has_sequence_gap($port_sequence_flags)) {
-        $errors[] = t('notification_port', 'port_sequence_cannot_skip');
+    $lock_message_key = '';
+    if ($is_notification_completed) {
+        $lock_message_key = 'completed_view_only';
+    } elseif ($is_notification_cancelled) {
+        $lock_message_key = 'cancelled_view_only';
     }
 
-    if (count($port_rows_to_insert) === 0) {
-        $errors[] = t('notification_port', 'at_least_one_port_required');
-    }
+    /* =========================
+       Insert (Port + Importer)
+    ========================= */
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    if (!empty($port_rows_to_insert)) {
-        $port_ids = array_values(array_unique(array_map(static function ($row) {
-            return (int) $row['port_id'];
-        }, $port_rows_to_insert)));
-
-        if (!empty($port_ids)) {
-            $placeholders = implode(',', array_fill(0, count($port_ids), '?'));
-
-            $stmt_port_exists = $database->prepare("SELECT id FROM ref_port WHERE id IN ($placeholders)");
-            $stmt_port_exists->execute($port_ids);
-            $existing_port_ids = array_map('intval', $stmt_port_exists->fetchAll(PDO::FETCH_COLUMN));
-
-            if (count($existing_port_ids) !== count($port_ids)) {
-                $errors[] = t('notification_port', 'invalid_port_selection');
+        $input_ports = $_POST['ports'] ?? [];
+        $input_importers = $_POST['importers'] ?? [];
+        foreach ([$input_ports, $input_importers] as $rows) {
+            if (!is_array($rows)) {
+                $errors[] = t('notification_port', 'invalid_input');
+                continue;
             }
-
-            $params = array_merge([$notification_id], $port_ids);
-            $stmt_port_duplicate_existing = $database->prepare(
-                "SELECT port_id FROM notification_port WHERE notification_id = ? AND port_id IN ($placeholders) LIMIT 1"
-            );
-            $stmt_port_duplicate_existing->execute($params);
-
-            if ($stmt_port_duplicate_existing->fetchColumn()) {
-                $errors[] = t('notification_port', 'duplicate_port_existing');
+            foreach ($rows as $index => $row) {
+                if (!is_int($index) || $index < 0 || $index >= 5 || !is_array($row)) {
+                    $errors[] = t('notification_port', 'invalid_input');
+                }
             }
         }
-    }
 
-    $stmt_existing_port_count = $database->prepare(
-        "SELECT COUNT(*) FROM notification_port WHERE notification_id = :notification_id"
-    );
-    $stmt_existing_port_count->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
-    $stmt_existing_port_count->execute();
-    $existing_port_count = (int) $stmt_existing_port_count->fetchColumn();
+        for ($i = 0; $i < 5; $i++) {
+            $port_row = is_array($input_ports) && isset($input_ports[$i]) && is_array($input_ports[$i])
+                ? $input_ports[$i]
+                : [];
 
-    if (($existing_port_count + count($port_rows_to_insert)) > 5) {
-        $errors[] = t('notification_port', 'max_ports_exceeded');
-    }
+            $submitted_ports[$i] = [
+                'port_id' => notification_port_normalize_text($port_row['port_id'] ?? ''),
+                'arrival_date' => notification_port_normalize_text($port_row['arrival_date'] ?? ''),
+                'arrival_time' => notification_port_normalize_text($port_row['arrival_time'] ?? ''),
+                'unloading_date' => notification_port_normalize_text($port_row['unloading_date'] ?? ''),
+                'unloading_time' => notification_port_normalize_text($port_row['unloading_time'] ?? ''),
+                'remark' => notification_port_normalize_text($port_row['remark'] ?? ''),
+            ];
 
-    $importer_rows_to_insert = [];
-    $importer_sequence_flags = [];
-    $importer_seen_ids = [];
+            $importer_row = is_array($input_importers) && isset($input_importers[$i]) && is_array($input_importers[$i])
+                ? $input_importers[$i]
+                : [];
 
-    for ($i = 0; $i < 5; $i++) {
-        $row_no = $i + 1;
-        $row = $submitted_importers[$i];
-
-        $has_any = $row['person_id'] !== '' || $row['full_name'] !== '' || $row['remark'] !== '';
-        $importer_sequence_flags[] = $has_any;
-
-        if (!$has_any) {
-            continue;
+            $submitted_importers[$i] = [
+                'person_id' => notification_port_normalize_text($importer_row['person_id'] ?? ''),
+                'full_name' => notification_port_normalize_text($importer_row['full_name'] ?? ''),
+                'remark' => notification_port_normalize_text($importer_row['remark'] ?? ''),
+            ];
         }
 
-        $resolved_person_id = null;
-        $person_id_raw = $row['person_id'];
-        $full_name_raw = $row['full_name'];
+        if ($is_notification_locked) {
+            $errors[] = $is_notification_completed
+                ? t('notification_port', 'cannot_modify_completed_notification')
+                : t('notification_port', 'cannot_modify_cancelled_notification');
+        }
 
-        if ($person_id_raw !== '') {
-            if (!ctype_digit($person_id_raw) || (int) $person_id_raw <= 0) {
-                $errors[] = sprintf(t('notification_port', 'importer_invalid_person_id'), $row_no);
+        if (!csrf_verify()) {
+            $errors[] = t('notification_port', 'invalid_csrf');
+        }
+
+        // Re-check current status for direct POST/late status changes.
+        $sql_status_guard = "
+            SELECT notification_status
+            FROM notifications
+            WHERE id = :id
+            LIMIT 1
+        ";
+        $stmt_guard = $database->prepare($sql_status_guard);
+        $stmt_guard->bindValue(':id', $notification_id, PDO::PARAM_INT);
+        $stmt_guard->execute();
+        $live_status = strtoupper((string) ($stmt_guard->fetchColumn() ?? 'ACTIVE'));
+
+        if ($live_status === 'COMPLETED') {
+            $errors[] = t('notification_port', 'cannot_modify_completed_notification');
+        }
+
+        if ($live_status === 'CANCELLED') {
+            $errors[] = t('notification_port', 'cannot_modify_cancelled_notification');
+        }
+
+        $port_rows_to_insert = [];
+        $port_sequence_flags = [];
+        $port_seen_ids = [];
+
+        for ($i = 0; $i < 5; $i++) {
+            $row_no = $i + 1;
+            $row = $submitted_ports[$i];
+
+            $has_any = $row['port_id'] !== ''
+                || $row['arrival_date'] !== ''
+                || $row['arrival_time'] !== ''
+                || $row['unloading_date'] !== ''
+                || $row['unloading_time'] !== ''
+                || $row['remark'] !== '';
+
+            $port_sequence_flags[] = $has_any;
+
+            if (!$has_any) {
                 continue;
             }
 
-            $resolved_person_id = (int) $person_id_raw;
-        } elseif ($full_name_raw !== '') {
-            $name_key = mb_strtolower(notification_port_normalize_text($full_name_raw), 'UTF-8');
-            $matched_ids = $importer_name_map[$name_key] ?? [];
-
-            if (count($matched_ids) !== 1) {
-                $errors[] = sprintf(t('notification_port', 'importer_not_found'), $row_no);
+            $port_id = $row['port_id'];
+            if (!NotificationFormValidation::positiveInteger($port_id)) {
+                $errors[] = sprintf(t('notification_port', 'port_row_requires_port'), $row_no);
                 continue;
             }
 
-            $resolved_person_id = (int) $matched_ids[0];
-            $submitted_importers[$i]['person_id'] = (string) $resolved_person_id;
-        } else {
-            $errors[] = sprintf(t('notification_port', 'importer_row_requires_person'), $row_no);
-            continue;
+            $port_id_int = (int) $port_id;
+            if (isset($port_seen_ids[$port_id_int])) {
+                $errors[] = t('notification_port', 'duplicate_port_in_submission');
+            }
+            $port_seen_ids[$port_id_int] = true;
+
+            $arrival_date = $row['arrival_date'];
+            $arrival_time = $row['arrival_time'];
+            $unloading_date = $row['unloading_date'];
+            $unloading_time = $row['unloading_time'];
+
+            $errors = array_merge($errors, NotificationFormValidation::portErrors($row, $row_no));
+
+            $port_rows_to_insert[] = [
+                'port_id' => $port_id_int,
+                'arrival_date' => $arrival_date !== '' ? $arrival_date : null,
+                'arrival_time' => $arrival_time !== '' ? $arrival_time : null,
+                'unloading_date' => $unloading_date !== '' ? $unloading_date : null,
+                'unloading_time' => $unloading_time !== '' ? $unloading_time : null,
+                'remark' => $row['remark'] !== '' ? $row['remark'] : null,
+            ];
         }
 
-        if (isset($importer_seen_ids[$resolved_person_id])) {
-            $errors[] = t('notification_port', 'duplicate_importer_in_submission');
-        }
-        $importer_seen_ids[$resolved_person_id] = true;
-
-        if ($full_name_raw !== '' && isset($importer_id_map[$resolved_person_id])) {
-            if (mb_strtolower(notification_port_normalize_text($full_name_raw), 'UTF-8') !== mb_strtolower($importer_id_map[$resolved_person_id], 'UTF-8')) {
-                $errors[] = sprintf(t('notification_port', 'importer_name_mismatch'), $row_no);
-            }
+        if (notification_port_has_sequence_gap($port_sequence_flags)) {
+            $errors[] = t('notification_port', 'port_sequence_cannot_skip');
         }
 
-        $importer_rows_to_insert[] = [
-            'person_id' => $resolved_person_id,
-            'remark' => $row['remark'] !== '' ? $row['remark'] : null,
-        ];
-    }
+        if (count($port_rows_to_insert) === 0) {
+            $errors[] = t('notification_port', 'at_least_one_port_required');
+        }
 
-    if (notification_port_has_sequence_gap($importer_sequence_flags)) {
-        $errors[] = t('notification_port', 'importer_sequence_cannot_skip');
-    }
+        if (!empty($port_rows_to_insert)) {
+            $port_ids = array_values(array_unique(array_map(static function ($row) {
+                return (int) $row['port_id'];
+            }, $port_rows_to_insert)));
 
-    if (!empty($importer_rows_to_insert)) {
-        $importer_ids = array_values(array_unique(array_map(static function ($row) {
-            return (int) $row['person_id'];
-        }, $importer_rows_to_insert)));
+            if (!empty($port_ids)) {
+                $placeholders = implode(',', array_fill(0, count($port_ids), '?'));
 
-        if (!empty($importer_ids)) {
-            $placeholders = implode(',', array_fill(0, count($importer_ids), '?'));
+                $stmt_port_exists = $database->prepare("SELECT id FROM ref_port WHERE id IN ($placeholders)");
+                $stmt_port_exists->execute($port_ids);
+                $existing_port_ids = array_map('intval', $stmt_port_exists->fetchAll(PDO::FETCH_COLUMN));
 
-            $stmt_importer_exists = $database->prepare(
-                "SELECT id FROM ref_person WHERE person_type = 'OPERATOR' AND is_active = 1 AND id IN ($placeholders)"
-            );
-            $stmt_importer_exists->execute($importer_ids);
-            $existing_importer_ids = array_map('intval', $stmt_importer_exists->fetchAll(PDO::FETCH_COLUMN));
+                if (count($existing_port_ids) !== count($port_ids)) {
+                    $errors[] = t('notification_port', 'invalid_port_selection');
+                }
 
-            if (count($existing_importer_ids) !== count($importer_ids)) {
-                $errors[] = t('notification_port', 'importer_not_found_general');
+                $params = array_merge([$notification_id], $port_ids);
+                $stmt_port_duplicate_existing = $database->prepare(
+                    "SELECT port_id FROM notification_port WHERE notification_id = ? AND port_id IN ($placeholders) LIMIT 1"
+                );
+                $stmt_port_duplicate_existing->execute($params);
+
+                if ($stmt_port_duplicate_existing->fetchColumn()) {
+                    $errors[] = t('notification_port', 'duplicate_port_existing');
+                }
+            }
+        }
+
+        $stmt_existing_port_count = $database->prepare(
+            "SELECT COUNT(*) FROM notification_port WHERE notification_id = :notification_id"
+        );
+        $stmt_existing_port_count->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+        $stmt_existing_port_count->execute();
+        $existing_port_count = (int) $stmt_existing_port_count->fetchColumn();
+
+        if (($existing_port_count + count($port_rows_to_insert)) > 5) {
+            $errors[] = t('notification_port', 'max_ports_exceeded');
+        }
+
+        $importer_rows_to_insert = [];
+        $importer_sequence_flags = [];
+        $importer_seen_ids = [];
+
+        for ($i = 0; $i < 5; $i++) {
+            $row_no = $i + 1;
+            $row = $submitted_importers[$i];
+
+            $has_any = $row['person_id'] !== '' || $row['full_name'] !== '' || $row['remark'] !== '';
+            $importer_sequence_flags[] = $has_any;
+
+            if (!$has_any) {
+                continue;
             }
 
-            $params = array_merge([$notification_id], $importer_ids);
-            $stmt_importer_duplicate_existing = $database->prepare(
-                "SELECT person_id FROM notification_importer WHERE notification_id = ? AND person_id IN ($placeholders) LIMIT 1"
-            );
-            $stmt_importer_duplicate_existing->execute($params);
+            $resolved_person_id = null;
+            $person_id_raw = $row['person_id'];
+            $full_name_raw = $row['full_name'];
+            if (strlen($row['remark']) > NotificationFormValidation::MAX_TEXT_BYTES) {
+                $errors[] = sprintf(t('notification_port', 'remark_too_long'), $row_no);
+            }
+            if (mb_strlen($full_name_raw, 'UTF-8') > 255) {
+                $errors[] = sprintf(t('notification_port', 'importer_name_too_long'), $row_no);
+            }
 
-            if ($stmt_importer_duplicate_existing->fetchColumn()) {
-                $errors[] = t('notification_port', 'duplicate_importer_existing');
+            if ($person_id_raw !== '') {
+                if (!NotificationFormValidation::positiveInteger($person_id_raw)) {
+                    $errors[] = sprintf(t('notification_port', 'importer_invalid_person_id'), $row_no);
+                    continue;
+                }
+
+                $resolved_person_id = (int) $person_id_raw;
+            } elseif ($full_name_raw !== '') {
+                $name_key = mb_strtolower(notification_port_normalize_text($full_name_raw), 'UTF-8');
+                $matched_ids = $importer_name_map[$name_key] ?? [];
+
+                if (count($matched_ids) !== 1) {
+                    $errors[] = sprintf(t('notification_port', 'importer_not_found'), $row_no);
+                    continue;
+                }
+
+                $resolved_person_id = (int) $matched_ids[0];
+                $submitted_importers[$i]['person_id'] = (string) $resolved_person_id;
+            } else {
+                $errors[] = sprintf(t('notification_port', 'importer_row_requires_person'), $row_no);
+                continue;
+            }
+
+            if (isset($importer_seen_ids[$resolved_person_id])) {
+                $errors[] = t('notification_port', 'duplicate_importer_in_submission');
+            }
+            $importer_seen_ids[$resolved_person_id] = true;
+
+            if ($full_name_raw !== '' && isset($importer_id_map[$resolved_person_id])) {
+                if (mb_strtolower(notification_port_normalize_text($full_name_raw), 'UTF-8') !== mb_strtolower($importer_id_map[$resolved_person_id], 'UTF-8')) {
+                    $errors[] = sprintf(t('notification_port', 'importer_name_mismatch'), $row_no);
+                }
+            }
+
+            $importer_rows_to_insert[] = [
+                'person_id' => $resolved_person_id,
+                'remark' => $row['remark'] !== '' ? $row['remark'] : null,
+            ];
+        }
+
+        if (notification_port_has_sequence_gap($importer_sequence_flags)) {
+            $errors[] = t('notification_port', 'importer_sequence_cannot_skip');
+        }
+
+        if (!empty($importer_rows_to_insert)) {
+            $importer_ids = array_values(array_unique(array_map(static function ($row) {
+                return (int) $row['person_id'];
+            }, $importer_rows_to_insert)));
+
+            if (!empty($importer_ids)) {
+                $placeholders = implode(',', array_fill(0, count($importer_ids), '?'));
+
+                $stmt_importer_exists = $database->prepare(
+                    "SELECT id FROM ref_person WHERE person_type = 'OPERATOR' AND is_active = 1 AND id IN ($placeholders)"
+                );
+                $stmt_importer_exists->execute($importer_ids);
+                $existing_importer_ids = array_map('intval', $stmt_importer_exists->fetchAll(PDO::FETCH_COLUMN));
+
+                if (count($existing_importer_ids) !== count($importer_ids)) {
+                    $errors[] = t('notification_port', 'importer_not_found_general');
+                }
+
+                $params = array_merge([$notification_id], $importer_ids);
+                $stmt_importer_duplicate_existing = $database->prepare(
+                    "SELECT person_id FROM notification_importer WHERE notification_id = ? AND person_id IN ($placeholders) LIMIT 1"
+                );
+                $stmt_importer_duplicate_existing->execute($params);
+
+                if ($stmt_importer_duplicate_existing->fetchColumn()) {
+                    $errors[] = t('notification_port', 'duplicate_importer_existing');
+                }
+            }
+        }
+
+        $stmt_existing_importer_count = $database->prepare(
+            "SELECT COUNT(*) FROM notification_importer WHERE notification_id = :notification_id"
+        );
+        $stmt_existing_importer_count->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+        $stmt_existing_importer_count->execute();
+        $existing_importer_count = (int) $stmt_existing_importer_count->fetchColumn();
+
+        if (($existing_importer_count + count($importer_rows_to_insert)) > 5) {
+            $errors[] = t('notification_port', 'max_importers_exceeded');
+        }
+
+        if (empty($errors)) {
+            try {
+                $database->beginTransaction();
+
+                $stmt_status_recheck = $database->prepare(
+                    "SELECT notification_status FROM notifications WHERE id = :id LIMIT 1"
+                );
+                $stmt_status_recheck->bindValue(':id', $notification_id, PDO::PARAM_INT);
+                $stmt_status_recheck->execute();
+                $latest_status = strtoupper((string) ($stmt_status_recheck->fetchColumn() ?? 'ACTIVE'));
+
+                if ($latest_status === 'COMPLETED') {
+                    throw new RuntimeException(t('notification_port', 'cannot_modify_completed_notification'));
+                }
+
+                if ($latest_status === 'CANCELLED') {
+                    throw new RuntimeException(t('notification_port', 'cannot_modify_cancelled_notification'));
+                }
+
+                $stmt_max_port_order = $database->prepare(
+                    "SELECT COALESCE(MAX(port_order), 0) FROM notification_port WHERE notification_id = :notification_id"
+                );
+                $stmt_max_port_order->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+                $stmt_max_port_order->execute();
+                $next_port_order_base = (int) $stmt_max_port_order->fetchColumn();
+                if ($next_port_order_base > NotificationFormValidation::MAX_PORT_ORDER - count($port_rows_to_insert)) {
+                    throw new RuntimeException('Port order exceeds INT range.');
+                }
+
+                $sql_insert_port = "
+                    INSERT INTO notification_port (
+                        notification_id,
+                        port_id,
+                        port_order,
+                        arrival_date,
+                        arrival_time,
+                        unloading_date,
+                        unloading_time,
+                        remark,
+                        created_at,
+                        updated_at
+                    ) VALUES (
+                        :notification_id,
+                        :port_id,
+                        :port_order,
+                        :arrival_date,
+                        :arrival_time,
+                        :unloading_date,
+                        :unloading_time,
+                        :remark,
+                        NOW(),
+                        NOW()
+                    )
+                ";
+
+                $stmt_insert_port = $database->prepare($sql_insert_port);
+
+                foreach ($port_rows_to_insert as $idx => $port_row) {
+                    $stmt_insert_port->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+                    $stmt_insert_port->bindValue(':port_id', $port_row['port_id'], PDO::PARAM_INT);
+                    $stmt_insert_port->bindValue(':port_order', $next_port_order_base + $idx + 1, PDO::PARAM_INT);
+                    $stmt_insert_port->bindValue(':arrival_date', $port_row['arrival_date']);
+                    $stmt_insert_port->bindValue(':arrival_time', $port_row['arrival_time']);
+                    $stmt_insert_port->bindValue(':unloading_date', $port_row['unloading_date']);
+                    $stmt_insert_port->bindValue(':unloading_time', $port_row['unloading_time']);
+                    $stmt_insert_port->bindValue(':remark', $port_row['remark']);
+                    $stmt_insert_port->execute();
+                }
+
+                $stmt_max_importer_order = $database->prepare(
+                    "SELECT COALESCE(MAX(importer_order), 0) FROM notification_importer WHERE notification_id = :notification_id"
+                );
+                $stmt_max_importer_order->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+                $stmt_max_importer_order->execute();
+                $next_importer_order_base = (int) $stmt_max_importer_order->fetchColumn();
+                if ($next_importer_order_base > NotificationFormValidation::MAX_PORT_ORDER - count($importer_rows_to_insert)) {
+                    throw new RuntimeException('Importer order exceeds INT range.');
+                }
+
+                $sql_insert_importer = "
+                    INSERT INTO notification_importer (
+                        notification_id,
+                        person_id,
+                        importer_order,
+                        remark,
+                        created_at,
+                        updated_at
+                    ) VALUES (
+                        :notification_id,
+                        :person_id,
+                        :importer_order,
+                        :remark,
+                        NOW(),
+                        NOW()
+                    )
+                ";
+
+                $stmt_insert_importer = $database->prepare($sql_insert_importer);
+
+                foreach ($importer_rows_to_insert as $idx => $importer_row) {
+                    $stmt_insert_importer->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
+                    $stmt_insert_importer->bindValue(':person_id', $importer_row['person_id'], PDO::PARAM_INT);
+                    $stmt_insert_importer->bindValue(':importer_order', $next_importer_order_base + $idx + 1, PDO::PARAM_INT);
+                    $stmt_insert_importer->bindValue(':remark', $importer_row['remark']);
+                    $stmt_insert_importer->execute();
+                }
+
+                $notification_label = (string) $notification_id;
+                if (!empty($notification['vessel_name'])) {
+                    $notification_label = (string) $notification['vessel_name'];
+                } elseif (!empty($notification['registry_no'])) {
+                    $notification_label = (string) $notification['registry_no'];
+                }
+
+                if (!Audit::log(
+                    'NOTIFICATION_PORT_CREATE',
+                    'notification_port',
+                    $notification_id,
+                    'Notification port/importer added'
+                )) {
+                    throw new RuntimeException('Notification port audit failed.');
+                }
+
+                NotificationService::dispatch('NOTIFICATION_UPDATE', [
+                    'actor_id' => $session->get_user_id(),
+                    'message'  => sprintf(
+                        t('notification', 'notification_updated_message'),
+                        $notification_label
+                    )
+                ]);
+                $database->commit();
+
+                $_SESSION['message'] = t('notification_port', 'save_success_multi');
+                redirect_to(url_for('/inspector/notification_port/add.php?notification_id=' . urlencode((string) $notification_id)));
+            } catch (Throwable $exception) {
+                NotificationFormValidation::logFailure($database, $exception, 'notification_port_add');
+
+                if (empty($errors)) {
+                    $errors[] = t('notification_port', 'save_failed');
+                }
             }
         }
     }
-
-    $stmt_existing_importer_count = $database->prepare(
-        "SELECT COUNT(*) FROM notification_importer WHERE notification_id = :notification_id"
-    );
-    $stmt_existing_importer_count->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
-    $stmt_existing_importer_count->execute();
-    $existing_importer_count = (int) $stmt_existing_importer_count->fetchColumn();
-
-    if (($existing_importer_count + count($importer_rows_to_insert)) > 5) {
-        $errors[] = t('notification_port', 'max_importers_exceeded');
-    }
-
-    if (empty($errors)) {
-        try {
-            $database->beginTransaction();
-
-            $stmt_status_recheck = $database->prepare(
-                "SELECT notification_status FROM notifications WHERE id = :id LIMIT 1"
-            );
-            $stmt_status_recheck->bindValue(':id', $notification_id, PDO::PARAM_INT);
-            $stmt_status_recheck->execute();
-            $latest_status = strtoupper((string) ($stmt_status_recheck->fetchColumn() ?? 'ACTIVE'));
-
-            if ($latest_status === 'COMPLETED') {
-                throw new RuntimeException(t('notification_port', 'cannot_modify_completed_notification'));
-            }
-
-            if ($latest_status === 'CANCELLED') {
-                throw new RuntimeException(t('notification_port', 'cannot_modify_cancelled_notification'));
-            }
-
-            $stmt_max_port_order = $database->prepare(
-                "SELECT COALESCE(MAX(port_order), 0) FROM notification_port WHERE notification_id = :notification_id"
-            );
-            $stmt_max_port_order->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
-            $stmt_max_port_order->execute();
-            $next_port_order_base = (int) $stmt_max_port_order->fetchColumn();
-
-            $sql_insert_port = "
-                INSERT INTO notification_port (
-                    notification_id,
-                    port_id,
-                    port_order,
-                    arrival_date,
-                    arrival_time,
-                    unloading_date,
-                    unloading_time,
-                    remark,
-                    created_at,
-                    updated_at
-                ) VALUES (
-                    :notification_id,
-                    :port_id,
-                    :port_order,
-                    :arrival_date,
-                    :arrival_time,
-                    :unloading_date,
-                    :unloading_time,
-                    :remark,
-                    NOW(),
-                    NOW()
-                )
-            ";
-
-            $stmt_insert_port = $database->prepare($sql_insert_port);
-
-            foreach ($port_rows_to_insert as $idx => $port_row) {
-                $stmt_insert_port->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
-                $stmt_insert_port->bindValue(':port_id', $port_row['port_id'], PDO::PARAM_INT);
-                $stmt_insert_port->bindValue(':port_order', $next_port_order_base + $idx + 1, PDO::PARAM_INT);
-                $stmt_insert_port->bindValue(':arrival_date', $port_row['arrival_date']);
-                $stmt_insert_port->bindValue(':arrival_time', $port_row['arrival_time']);
-                $stmt_insert_port->bindValue(':unloading_date', $port_row['unloading_date']);
-                $stmt_insert_port->bindValue(':unloading_time', $port_row['unloading_time']);
-                $stmt_insert_port->bindValue(':remark', $port_row['remark']);
-                $stmt_insert_port->execute();
-            }
-
-            $stmt_max_importer_order = $database->prepare(
-                "SELECT COALESCE(MAX(importer_order), 0) FROM notification_importer WHERE notification_id = :notification_id"
-            );
-            $stmt_max_importer_order->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
-            $stmt_max_importer_order->execute();
-            $next_importer_order_base = (int) $stmt_max_importer_order->fetchColumn();
-
-            $sql_insert_importer = "
-                INSERT INTO notification_importer (
-                    notification_id,
-                    person_id,
-                    importer_order,
-                    remark,
-                    created_at,
-                    updated_at
-                ) VALUES (
-                    :notification_id,
-                    :person_id,
-                    :importer_order,
-                    :remark,
-                    NOW(),
-                    NOW()
-                )
-            ";
-
-            $stmt_insert_importer = $database->prepare($sql_insert_importer);
-
-            foreach ($importer_rows_to_insert as $idx => $importer_row) {
-                $stmt_insert_importer->bindValue(':notification_id', $notification_id, PDO::PARAM_INT);
-                $stmt_insert_importer->bindValue(':person_id', $importer_row['person_id'], PDO::PARAM_INT);
-                $stmt_insert_importer->bindValue(':importer_order', $next_importer_order_base + $idx + 1, PDO::PARAM_INT);
-                $stmt_insert_importer->bindValue(':remark', $importer_row['remark']);
-                $stmt_insert_importer->execute();
-            }
-
-            $database->commit();
-
-            $notification_label = (string) $notification_id;
-            if (!empty($notification['vessel_name'])) {
-                $notification_label = (string) $notification['vessel_name'];
-            } elseif (!empty($notification['registry_no'])) {
-                $notification_label = (string) $notification['registry_no'];
-            }
-
-            Audit::log(
-                'NOTIFICATION_PORT_CREATE',
-                'notification_port',
-                $notification_id,
-                'Notification port/importer added'
-            );
-
-            NotificationService::dispatch('NOTIFICATION_UPDATE', [
-                'actor_id' => $session->get_user_id(),
-                'message'  => sprintf(
-                    t('notification', 'notification_updated_message'),
-                    $notification_label
-                )
-            ]);
-
-            $_SESSION['message'] = t('notification_port', 'save_success_multi');
-            redirect_to(url_for('/inspector/notification_port/add.php?notification_id=' . urlencode((string) $notification_id)));
-        } catch (Throwable $exception) {
-            if ($database->inTransaction()) {
-                $database->rollBack();
-            }
-
-            error_log('Notification port/importer add error: ' . $exception->getMessage());
-
-            if (empty($errors)) {
-                $errors[] = t('notification_port', 'save_failed');
-            }
-        }
-    }
+} catch (PDOException $exception) {
+    NotificationFormValidation::abortDatabaseRequest($exception, 'notification_port');
 }
 
 include(SHARED_PATH . '/header.php');
@@ -1035,7 +995,7 @@ include(SHARED_PATH . '/topbar.php');
 
                                             <div class="form-group col-md-6">
                                                 <label><?php echo h(t('notification_port', 'arrival_time')); ?></label>
-                                                <input type="time"
+                                                <input type="time" step="1"
                                                        name="ports[<?php echo h((string) $i); ?>][arrival_time]"
                                                        class="form-control"
                                                        value="<?php echo h($submitted_ports[$i]['arrival_time'] ?? ''); ?>">
@@ -1053,7 +1013,7 @@ include(SHARED_PATH . '/topbar.php');
 
                                             <div class="form-group col-md-6">
                                                 <label><?php echo h(t('notification_port', 'unloading_time')); ?></label>
-                                                <input type="time"
+                                                <input type="time" step="1"
                                                        name="ports[<?php echo h((string) $i); ?>][unloading_time]"
                                                        class="form-control"
                                                        value="<?php echo h($submitted_ports[$i]['unloading_time'] ?? ''); ?>">
@@ -1167,6 +1127,10 @@ include(SHARED_PATH . '/footer_script.php');
 
 <script>
 $(document).ready(function () {
+    NotificationFormValidation.attach(document.querySelector('form[action*="notification_port/add.php"]'), {
+        type: 'port',
+        messages: <?php echo NotificationFormValidation::messages('notification_port', ['arrival_date_invalid', 'unloading_date_invalid', 'arrival_time_invalid', 'unloading_time_invalid', 'arrival_time_requires_date', 'unloading_time_requires_date', 'unloading_before_arrival_datetime', 'remark_too_long', 'port_order_invalid', 'importer_name_too_long', 'importer_name_mismatch', 'importer_not_found', 'port_row_requires_port', 'at_least_one_port_required', 'importer_row_requires_person']); ?>
+    });
     $('.notification-port-collapsible-header').on('click', function (e) {
         e.preventDefault();
 

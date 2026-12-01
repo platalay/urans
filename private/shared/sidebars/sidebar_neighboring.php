@@ -31,12 +31,6 @@
     </a>
   </li>
 
-  <hr class="sidebar-divider">
-  <div class="sidebar-heading sidebar-section" data-sidebar-section="analytics_risk">
-    <i class="fas fa-fw fa-chart-line" aria-hidden="true"></i>
-    <span><?= h(t('sidebar', 'section_analytics_risk')); ?></span>
-  </div>
-
   <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/statistics/index.php'); ?>">
       <i class="fas fa-fw fa-chart-bar"></i>
