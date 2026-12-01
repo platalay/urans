@@ -256,6 +256,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             /* Update notification */
+            $v2_revision = VesselRiskFeature::LIVE_ENABLED
+                ? ", vessel_risk_revision = REPLACE(UUID(), '-', ''), vessel_risk_reference_at = NOW(6)" : '';
             $sql_update = "
                 UPDATE notifications
                 SET
@@ -267,6 +269,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     notification_time = :notification_time,
                     remark = :remark,
                     updated_at = NOW()
+                    {$v2_revision}
                 WHERE id = :id
                 LIMIT 1
             ";
@@ -352,7 +355,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            $vessel_risk_service = new VesselRiskAssessmentService($database);
+            $vessel_risk_token = VesselRiskFeature::LIVE_ENABLED
+                ? null : $vessel_risk_service->markPending((int) $id);
             $database->commit();
+            if ($vessel_risk_token !== null) {
+                $vessel_risk_service->attempt((int) $id, (int) $session->get_user_id(), $vessel_risk_token);
+            }
             
             $notification_label = (string)$id;
 
@@ -376,11 +385,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )
             ]);
 
+            if (VesselRiskFeature::LIVE_ENABLED) {
+                try {
+                    (new VesselRiskAssessmentV2Service($database))->startAfterCommit((int) $id, (int) $session->get_user_id());
+                } catch (Throwable $e) {
+                    error_log('Unable to start Vessel Risk V2 for committed Notification ' . $id . ': ' . $e);
+                }
+            }
             redirect_to(
-                url_for('/inspector/notification/risk_result.php?id=' . urlencode($id))
+                url_for('/inspector/notification/view.php?id=' . urlencode($id) . '#vessel-risk')
             );
 
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
 
             if ($database->inTransaction()) {
                 $database->rollBack();

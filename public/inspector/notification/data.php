@@ -386,6 +386,8 @@ try {
         $records_filtered = (int) $stmt_filtered->fetchColumn();
     }
 
+    $v2_reference = VesselRiskFeature::LIVE_ENABLED ? 'n.vessel_risk_reference_at' : 'NULL';
+    $v2_snapshot = VesselRiskFeature::LIVE_ENABLED ? 'vrs.request_snapshot_json IS NOT NULL' : '0';
     $sql_data = "
         SELECT
             page_rows.id,
@@ -394,6 +396,11 @@ try {
             page_rows.registry_no,
             page_rows.activity_type,
             page_rows.risk_status,
+            page_rows.vessel_risk_revision,
+            page_rows.vessel_risk_reference_at,
+            vrs.assessment_status AS vessel_risk_status,
+            {$v2_snapshot} AS vessel_risk_has_snapshot,
+            vra.final_level AS vessel_risk_level,
             page_rows.notification_status,
             page_rows.notification_date,
             page_rows.notification_time,
@@ -417,6 +424,8 @@ try {
                 n.registry_no,
                 n.activity_type,
                 n.risk_status,
+                n.vessel_risk_revision,
+                {$v2_reference} AS vessel_risk_reference_at,
                 n.notification_status,
                 n.notification_date,
                 n.notification_time
@@ -425,6 +434,9 @@ try {
             ORDER BY {$order_column_inner} {$order_direction}, n.id DESC
             LIMIT :start, :length
         ) AS page_rows
+        LEFT JOIN vessel_risk_status vrs ON vrs.notification_id = page_rows.id AND vrs.request_token = page_rows.vessel_risk_revision
+        LEFT JOIN vessel_risk_assessments vra ON vra.id = vrs.assessment_id
+            AND vra.notification_id = page_rows.id AND vrs.assessment_status = 'READY'
         LEFT JOIN (
             SELECT
                 notification_id,
@@ -471,6 +483,16 @@ try {
             'vessel_name' => h((string) $row['vessel_name']),
             'registry_no' => h((string) $row['registry_no']),
             'activity_html' => render_activity_badge((string) $row['activity_type']),
+            'vessel_risk_html' => '<a href="' . h(url_for('/inspector/notification/view.php?id=' . (int) $row['id'] . '#vessel-risk')) . '">'
+                . h(t('notification', $row['vessel_risk_level'] !== null
+                    ? 'vr_level_' . strtolower($row['vessel_risk_level'])
+                    : ($row['vessel_risk_status'] === null ? ($row['vessel_risk_revision'] === null ? 'vr_not_assessed'
+                        : ($row['vessel_risk_reference_at'] !== null ? 'vr_status_unavailable_no_snapshot' : 'vr_status_pending'))
+                        : (VesselRiskFeature::LIVE_ENABLED && $row['vessel_risk_reference_at'] !== null
+                            && $row['vessel_risk_status'] === 'PENDING' && !(bool) $row['vessel_risk_has_snapshot']
+                            ? 'vr_status_unavailable_no_snapshot'
+                            : (in_array($row['vessel_risk_status'], ['PENDING', 'FAILED'], true)
+                            ? 'vr_status_' . strtolower($row['vessel_risk_status']) : 'vr_status_unavailable'))))) . '</a>',
             'risk_html' => render_risk_badge($row, $is_complete),
             'weight_html' => render_weight_badge((int) $row['id'], $has_weight),
             'port_html' => render_port_badge((int) $row['id'], $has_port),

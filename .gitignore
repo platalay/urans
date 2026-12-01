@@ -76,6 +76,13 @@ desktop.ini
 !private/database/migrations/20261022_vessel_license_expiry.sql
 !private/database/migrations/20261022_vessel_manual_deactivation.sql
 !private/database/migrations/20261130_vessel_license_manual_deactivation.sql
+!private/database/migrations/20261130_vessel_risk_assessments.sql
+!private/database/migrations/20261130_vessel_risk_status.sql
+!private/database/migrations/20261201_vessel_weighted_v2.sql
+!private/database/migrations/20261201_vessel_risk_failure_code.sql
+!private/database/migrations/20261201_vessel_risk_reference_marker.sql
+!private/database/migrations/20261201_vessel_risk_assessment_audit_refs.sql
+!private/database/migrations/20261201_vessel_risk_compliance_pit_index.sql
 *.dump
 
 # Certificates & Keys

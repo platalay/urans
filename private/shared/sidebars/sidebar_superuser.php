@@ -51,6 +51,13 @@
     <span><?= h(t('sidebar', 'section_analytics_risk')); ?></span>
   </div>
 
+  <li class="nav-item <?php echo is_active(['/superuser/vessel_risk']); ?>">
+    <a class="nav-link" href="<?php echo url_for('/superuser/vessel_risk/index.php'); ?>">
+      <i class="fas fa-fw fa-ship"></i>
+      <span><?php echo h(t('sidebar', 'menu_vessel_risk_configuration')); ?></span>
+    </a>
+  </li>
+
   <li class="nav-item <?php echo is_active(['/statistics/index.php']); ?>">
     <a class="nav-link" href="<?php echo url_for('/statistics/index.php'); ?>">
       <i class="fas fa-fw fa-chart-bar"></i>

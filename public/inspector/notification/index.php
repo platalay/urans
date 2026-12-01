@@ -77,7 +77,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="table-responsive">
 
                 <table class="table table-bordered table-hover"
-                       id="notificationsTable" data-actions-column="10"
+                       id="notificationsTable" data-actions-column="11"
                        width="100%"
                        cellspacing="0">
 
@@ -88,6 +88,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             <th><?php echo t('notification', 'vessel_name'); ?></th>
                             <th>เลขทะเบียนเรือ / Registry No.</th>
                             <th><?php echo t('notification', 'activity'); ?></th>
+                            <th><?php echo t('notification', 'vessel_risk'); ?></th>
                             <th><?php echo t('notification', 'risk'); ?></th>
                             <th><?php echo t('notification', 'weight'); ?></th>
                             <th><?php echo t('notification', 'port'); ?></th>
@@ -139,6 +140,7 @@ $(document).ready(function () {
             { data: 'vessel_name' },
             { data: 'registry_no' },
             { data: 'activity_html', orderable: false, searchable: false },
+            { data: 'vessel_risk_html', orderable: false, searchable: false },
             { data: 'risk_html', orderable: false, searchable: false },
             { data: 'weight_html', orderable: false, searchable: false },
             { data: 'port_html', orderable: false, searchable: false },

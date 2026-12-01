@@ -35,6 +35,42 @@ if (!$notification) {
     redirect_to(url_for('/inspector/notification/index.php'));
 }
 
+$vessel_risk_service = new VesselRiskAssessmentService($database);
+$vessel_risk_error = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!csrf_verify() || ($_POST['action'] ?? '') !== 'retry_vessel_risk') {
+        http_response_code(400);
+        $vessel_risk_error = t('notification', 'invalid_csrf');
+    } elseif (!VesselRiskFeature::LIVE_ENABLED
+        && ($vessel_risk_service->current((int) $id)['result']['version'] ?? null) === 'VESSEL_WEIGHTED_V2') {
+        http_response_code(409);
+        $vessel_risk_error = t('vessel_risk_configuration', 'live_off');
+    } else {
+        try {
+            $database->beginTransaction();
+            $lock = $database->prepare('SELECT id FROM notifications WHERE id=? FOR UPDATE');
+            $lock->execute([(int) $id]);
+            if (!$lock->fetchColumn()) {
+                throw new OutOfBoundsException('Notification not found for Vessel Risk retry.');
+            }
+            $token = VesselRiskFeature::LIVE_ENABLED
+                ? (new VesselRiskAssessmentV2Service($database))->retryToken((int) $id)
+                : $vessel_risk_service->markPending((int) $id);
+            $database->commit();
+            $vessel_risk_service->attempt((int) $id, (int) $session->get_user_id(), $token);
+            redirect_to(url_for('/inspector/notification/view.php?id=' . urlencode((string) $id) . '#vessel-risk'));
+        } catch (Throwable $exception) {
+            if ($database->inTransaction()) {
+                $database->rollBack();
+            }
+            error_log('Unable to request Vessel Risk retry for notification ' . (int) $id . ': ' . $exception);
+            $vessel_risk_error = t('notification', 'vr_retry_failed');
+        }
+    }
+}
+$vessel_risk_state = $vessel_risk_service->current((int) $id);
+$vessel_risk = $vessel_risk_state['result'];
+
 /* Existing CC */
 $sql_cc = "
     SELECT cc_no
@@ -228,6 +264,8 @@ include(SHARED_PATH . '/topbar.php');
         </a>
 
     </div>
+
+    <?php include SHARED_PATH . '/vessel_risk_panel.php'; ?>
 
     <div class="card shadow mb-4">
 

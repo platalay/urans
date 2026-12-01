@@ -3,6 +3,7 @@
 return [
 
   'menu_dashboard' => 'Dashboard',
+  'menu_vessel_risk_configuration' => 'Vessel Risk Configuration',
   'menu_statistics_page' => 'Statistics',
   'menu_notifications' => 'Port Entry Notification',
   'menu_preliminary_weight' => 'Preliminary Weight',

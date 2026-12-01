@@ -3,6 +3,7 @@
 return [
 
   'menu_dashboard' => 'หน้าภาพรวม',
+  'menu_vessel_risk_configuration' => 'ตั้งค่าความเสี่ยงเรือ',
   'menu_statistics_page' => 'สถิติ',
   'menu_notifications' => 'ใบแจ้งเข้าเทียบท่า',
   'menu_preliminary_weight' => 'น้ำหนักเบื้องต้น',

@@ -136,6 +136,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new DomainException($vessel_validation_error);
             }
 
+            $v2_columns = VesselRiskFeature::LIVE_ENABLED ? ', vessel_risk_revision, vessel_risk_reference_at' : '';
+            $v2_values = VesselRiskFeature::LIVE_ENABLED ? ", REPLACE(UUID(), '-', ''), NOW(6)" : '';
             $sql_insert = "
                 INSERT INTO notifications (
                     vessel_master_id,
@@ -145,6 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     notification_date,
                     notification_time,
                     remark
+                    {$v2_columns}
                 ) VALUES (
                     :vessel_master_id,
                     :vessel_name,
@@ -153,6 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     :notification_date,
                     :notification_time,
                     :remark
+                    {$v2_values}
                 )
             ";
 
@@ -215,7 +219,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            $vessel_risk_service = new VesselRiskAssessmentService($database);
+            $vessel_risk_token = VesselRiskFeature::LIVE_ENABLED
+                ? null : $vessel_risk_service->markPending((int) $notification_id);
             $database->commit();
+            if ($vessel_risk_token !== null) {
+                $vessel_risk_service->attempt((int) $notification_id, (int) $session->get_user_id(), $vessel_risk_token);
+            }
 
             $notification_label = (string) $notification_id;
 
@@ -239,12 +249,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )
             ]);
 
+            if (VesselRiskFeature::LIVE_ENABLED) {
+                try {
+                    (new VesselRiskAssessmentV2Service($database))->startAfterCommit(
+                        (int) $notification_id, (int) $session->get_user_id()
+                    );
+                } catch (Throwable $e) {
+                    error_log('Unable to start Vessel Risk V2 for committed Notification ' . $notification_id . ': ' . $e);
+                }
+            }
             redirect_to(
-                url_for('/inspector/notification/index.php?notification_id=' . urlencode($notification_id))
+                url_for('/inspector/notification/view.php?id=' . urlencode($notification_id) . '#vessel-risk')
             );
 
-        } catch (Exception $e) {
-            $database->rollBack();
+        } catch (Throwable $e) {
+            if ($database->inTransaction()) {
+                $database->rollBack();
+            }
             $errors[] = sprintf(t('notification', 'save_failed'), $e->getMessage());
         }
     }
