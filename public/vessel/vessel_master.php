@@ -99,6 +99,11 @@ include(SHARED_PATH . '/topbar.php');
                 <i class="fas fa-plus fa-sm text-white-50"></i>
                 <?= h(t('port', 'add_new')); ?>
             </a>
+        <?php } elseif ($current_role === 'neighboring') { ?>
+            <a href="<?= url_for('/vessel/import.php'); ?>" class="btn btn-sm btn-primary shadow-sm">
+                <i class="fas fa-file-upload fa-sm text-white-50"></i>
+                <?= h(t('vessel', 'menu_import_registry')); ?>
+            </a>
         <?php } ?>
     </div>
 

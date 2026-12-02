@@ -51,6 +51,11 @@ The system provides risk classification (High, Medium, Low) and supports inspect
 - International Organization User
 - Executive User
 
+Liaison Officers and Neighboring Country Users share the Vessel Master Excel
+import screen, template, and import/update pipeline. Import access does not grant
+manual Vessel Master editing, vessel status changes, or license status changes;
+those permissions remain separate.
+
 ## Project Structure
 
 ```

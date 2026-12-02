@@ -34,9 +34,10 @@ function run_vessel_import_license_permissions_validation(string $address): void
     foreach (['th', 'en'] as $language) {
         foreach (['liaison', 'inspector', 'admin', 'neighboring', 'superuser', 'executive', 'international'] as $role) {
             $manage = $role === 'liaison';
+            $canImport = in_array($role, ['liaison', 'neighboring'], true);
             $read = !in_array($role, ['executive', 'international'], true);
             $menu = $request('permission_menu.php', $role, $language);
-            vessel_ui_assert((strpos($menu['body'], 'href="/vessel/import.php"') !== false) === $manage, 'Import menu mismatch: ' . $role);
+            vessel_ui_assert((strpos($menu['body'], 'href="/vessel/import.php"') !== false) === $canImport, 'Import menu mismatch: ' . $role);
             vessel_ui_assert((strpos($menu['body'], 'href="/vessel/batches/index.php"') !== false) === $read, 'History menu mismatch: ' . $role);
             foreach (['batches/index.php', 'batches/view.php?id=1', 'view.php?id=35'] as $route) {
                 $response = $request($route, $role, $language);
@@ -54,7 +55,7 @@ function run_vessel_import_license_permissions_validation(string $address): void
                     vessel_ui_assert($xpath->query('//*[@data-license-id]')->length === 4, 'License history changed.');
                     vessel_ui_assert($xpath->query('//form[contains(@class,"js-license-status-form")]')->length === ($manage ? 4 : 0), 'License switch permission mismatch: ' . $role);
                 } else {
-                    vessel_ui_assert(($xpath->query('//a[@href="/vessel/import.php"]')->length > 0) === $manage, 'Import button exposed to read-only role: ' . $role);
+                    vessel_ui_assert(($xpath->query('//a[@href="/vessel/import.php"]')->length > 0) === $canImport, 'Import button permission mismatch: ' . $role);
                 }
             }
             foreach (['batch_history.php', 'snapshot.php?batch_id=1', 'warnings.php?batch_id=1', 'errors.php?batch_id=1'] as $route) {
@@ -67,19 +68,19 @@ function run_vessel_import_license_permissions_validation(string $address): void
             }
             foreach (['import.php', 'import/process.php', 'upload_registry.php', 'download_import_template.php'] as $route) {
                 foreach ([null, ['action' => 'merge_master', 'batch_id' => '1']] as $input) {
-                    if ($manage && $input !== null && $route === 'import/process.php') { continue; }
+                    if ($canImport && $input !== null && $route === 'import/process.php') { continue; }
                     $response = $request($route, $role, $language, $input);
-                    if (!$manage) {
+                    if (!$canImport) {
                         $deny($response, 'Direct Import bypass: ' . $role . '/' . $route);
                     } elseif ($route === 'import.php') {
                         vessel_ui_assert(strpos($response['headers'], '200') !== false
-                            && strpos($response['body'], 'type="file"') !== false, 'Liaison upload form lost.');
+                            && strpos($response['body'], 'type="file"') !== false, 'Import upload form lost: ' . $role);
                     } elseif ($route === 'download_import_template.php') {
-                        vessel_ui_assert(substr($response['body'], 0, 2) === 'PK', 'Liaison template download failed.');
+                        vessel_ui_assert(substr($response['body'], 0, 2) === 'PK', 'Import template download failed: ' . $role);
                     } elseif ($route === 'upload_registry.php' && $input !== null) {
                         vessel_ui_assert(strpos($response['headers'], '410') !== false, 'Retired merge behavior changed.');
                     } else {
-                        vessel_ui_assert(strpos($response['headers'], 'Location: /vessel/import.php') !== false, 'Liaison Import routing changed.');
+                        vessel_ui_assert(strpos($response['headers'], 'Location: /vessel/import.php') !== false, 'Import routing changed: ' . $role);
                     }
                 }
             }

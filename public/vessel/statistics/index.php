@@ -135,7 +135,7 @@ include(SHARED_PATH . '/topbar.php');
             <p class="mb-0 text-muted"><?= h(t('vessel', 'statistics_description')); ?></p>
         </div>
 
-        <?php if ((string) ($session->role ?? '') === 'liaison') { ?>
+        <?php if (in_array((string) ($session->role ?? ''), ['liaison', 'neighboring'], true)) { ?>
         <a href="<?= url_for('/vessel/import.php'); ?>" class="btn btn-success btn-sm shadow-sm">
             <i class="fas fa-file-upload fa-sm mr-1"></i>
             <?= h(t('vessel', 'menu_import_registry')); ?>

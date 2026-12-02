@@ -59,6 +59,7 @@ function run_vessel_master_permissions_validation(string $address, string $root)
                     $xpath = new DOMXPath($dom);
                     vessel_ui_assert(($xpath->query('//a[contains(@href,"/vessel/edit.php?")]')->length > 0) === $canManage, 'Edit UI mismatch: ' . $role);
                     vessel_ui_assert(($xpath->query('//a[@href="/vessel/add.php"]')->length > 0) === $canManage, 'Add UI mismatch: ' . $role);
+                    vessel_ui_assert(($xpath->query('//a[@href="/vessel/import.php" and contains(@class,"btn")]')->length > 0) === ($role === 'neighboring'), 'Neighboring Import button mismatch: ' . $role);
                     vessel_ui_assert($xpath->query('//thead//form[input[@name="scope" and @value="all"]]')->length === ($canManage ? 2 : 0), 'Bulk UI mismatch: ' . $role);
                     vessel_ui_assert(($xpath->query('//tbody//form[contains(@action,"manual_status.php")]')->length > 0) === $canManage, 'Single status UI mismatch: ' . $role);
                     vessel_ui_assert($xpath->query('//form[contains(@action,"delete.php")]')->length === 0, 'Delete must not be available.');
@@ -106,7 +107,7 @@ function run_vessel_master_permissions_validation(string $address, string $root)
         }
     }
     foreach ([
-        'public/vessel/import.php' => "require_roles(['liaison']);",
+        'public/vessel/import.php' => "require_roles(['liaison', 'neighboring']);",
         'public/vessel/license_status.php' => "require_roles(['liaison']);",
     ] as $file => $guard) {
         vessel_ui_assert(strpos(file_get_contents($root . '/' . $file), $guard) !== false, 'Separate module role guard changed: ' . $file);

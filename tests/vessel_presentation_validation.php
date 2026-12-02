@@ -87,7 +87,7 @@ for ($index=1; $index<=35; $index++) {
     $statement->execute([$index, sprintf('LIC-%03d',$index), sprintf('Synthetic vessel %02d',$index), $index===35 ? '<script>unsafe</script>' : 'Synthetic owner', 'Carrier', 'MYANMAR', 'REG-'.$index, null, null, (string)($index+30), '5.00', $index===35 ? '0.00' : '100.00', '6.0000', 'MYANMAR_REGISTRY', 'ACTIVE', $index===35 ? null : 7, 9, '2026-10-01 10:00:00', '2026-01-01 09:00:00', '2026-10-02 11:00:00', null]);
 }
 $statement->execute([937, 'Not available14', 'Synthetic acceptance vessel 937', 'Synthetic owner', 'Cargo', 'MYANMAR', 'ON-102468', null, null, '24.31', '7.28', '202.00', null, 'MYANMAR_REGISTRY', 'ACTIVE', 32, 34, '2026-10-20 05:36:16', '2026-07-22 15:55:11', '2026-10-20 05:51:47', null]);
-$database->exec('CREATE TABLE vessel_licenses (id INTEGER PRIMARY KEY, vessel_id INTEGER, license_no TEXT, is_active INTEGER DEFAULT 1, expiry_date TEXT)');
+$database->exec('CREATE TABLE vessel_licenses (id INTEGER PRIMARY KEY, vessel_id INTEGER, license_no TEXT, is_active INTEGER DEFAULT 1, manual_deactivated INTEGER DEFAULT 0, expiry_date TEXT, updated_at TEXT)');
 $database->exec("INSERT INTO vessel_licenses (id,vessel_id,license_no,expiry_date) VALUES (1,35,'RELATED-TEST','2026-12-31')");
 $database->exec("INSERT INTO vessel_licenses (id,vessel_id,license_no) VALUES (3,35,'RELATED-NEW'),(2,35,'Not available14'),(4,34,'CANONICAL-ONLY'),(5,35,'<b>LICENSE-TEXT</b>'),(446,937,'Not available14'),(447,937,'ON-102468'),(448,937,'ON-1024681')");
 $database->exec('UPDATE vessel_licenses SET is_active=0 WHERE id IN (3,4,446)');
@@ -168,7 +168,7 @@ register_shutdown_function(function () use ($database) {
     }
 });
 PHP;
-file_put_contents($sandbox . '/private/initialize.php', "<?php define('SOURCE_ROOT', " . var_export($root, true) . "); ?>\n" . $bootstrap);
+file_put_contents($sandbox . '/private/initialize.php', "<?php if (!defined('SOURCE_ROOT')) { define('SOURCE_ROOT', " . var_export($root, true) . "); } ?>\n" . $bootstrap);
 file_put_contents($sandbox . '/public/vessel/permission_menu.php', '<?php require dirname(__DIR__, 2) . "/private/initialize.php"; include SHARED_PATH . "/sidebar.php";');
 $router = <<<'PHP'
 <?php

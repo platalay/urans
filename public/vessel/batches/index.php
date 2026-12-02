@@ -102,7 +102,7 @@ include(SHARED_PATH . '/topbar.php');
             </p>
         </div>
 
-        <?php if ((string) ($session->role ?? '') === 'liaison') { ?>
+        <?php if (in_array((string) ($session->role ?? ''), ['liaison', 'neighboring'], true)) { ?>
         <a href="<?= url_for('/vessel/import.php'); ?>"
            class="btn btn-success btn-sm shadow-sm">
             <i class="fas fa-file-upload fa-sm mr-1"></i>
