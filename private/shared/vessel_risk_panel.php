@@ -99,7 +99,7 @@
                 <?php endif; ?>
             </p>
         <?php endif; ?>
-        <?php if (($vessel_risk_state['retryable'] ?? true) !== false): ?>
+        <?php if (empty($vessel_risk_read_only) && ($vessel_risk_state['retryable'] ?? true) !== false): ?>
         <form method="post" action="<?php echo h(url_for('/inspector/notification/view.php?id=' . (int) $id . '#vessel-risk')); ?>" class="mt-3">
             <?php echo csrf_field(); ?>
             <input type="hidden" name="action" value="retry_vessel_risk">

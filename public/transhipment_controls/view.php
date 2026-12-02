@@ -4,6 +4,7 @@ define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector', 'admin', 'superuser']);
+require_operational_records_read_request();
 
 $page_title = t('transhipment_controls', 'view_title');
 $show_top_search = false;
@@ -152,7 +153,7 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="col-md-3 mb-3"><div class="small text-muted"><?php echo h(t('transhipment_controls', 'vessel')); ?></div><div class="font-weight-bold"><?php echo h((string) ($control['vessel_name'] ?? '-')); ?></div></div>
                 <div class="col-md-3 mb-3"><div class="small text-muted"><?php echo h(t('transhipment_controls', 'registry')); ?></div><div class="font-weight-bold"><?php echo h((string) ($control['registry_no'] ?? '-')); ?></div></div>
                 <div class="col-md-6 mb-3"><div class="small text-muted"><?php echo h(t('transhipment_controls', 'notification_port')); ?></div><div class="font-weight-bold"><?php echo h((string) ($control['notification_port_name'] ?? '-')); ?></div></div>
-                <div class="col-md-6 mb-3"><div class="small text-muted">Notification Status</div><div class="font-weight-bold"><?php echo h((string) ($control['notification_status'] ?? '-')); ?></div></div>
+                <div class="col-md-6 mb-3"><div class="small text-muted"><?php echo h(t('notification', 'status')); ?></div><div class="font-weight-bold"><?php echo h((string) ($control['notification_status'] ?? '-')); ?></div></div>
             </div>
         </div>
     </div>

@@ -125,8 +125,11 @@ foreach (['', '0', '-1', '41oops', '0041', ['41']] as $id) {
 foreach (['admin', 'superuser', 'liaison', 'neighboring', 'international', 'executive', 'anonymous'] as $role) {
     foreach ($routes as $task => $route) {
         $result = entry_request($role, ['task' => $task, 'date' => '2026-05-31']);
-        $allowed = in_array($role, ['admin', 'superuser'], true) && $task === 'notification_port';
-        entry_check($allowed ? $result['redirect'] === null && $result['status'] === 200 : $result['redirect'] === ($role === 'anonymous' ? '/URANS/login.php' : '/URANS/index.php'), "$role/$task preserves existing form permissions");
+        $allowed = $role === 'superuser' && $task === 'notification_port';
+        $denied = $role === 'admin'
+            ? $result['status'] === 403 && $result['redirect'] === null
+            : $result['redirect'] === ($role === 'anonymous' ? '/URANS/login.php' : '/URANS/index.php');
+        entry_check($allowed ? $result['redirect'] === null && $result['status'] === 200 : $denied, "$role/$task enforces operational form permissions");
     }
 }
 foreach (['', 'unknown', ['notification_port']] as $task) {
@@ -141,6 +144,11 @@ foreach (['th', 'en'] as $lang) {
     entry_check($failure['status'] === 500 && str_contains($failure['html'], t('notification_task_selection', 'load_failed')) && !str_contains($failure['html'], 'SQLSTATE'), "$lang SQL failure logged with safe localized message");
 }
 
+$helpers = file_get_contents(PRIVATE_PATH . '/helpers/functions.php');
+$start = strpos($helpers, 'function is_operational_records_read_only(');
+$end = strpos($helpers, '// Role Redirect', $start);
+eval(substr($helpers, $start, $end - $start));
+$session = (object) ['role' => 'inspector'];
 $source = file_get_contents(dirname(__DIR__) . '/public/inspector/notification/data.php');
 $start = strpos($source, 'function respond_notification_data(');
 $end = strpos($source, "\ntry {", $start);
@@ -160,5 +168,18 @@ foreach (['th', 'en'] as $lang) {
         $actions = render_action_buttons(['id' => 42, 'notification_status' => $status, 'has_weight' => 1, 'has_port' => 1]);
         entry_check(!str_contains($actions, 'transhipment_controls/create.php') && !str_contains($actions, 'fa-exchange-alt'), "$lang/$status removes duplicate control action");
     }
+}
+$session->role = 'admin';
+foreach (['th', 'en'] as $lang) {
+    $_SESSION['lang'] = $lang;
+    $input = ['records' => 'risk'];
+    $actions = render_action_buttons(['id' => 42, 'notification_status' => 'ACTIVE']);
+    entry_check(substr_count($actions, '<a ') === 1 && str_contains($actions, 'risk_result.php?id=42')
+        && !str_contains($actions, 'edit.php') && !str_contains($actions, 'delete'),
+        "$lang Admin risk actions contain only stored-result View");
+    entry_check(!str_contains(render_weight_badge(42, false), '<a ')
+        && !str_contains(render_port_badge(42, true), '<a ')
+        && !str_contains(render_risk_badge(['risk_status' => 'PENDING'], true), '<a '),
+        "$lang Admin status badges cannot open mutation or assessment routes");
 }
 echo 'Assertions: ' . $assertions . '; failures: 0' . PHP_EOL;

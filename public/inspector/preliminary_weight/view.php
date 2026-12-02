@@ -3,7 +3,9 @@
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_role(['inspector']);
+require_role(['inspector', 'admin']);
+require_operational_records_read_request();
+$operational_read_only = is_operational_records_read_only();
 
 $page_title = t('preliminary_weight', 'page_title');
 
@@ -119,11 +121,13 @@ include(SHARED_PATH . '/topbar.php');
         <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('preliminary_weight', 'page_title')); ?></h1>
 
         <div>
+            <?php if (!$operational_read_only): ?>
             <a href="<?php echo url_for('/inspector/preliminary_weight/edit.php?id=' . urlencode((string) $id)); ?>"
                class="btn btn-warning btn-sm shadow-sm mr-2">
                 <i class="fas fa-edit fa-sm text-white-50"></i>
                 <?php echo h(t('common', 'edit')); ?>
             </a>
+            <?php endif; ?>
 
             <a href="<?php echo url_for('/inspector/preliminary_weight/index.php'); ?>"
                class="btn btn-secondary btn-sm shadow-sm">
@@ -165,7 +169,7 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="col-md-6 mb-3">
-                    <div class="small text-muted">เลขทะเบียนเรือ</div>
+                    <div class="small text-muted"><?php echo h(t('operational_records', 'registry_no')); ?></div>
                     <div class="font-weight-bold"><?php echo h((string) ($weight['registry_no'] ?? '-')); ?></div>
                 </div>
 

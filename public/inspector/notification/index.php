@@ -2,9 +2,15 @@
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_role(['inspector']);
+require_role(['inspector', 'admin']);
+require_operational_records_read_request();
+$operational_read_only = is_operational_records_read_only();
+$risk_records_view = $operational_read_only && ($_GET['records'] ?? '') === 'risk';
 
 $page_title = t('notification', 'notifications');
+if ($risk_records_view) {
+    $page_title = t('operational_records', 'risk');
+}
 $show_top_search = false;
 $show_notifications = true;
 
@@ -55,20 +61,22 @@ document.addEventListener('DOMContentLoaded', function () {
 <div class="container-fluid">
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800"><?php echo t('notification', 'notifications'); ?></h1>
+        <h1 class="h3 mb-0 text-gray-800"><?php echo h($page_title); ?></h1>
 
+        <?php if (!$operational_read_only): ?>
         <a href="<?php echo url_for('/inspector/notification/add.php'); ?>"
            class="btn btn-primary btn-sm shadow-sm">
             <i class="fas fa-plus fa-sm text-white-50"></i>
             <?php echo t('notification', 'add_notification'); ?>
         </a>
+        <?php endif; ?>
     </div>
 
     <div class="card shadow mb-4">
 
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary">
-                <?php echo t('notification', 'notification_list'); ?>
+                <?php echo $risk_records_view ? h($page_title) : t('notification', 'notification_list'); ?>
             </h6>
         </div>
 
@@ -86,7 +94,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             <th><?php echo t('notification', 'date'); ?></th>
                             <th><?php echo t('notification', 'time'); ?></th>
                             <th><?php echo t('notification', 'vessel_name'); ?></th>
-                            <th>เลขทะเบียนเรือ / Registry No.</th>
+                            <th><?php echo h(t('operational_records', 'registry_no')); ?></th>
                             <th><?php echo t('notification', 'activity'); ?></th>
                             <th><?php echo t('notification', 'vessel_risk'); ?></th>
                             <th><?php echo t('notification', 'risk'); ?></th>
@@ -129,6 +137,7 @@ $(document).ready(function () {
             type: 'POST',
             data: function (request) {
                 request.highlight_id = highlightId;
+                request.records = <?php echo json_encode($risk_records_view ? 'risk' : 'notification'); ?>;
             }
         },
         order: [[0, 'desc'], [1, 'desc']],

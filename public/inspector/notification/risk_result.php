@@ -2,7 +2,12 @@
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_role(['inspector']);
+require_role(['inspector', 'admin']);
+require_operational_records_read_request();
+if (is_operational_records_read_only()) {
+    require SHARED_PATH . '/operational_risk_read_only.php';
+    exit;
+}
 
 $page_title = t('risk', 'risk_result_title');
 $show_top_search = false;

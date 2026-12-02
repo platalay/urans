@@ -6,6 +6,7 @@ ob_start();
 define('SKIP_INACTIVE_TIMEOUT_ENFORCEMENT', true);
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
+require_operational_records_read_request(true);
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -114,6 +115,11 @@ function render_transhipment_badge(int $notification_id, int $control_count, int
 }
 
 function render_risk_badge(array $row, bool $is_complete): string {
+    if (is_operational_records_read_only()) {
+        $level = in_array($row['risk_status'], ['HIGH', 'MEDIUM', 'LOW'], true) ? strtolower($row['risk_status']) : 'pending';
+        $colors = ['high' => 'danger', 'medium' => 'warning', 'low' => 'success', 'pending' => 'secondary'];
+        return '<span class="badge badge-' . $colors[$level] . '">' . h(t('notification', $level)) . '</span>';
+    }
     if (!$is_complete) {
         return '<span class="badge badge-secondary"><i class="fas fa-clock"></i> ' . h(t('notification', 'pending')) . '</span>';
     }
@@ -145,6 +151,9 @@ function render_weight_badge(int $notification_id, bool $has_weight): string {
     $icon_class = $has_weight ? 'fa-check-circle' : 'fa-clock';
     $label = $has_weight ? t('notification', 'done') : t('notification', 'pending');
 
+    if (is_operational_records_read_only()) {
+        return '<span class="badge ' . $badge_class . '"><i class="fas ' . $icon_class . '"></i> ' . h($label) . '</span>';
+    }
     return '<a href="' . h($url) . '" class="badge ' . $badge_class . '"><i class="fas ' . $icon_class . '"></i> ' . h($label) . '</a>';
 }
 
@@ -154,6 +163,9 @@ function render_port_badge(int $notification_id, bool $has_port): string {
     $icon_class = $has_port ? 'fa-check-circle' : 'fa-clock';
     $label = $has_port ? t('notification', 'done') : t('notification', 'pending');
 
+    if (is_operational_records_read_only()) {
+        return '<span class="badge ' . $badge_class . '"><i class="fas ' . $icon_class . '"></i> ' . h($label) . '</span>';
+    }
     return '<a href="' . h($url) . '" class="badge ' . $badge_class . '"><i class="fas ' . $icon_class . '"></i> ' . h($label) . '</a>';
 }
 
@@ -170,13 +182,17 @@ function render_notification_status_badge(string $notification_status, bool $is_
 }
 
 function render_action_buttons(array $row): string {
+    global $input;
     $notification_id = (int) ($row['id'] ?? 0);
     $notification_status = strtoupper((string) ($row['notification_status'] ?? 'ACTIVE'));
     $has_weight = (int) ($row['has_weight'] ?? 0) === 1;
     $has_port = (int) ($row['has_port'] ?? 0) === 1;
 
     $view_url = url_for('/inspector/notification/view.php?id=' . urlencode((string) $notification_id));
-    if ($notification_status === 'CANCELLED' || $notification_status === 'COMPLETED') {
+    if (is_operational_records_read_only() && ($input['records'] ?? '') === 'risk') {
+        $view_url = url_for('/inspector/notification/risk_result.php?id=' . urlencode((string) $notification_id));
+    }
+    if (is_operational_records_read_only() || $notification_status === 'CANCELLED' || $notification_status === 'COMPLETED') {
         return '
             <div class="d-flex flex-wrap align-items-center">
                 <a href="' . h($view_url) . '"
@@ -267,7 +283,7 @@ try {
     if (
         !isset($session)
         || !$session->is_logged_in()
-        || ($session->role ?? '') !== 'inspector'
+        || !in_array($session->role ?? '', ['inspector', 'admin'], true)
     ) {
         respond_notification_error(
             $draw,
@@ -497,7 +513,7 @@ try {
                 (int) $row['id'],
                 (int) ($row['control_count'] ?? 0),
                 (int) ($row['port_count'] ?? 0),
-                !in_array($notification_status, ['CANCELLED', 'COMPLETED'], true)
+                !is_operational_records_read_only() && !in_array($notification_status, ['CANCELLED', 'COMPLETED'], true)
             ),
             'status_html' => render_notification_status_badge($notification_status, $is_complete),
             'actions_html' => render_action_buttons($row),

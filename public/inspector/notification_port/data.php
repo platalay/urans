@@ -6,6 +6,7 @@ ob_start();
 define('SKIP_INACTIVE_TIMEOUT_ENFORCEMENT', true);
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
+require_operational_records_read_request(true);
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -90,6 +91,10 @@ function notification_port_action_buttons(array $row): string
 {
     $notification_id = (int) ($row['notification_id'] ?? 0);
     $port_id = (int) ($row['id'] ?? 0);
+    if (is_operational_records_read_only()) {
+        return '<a href="' . h(url_for('/inspector/notification_port/view.php?id=' . $port_id)) . '"'
+            . ' class="text-info" title="' . h(t('common', 'view')) . '"><i class="fas fa-eye fa-fw"></i></a>';
+    }
     $notification_status = strtoupper((string) ($row['notification_status'] ?? 'ACTIVE'));
     $is_notification_completed = $notification_status === 'COMPLETED';
 

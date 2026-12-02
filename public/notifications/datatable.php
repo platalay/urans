@@ -4,17 +4,8 @@ define('PRIVATE_PATH', ROOT_PATH . '/private');
 define('HELPER_PATH', PRIVATE_PATH . '/helpers');
 define('DATABASE_PATH', PRIVATE_PATH . '/database');
 
-$script_name = $_SERVER['SCRIPT_NAME'] ?? '';
-$public_end = strpos($script_name, '/public');
-
-if ($public_end !== false) {
-    $doc_root = substr($script_name, 0, $public_end);
-    define('WWW_ROOT', $doc_root);
-} else {
-    define('WWW_ROOT', '/URANS');
-}
-
 require_once PRIVATE_PATH . '/config/config.php';
+require_once HELPER_PATH . '/www_root.php';
 require_once DATABASE_PATH . '/Database.php';
 require_once HELPER_PATH . '/functions.php';
 require_once HELPER_PATH . '/csrf.php';

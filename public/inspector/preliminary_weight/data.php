@@ -7,6 +7,7 @@ ob_start();
 define('SKIP_INACTIVE_TIMEOUT_ENFORCEMENT', true);
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
+require_operational_records_read_request(true);
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -98,7 +99,7 @@ function preliminary_render_weight($value): string
 }
 
 try {
-    if (!isset($session) || !$session->is_logged_in() || ($session->role ?? '') !== 'inspector') {
+    if (!isset($session) || !$session->is_logged_in() || !in_array($session->role ?? '', ['inspector', 'admin'], true)) {
         respond_preliminary_weight_error($draw, 'Preliminary weight data endpoint unauthorized access', 401);
     }
 
@@ -272,7 +273,7 @@ try {
         $excess_percent_html = number_format($excess_percent, 2) . ' %';
 
         $edit_delete_actions = '';
-        if ($notification_status !== 'COMPLETED') {
+        if (!is_operational_records_read_only() && $notification_status !== 'COMPLETED') {
             $edit_delete_actions = '<a href="' . url_for('/inspector/preliminary_weight/edit.php?id=' . $id) . '"'
                 . ' class="text-warning mr-2" style="cursor:pointer;" title="' . h(t('common', 'edit')) . '">'
                 . '<i class="fas fa-edit fa-fw"></i></a>'
@@ -287,12 +288,14 @@ try {
         $actions = '<div class="d-flex flex-wrap align-items-center">'
             . '<a href="' . url_for('/inspector/preliminary_weight/view.php?id=' . $id) . '"'
             . ' class="text-info mr-2" style="cursor:pointer;" title="' . h(t('common', 'view')) . '">'
-            . '<i class="fas fa-eye fa-fw"></i></a>'
-            . '<a href="' . url_for('/inspector/notification/risk_result.php?id=' . $notification_id) . '"'
+            . '<i class="fas fa-eye fa-fw"></i></a>';
+        if (!is_operational_records_read_only()) {
+            $actions .= '<a href="' . url_for('/inspector/notification/risk_result.php?id=' . $notification_id) . '"'
             . ' class="text-primary mr-2" style="cursor:pointer;" title="' . h(t('preliminary_weight', 'risk_assessment')) . '">'
             . '<i class="fas fa-chart-line fa-fw"></i></a>'
-            . $edit_delete_actions
-            . '</div>';
+            . $edit_delete_actions;
+        }
+        $actions .= '</div>';
 
         $data[] = [
             'id' => $id,

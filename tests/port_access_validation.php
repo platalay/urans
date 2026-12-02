@@ -69,7 +69,9 @@ if (($argv[1] ?? '') === '--worker') {
 
     function port_access_finish(): void
     {
-        global $db, $redirect;
+        global $db, $redirect, $fixture_finished;
+        if ($fixture_finished) { return; }
+        $fixture_finished = true;
         $output = ob_get_clean();
         echo json_encode([
             'status' => http_response_code(),
@@ -109,7 +111,9 @@ if (($argv[1] ?? '') === '--worker') {
 
     http_response_code(200);
     $redirect = null;
+    $fixture_finished = false;
     ob_start();
+    register_shutdown_function('port_access_finish');
     try {
         eval('?><?php ' . $code);
     } catch (RuntimeException $exception) {
@@ -169,6 +173,11 @@ foreach ($roles as $role) {
 }
 $legacyAdd = port_access_request('admin', 'legacy_add');
 port_access_check($legacyAdd['redirect'] === '/ref_port/index.php', 'legacy add URL directs admin to PIPO flow');
+foreach (['GET', 'POST'] as $method) {
+    $result = port_access_request('admin', 'notification_edit', $method, '20');
+    port_access_check($result['status'] === 403 && $result['port_id'] === 10,
+        'admin operational landing-port edit is forbidden for ' . $method);
+}
 foreach (['999', '0', '10x'] as $invalidId) {
     $result = port_access_request('inspector', 'notification_edit', 'POST', $invalidId);
     port_access_check($result['has_invalid_port_error'] && $result['port_id'] === 10,

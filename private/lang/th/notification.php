@@ -2,7 +2,7 @@
 
 return [
     'vessel_risk' => 'Vessel Risk — ความเสี่ยงเพื่อตรวจเรือ',
-    'vr_independent' => 'ผลประเมินเฉพาะการตรวจเรือ แยกอิสระจากความเสี่ยงการขนถ่าย ไม่ใช้ ML หรือ Python',
+    'vr_independent' => 'ผลประเมินเฉพาะการตรวจเรือ แยกอิสระจากความเสี่ยงการขนถ่าย',
     'vr_level_low' => 'LOW — ต่ำ',
     'vr_level_medium' => 'MEDIUM — ปานกลาง',
     'vr_level_high' => 'HIGH — สูง',

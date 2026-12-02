@@ -3,7 +3,9 @@
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_role(['inspector']);
+require_role(['inspector', 'admin']);
+require_operational_records_read_request();
+$operational_read_only = is_operational_records_read_only();
 
 $page_title = t('preliminary_weight', 'page_title');
 $show_top_search = false;
@@ -53,11 +55,13 @@ include(SHARED_PATH . '/topbar.php');
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <h1 class="h3 mb-0 text-gray-800"><?php echo h(t('preliminary_weight', 'page_title')); ?></h1>
 
+        <?php if (!$operational_read_only): ?>
         <a href="<?php echo url_for('/inspector/notification/select_task.php?task=preliminary_weight'); ?>"
            class="btn btn-primary btn-sm shadow-sm">
             <i class="fas fa-plus fa-sm text-white-50"></i>
             <?php echo h(t('notification_task_selection', 'add')); ?>
         </a>
+        <?php endif; ?>
     </div>
 
     <div class="card shadow mb-4">
@@ -80,7 +84,7 @@ include(SHARED_PATH . '/topbar.php');
                             <th><?php echo h(t('preliminary_weight', 'notification_id')); ?></th>
                             <th><?php echo h(t('preliminary_weight', 'assessment_date')); ?></th>
                             <th><?php echo h(t('preliminary_weight', 'vessel_name')); ?></th>
-                            <th>เลขทะเบียนเรือ</th>
+                            <th><?php echo h(t('operational_records', 'registry_no')); ?></th>
                             <th><?php echo h(t('preliminary_weight', 'importer')); ?></th>
                             <th><?php echo h(t('preliminary_weight', 'cc_weight_kg')); ?></th>
                             <th><?php echo h(t('preliminary_weight', 'estimated_weight_kg')); ?></th>

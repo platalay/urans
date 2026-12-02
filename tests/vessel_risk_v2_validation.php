@@ -200,6 +200,17 @@ try {
     $vessel_risk_state=['status'=>'READY']; $vessel_risk_error=null; $id=1;
     ob_start(); include dirname(__DIR__).'/private/shared/vessel_risk_panel.php'; $legacy=ob_get_clean();
     $check(str_contains($legacy,'VESSEL_PERCENTILE_V1')&&!str_contains($legacy,'id="vessel-risk-v2"'),'V1 renderer remains separate without new fields.');
+    foreach (['th', 'en'] as $lang) {
+        $_SESSION['lang'] = $lang;
+        $vessel_risk_read_only = true;
+        ob_start(); include dirname(__DIR__).'/private/shared/vessel_risk_panel.php'; $readOnly = ob_get_clean();
+        $check(!str_contains($readOnly, '<form') && str_contains($readOnly, 'VESSEL_PERCENTILE_V1'),
+            $lang . ' read-only V1 panel retains saved details without reassessment.');
+        $vessel_risk_read_only = false;
+        ob_start(); include dirname(__DIR__).'/private/shared/vessel_risk_panel.php'; $writable = ob_get_clean();
+        $check(str_contains($writable, 'retry_vessel_risk'),
+            $lang . ' Inspector V1 panel retains existing reassessment.');
+    }
     $vessel_risk=$run($base); $vessel_risk['assessed_at']='2026-12-01 12:00:00';
     ob_start(); include dirname(__DIR__).'/private/shared/vessel_risk_panel.php'; $modern=ob_get_clean();
     $check(str_contains($modern,'id="vessel-risk-v2"')&&substr_count($modern,'<details ')===9&&!str_contains($modern,'Percentile'),'V2 renders exactly9 parameters without reading V1 percentile fields.');

@@ -2,7 +2,7 @@
 
 return [
     'vessel_risk' => 'Vessel Risk — Vessel inspection',
-    'vr_independent' => 'Vessel inspection assessment only; independent of transshipment risk. No ML or Python.',
+    'vr_independent' => 'Vessel inspection assessment only; independent of transshipment risk.',
     'vr_level_low' => 'LOW',
     'vr_level_medium' => 'MEDIUM',
     'vr_level_high' => 'HIGH',

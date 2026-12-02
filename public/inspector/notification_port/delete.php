@@ -3,6 +3,7 @@ define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector','superuser','admin']);
+require_operational_records_write_access();
 
 $database = Database::connect();
 

@@ -4,6 +4,7 @@ define('ROOT_PATH', dirname(dirname(__DIR__)));
 require_once ROOT_PATH . '/private/initialize.php';
 
 require_role(['inspector', 'admin', 'superuser']);
+require_operational_records_read_request(isset($_POST['draw']));
 
 $page_title = t('transhipment_controls', 'page_title');
 $show_top_search = false;

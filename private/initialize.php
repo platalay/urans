@@ -22,22 +22,16 @@ define("DATABASE_PATH", PRIVATE_PATH . '/database');
 define("STORAGE_PATH", PROJECT_PATH . '/storage');
 define("PYTHON_PATH", PRIVATE_PATH . '/python');
 define("CLASS_PATH", PRIVATE_PATH . '/classes');
+
+require_once(CONFIG_PATH . '/config.php');
+
 /*
 |--------------------------------------------------------------------------
 | Web Root
 |--------------------------------------------------------------------------
 */
 
-$script_name = $_SERVER['SCRIPT_NAME'] ?? '';
-
-$public_end = strpos($script_name, '/public');
-
-if($public_end !== false) {
-    $doc_root = substr($script_name, 0, $public_end);
-    define("WWW_ROOT", $doc_root);
-} else {
-    define("WWW_ROOT", "/URANS");
-}
+require_once(HELPER_PATH . '/www_root.php');
 
 /*
 |--------------------------------------------------------------------------
@@ -45,7 +39,6 @@ if($public_end !== false) {
 |--------------------------------------------------------------------------
 */
 
-require_once(CONFIG_PATH . '/config.php');
 require_once(DATABASE_PATH . '/Database.php');
 require_once(DATABASE_PATH . '/ActiveRecord.php');
 require_once(HELPER_PATH . '/functions.php');

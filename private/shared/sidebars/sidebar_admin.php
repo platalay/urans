@@ -95,6 +95,26 @@
   </li>
 
   <hr class="sidebar-divider">
+  <div class="sidebar-heading sidebar-section" data-sidebar-section="port_entry_records">
+    <i class="fas fa-fw fa-anchor" aria-hidden="true"></i>
+    <span><?= h(t('operational_records', 'section')); ?></span>
+  </div>
+  <?php foreach ([
+      ['notification', '/inspector/notification/index.php', 'fa-ship'],
+      ['weight', '/inspector/preliminary_weight/index.php', 'fa-weight-hanging'],
+      ['port', '/inspector/notification_port/index.php', 'fa-warehouse'],
+      ['control', '/transhipment_controls/index.php', 'fa-exchange-alt'],
+      ['risk', '/inspector/notification/index.php?records=risk', 'fa-chart-line'],
+  ] as $adminRecordMenu): ?>
+    <li class="nav-item">
+      <a class="nav-link" href="<?= h(url_for($adminRecordMenu[1])); ?>">
+        <i class="fas fa-fw <?= h($adminRecordMenu[2]); ?>"></i>
+        <span><?= h(t('operational_records', $adminRecordMenu[0])); ?></span>
+      </a>
+    </li>
+  <?php endforeach; ?>
+
+  <hr class="sidebar-divider">
   <div class="sidebar-heading sidebar-section" data-sidebar-section="vessel_management">
     <i class="fas fa-fw fa-ship" aria-hidden="true"></i>
     <span><?= h(t('sidebar', 'section_vessel_management')); ?></span>

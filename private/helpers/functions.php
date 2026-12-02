@@ -104,6 +104,26 @@ function require_role($roles = []) {
     }
 }
 
+function is_operational_records_read_only(): bool {
+    global $session;
+    return ($session->role ?? '') === 'admin';
+}
+
+function require_operational_records_write_access(): void {
+    if (is_operational_records_read_only()) {
+        http_response_code(403);
+        echo h(t('operational_records', 'read_only_denied'));
+        exit;
+    }
+}
+
+function require_operational_records_read_request(bool $allowDataPost = false): void {
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if (!in_array($method, ['GET', 'HEAD'], true) && !($allowDataPost && $method === 'POST')) {
+        require_operational_records_write_access();
+    }
+}
+
 // =========================
 // Role Redirect
 // =========================

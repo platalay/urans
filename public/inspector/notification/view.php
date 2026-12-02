@@ -2,7 +2,10 @@
 define('ROOT_PATH', dirname(dirname(dirname(__DIR__))));
 require_once ROOT_PATH . '/private/initialize.php';
 
-require_role(['inspector']);
+require_role(['inspector', 'admin']);
+require_operational_records_read_request();
+$operational_read_only = is_operational_records_read_only();
+$vessel_risk_read_only = $operational_read_only;
 
 $page_title = t('notification', 'view_notification');
 $show_top_search = false;
@@ -288,7 +291,7 @@ include(SHARED_PATH . '/topbar.php');
                 </div>
 
                 <div class="form-group col-md-3">
-                      <label>เลขทะเบียนเรือ / Registry No.</label>
+                      <label><?php echo h(t('operational_records', 'registry_no')); ?></label>
                     <input type="text"
                            class="form-control"
                           value="<?php echo h($notification['registry_no']); ?>"
@@ -482,7 +485,9 @@ include(SHARED_PATH . '/topbar.php');
                 <div class="form-group col-md-3">
                     <label><?php echo t('notification', 'risk'); ?></label><br>
 
-                    <?php if (!$is_complete) { ?>
+                    <?php if ($operational_read_only) { ?>
+                        <span class="badge badge-secondary"><?php echo h(t('notification', in_array($notification['risk_status'], ['HIGH', 'MEDIUM', 'LOW'], true) ? strtolower($notification['risk_status']) : 'pending')); ?></span>
+                    <?php } elseif (!$is_complete) { ?>
 
                         <span class="badge badge-secondary">
                             <i class="fas fa-clock"></i>
@@ -552,7 +557,7 @@ include(SHARED_PATH . '/topbar.php');
                 <?php echo h(t('transhipment_controls', 'section_title_in_notification')); ?>
             </h6>
 
-            <?php if ($can_add_transhipment_control) { ?>
+            <?php if (!$operational_read_only && $can_add_transhipment_control) { ?>
                 <a href="<?php echo url_for('/transhipment_controls/create.php?notification_id=' . urlencode((string) $id) . '&return_to=notification_view'); ?>"
                    class="btn btn-primary btn-sm">
                     <i class="fas fa-plus fa-sm text-white-50"></i>
@@ -584,7 +589,9 @@ include(SHARED_PATH . '/topbar.php');
                                 <th><?php echo h(t('transhipment_controls', 'importers')); ?></th>
                                 <th><?php echo h(t('transhipment_controls', 'inspectors')); ?></th>
                                 <th><?php echo h(t('transhipment_controls', 'status')); ?></th>
+                                <?php if (!$operational_read_only): ?>
                                 <th style="width:130px;"><?php echo h(t('common', 'actions')); ?></th>
+                                <?php endif; ?>
                             </tr>
                         </thead>
                         <tbody>
@@ -607,19 +614,20 @@ include(SHARED_PATH . '/topbar.php');
                                     <td><?php echo h((string) ($tc_row['importer_names'] ?? '-')); ?></td>
                                     <td><?php echo h((string) ($tc_row['inspector_names'] ?? '-')); ?></td>
                                     <td><?php echo h((string) ($tc_row['control_status'] ?? '-')); ?></td>
+                                    <?php if (!$operational_read_only): ?>
                                     <td class="text-nowrap">
                                         <a href="<?php echo url_for('/transhipment_controls/view.php?id=' . urlencode((string) ($tc_row['id'] ?? 0))); ?>"
                                            class="text-info mr-2"
                                            title="<?php echo h(t('common', 'view')); ?>">
                                             <i class="fas fa-eye fa-fw"></i>
                                         </a>
-
                                         <a href="<?php echo url_for('/transhipment_controls/edit.php?id=' . urlencode((string) ($tc_row['id'] ?? 0))); ?>"
                                            class="text-warning"
                                            title="<?php echo h(t('common', 'edit')); ?>">
                                             <i class="fas fa-edit fa-fw"></i>
                                         </a>
                                     </td>
+                                    <?php endif; ?>
                                 </tr>
                             <?php } ?>
                         </tbody>
@@ -636,10 +644,12 @@ include(SHARED_PATH . '/topbar.php');
             <?php echo t('notification', 'back'); ?>
         </a>
 
+        <?php if (!$operational_read_only): ?>
         <a href="<?php echo url_for('/inspector/notification/edit.php?id=' . urlencode($id)); ?>"
            class="btn btn-warning">
             <?php echo t('notification', 'edit'); ?>
         </a>
+        <?php endif; ?>
 
     </div>
 
